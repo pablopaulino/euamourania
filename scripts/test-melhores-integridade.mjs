@@ -72,7 +72,7 @@ const privateHtml = renderResults([result], edition);
 assert.ok(!privateHtml.includes("123 votos") && !privateHtml.includes('class="awards-ranking-score"'), "Votos privados vazaram no ranking.");
 const publicHtml = renderResults([result], { ...edition, mostrar_votos_publicamente: true });
 assert.ok(publicHtml.includes("168 votos"), "Votos públicos não aparecem quando autorizados.");
-assert.ok(winnerCard(result, new Map(), edition).includes(`/vencedores/empresa-exemplo--melhor-comercio/`), "Card não abre o perfil individual do vencedor.");
+assert.ok(winnerCard(result, new Map(), edition).includes(`/vencedores/empresa-exemplo-melhor-comercio/`), "Card não abre o perfil individual do vencedor.");
 
 const originalFetch = globalThis.fetch;
 try {
@@ -99,10 +99,13 @@ try {
   assert.equal(winner.noindex, false, "Perfil publicado deve ser indexável.");
   assert.equal(winner.image, "https://example.org/vencedor.jpg", "Prévia social deve usar a imagem do vencedor.");
   assert.equal((winnerHtml.match(/property="og:image"/g) || []).length, 1, "HTML inicial não pode duplicar og:image.");
-  assert.match(winnerHtml, /melhores-de-urania\/2026\/vencedores\/empresa-exemplo--melhor-comercio\//);
+  assert.match(winnerHtml, /melhores-de-urania\/2026\/vencedores\/empresa-exemplo-melhor-comercio\//);
   assert.equal(winner.redirectWinner, true);
-  const namedWinner = await metadata("award-winner", "2026", "empresa-exemplo--melhor-comercio");
+  const namedWinner = await metadata("award-winner", "2026", "empresa-exemplo-melhor-comercio");
   assert.equal(namedWinner.redirectWinner, false);
+  const previousWinner = await metadata("award-winner", "2026", "empresa-exemplo--melhor-comercio");
+  assert.equal(previousWinner.redirectWinner, true);
+  assert.equal(previousWinner.url, namedWinner.url);
   assert.equal(namedWinner.noindex, false);
   const headers = {};
   await socialPage({ query: { mode: "award-winner", ano: "2026", slug: nomineeId } }, {

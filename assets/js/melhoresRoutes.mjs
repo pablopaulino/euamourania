@@ -84,12 +84,12 @@ export function winnerSlug(row) {
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const name = slugify(row.melhores_indicados?.nome);
   const category = slugify(row.melhores_categorias?.nome);
-  return name && category ? `${name}--${category}` : row.indicado_id;
+  return name && category ? `${name}-${category}` : row.indicado_id;
 }
 
 export function findWinner(rows, key) {
   const exact = rows.find(row => row.indicado_id === key);
   if (exact) return exact;
-  const matches = rows.filter(row => winnerSlug(row) === key);
+  const matches = rows.filter(row => winnerSlug(row) === key.replace("--", "-"));
   return matches.length === 1 ? matches[0] : undefined;
 }
