@@ -78,3 +78,18 @@ export function awardFromPreview(url) {
   if ((page === "permanent" && !slug) || (page === "category" && (!year || !slug))) return "";
   return page && (page === "permanent" || year) ? awardPath(page, { year, slug, id, trailingSlash: false }) : "";
 }
+
+export function winnerSlug(row) {
+  const slugify = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const name = slugify(row.melhores_indicados?.nome);
+  const category = slugify(row.melhores_categorias?.nome);
+  return name && category ? `${name}--${category}` : row.indicado_id;
+}
+
+export function findWinner(rows, key) {
+  const exact = rows.find(row => row.indicado_id === key);
+  if (exact) return exact;
+  const matches = rows.filter(row => winnerSlug(row) === key);
+  return matches.length === 1 ? matches[0] : undefined;
+}

@@ -14,7 +14,8 @@ const sitemap = read("api/sitemaps.js");
 const routes = read("vercel.json");
 const preview = read("preview/melhores/awards-preview.js");
 const demo = read("preview/melhores/awards-demo.js");
-const { metadata, inject } = createRequire(import.meta.url)("../lib/social-page.js")._test;
+const socialPage = createRequire(import.meta.url)("../lib/social-page.js");
+const { metadata, inject } = socialPage._test;
 
 for (const fragment of [
   "melhores_listar_resultados_publicos",
@@ -71,7 +72,7 @@ const privateHtml = renderResults([result], edition);
 assert.ok(!privateHtml.includes("123 votos") && !privateHtml.includes('class="awards-ranking-score"'), "Votos privados vazaram no ranking.");
 const publicHtml = renderResults([result], { ...edition, mostrar_votos_publicamente: true });
 assert.ok(publicHtml.includes("168 votos"), "Votos públicos não aparecem quando autorizados.");
-assert.ok(winnerCard(result, new Map(), edition).includes(`/vencedores/${nomineeId}/`), "Card não abre o perfil individual do vencedor.");
+assert.ok(winnerCard(result, new Map(), edition).includes(`/vencedores/empresa-exemplo--melhor-comercio/`), "Card não abre o perfil individual do vencedor.");
 
 const originalFetch = globalThis.fetch;
 try {
@@ -98,7 +99,18 @@ try {
   assert.equal(winner.noindex, false, "Perfil publicado deve ser indexável.");
   assert.equal(winner.image, "https://example.org/vencedor.jpg", "Prévia social deve usar a imagem do vencedor.");
   assert.equal((winnerHtml.match(/property="og:image"/g) || []).length, 1, "HTML inicial não pode duplicar og:image.");
-  assert.match(winnerHtml, /melhores-de-urania\/2026\/vencedores\/11111111-1111-4111-8111-111111111111\//);
+  assert.match(winnerHtml, /melhores-de-urania\/2026\/vencedores\/empresa-exemplo--melhor-comercio\//);
+  assert.equal(winner.redirectWinner, true);
+  const namedWinner = await metadata("award-winner", "2026", "empresa-exemplo--melhor-comercio");
+  assert.equal(namedWinner.redirectWinner, false);
+  assert.equal(namedWinner.noindex, false);
+  const headers = {};
+  await socialPage({ query: { mode: "award-winner", ano: "2026", slug: nomineeId } }, {
+    setHeader(name, value) { headers[name] = value; },
+    status(code) { assert.equal(code, 308); return this; },
+    send(body) { assert.equal(body, ""); }
+  });
+  assert.equal(headers.Location, namedWinner.url);
 } finally {
   globalThis.fetch = originalFetch;
 }

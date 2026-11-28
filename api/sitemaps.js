@@ -90,7 +90,7 @@ async function optionalRows(table, params) {
 }
 
 module.exports = async (req, res) => {
-  const { awardPath, awardOrigin } = await import("../assets/js/melhoresRoutes.mjs");
+  const { awardPath, awardOrigin, winnerSlug } = await import("../assets/js/melhoresRoutes.mjs");
   try {
     const type = req.query.type === "news" ? "news" : "standard";
     const now = new Date();
@@ -214,7 +214,7 @@ module.exports = async (req, res) => {
     const melhoresVencedoresUrls = melhoresVencedores
       .filter(item => item.indicado_id && /^\d{4}$/.test(String(item.melhores_edicoes?.ano || "")))
       .map(item => ({
-        loc: `${awardOrigin}${awardPath("winner", { year: item.melhores_edicoes.ano, id: item.indicado_id })}`,
+        loc: `${awardOrigin}${awardPath("winner", { year: item.melhores_edicoes.ano, id: winnerSlug(item) })}`,
         lastmod: item.publicado_em,
         image: item.melhores_indicados?.imagem_url ? `<image:image><image:loc>${xml(new URL(item.melhores_indicados.imagem_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
       }));

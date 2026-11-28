@@ -1,3 +1,4 @@
+import { findWinner, winnerSlug } from "../melhoresRoutes.mjs";
 import { awardPath, readAwardRoute } from "../melhoresRoutes.mjs";
 import { mencaoPublica, obterEdicaoPorAno, listarHistoricoVencedoresPublicos, listarResultadosPublicos } from "../services/melhoresPublicService.js";
 import { categoryName, esc, formatDate, hallUrl, nomineeData, resultsArePublished, resultsPageUrl, winnerKey, winnerProfileUrl } from "./melhores-resultados-page.js";
@@ -19,7 +20,7 @@ function setMeta(edition, row) {
   document.querySelector('meta[property="og:description"]')?.setAttribute("content", summary);
   document.querySelector('meta[property="og:image"]')?.setAttribute("content", imageUrl);
   document.querySelector('meta[name="twitter:image"]')?.setAttribute("content", imageUrl);
-  document.querySelector('link[rel="canonical"]')?.setAttribute("href", `${location.origin}${awardPath("winner", { year: edition.ano, id: row.indicado_id })}`);
+  document.querySelector('link[rel="canonical"]')?.setAttribute("href", `${location.origin}${awardPath("winner", { year: edition.ano, id: winnerSlug(row) })}`);
 }
 
 async function init() {
@@ -49,7 +50,7 @@ async function init() {
     }
     const results = await listarResultadosPublicos(edition.id);
     const winner = resultsArePublished(edition, results)
-      ? results.find(row => row.vencedor && row.indicado_id === id)
+      ? findWinner(results.filter(row => row.vencedor), id)
       : null;
     if (!winner) {
       copy.innerHTML = `<span class="awards-public-badge">Melhores de Urânia ${esc(String(year))}</span><h1>Vencedor ainda não disponível</h1><p>Este perfil será exibido somente após a divulgação oficial do resultado.</p>`;

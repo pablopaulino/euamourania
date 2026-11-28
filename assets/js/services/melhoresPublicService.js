@@ -1,4 +1,4 @@
-import { awardLocal, awardPath } from "../melhoresRoutes.mjs";
+import { awardLocal, awardPath, winnerSlug } from "../melhoresRoutes.mjs";
 import { fetchPublicRows } from "./publicDataService.js";
 
 // A menção vem no selo do resultado divulgado. Os selos comuns de classificação não são menções.
@@ -8,7 +8,7 @@ export function mencaoPublica(row) {
 }
 
 export const winnerProfileUrl = (edition, row) => awardPath("winner", {
-  year: edition.ano, id: row.indicado_id, local: awardLocal()
+  year: edition.ano, id: winnerSlug(row), local: awardLocal()
 });
 
 export const resultsPageUrl = edition => awardPath("results", { year: edition.ano, local: awardLocal() });
