@@ -1,7 +1,9 @@
 import { getSupabase } from '../assets/js/services/supabaseClient.js';
+import { openDrawPresentation } from './natal-apresentacao.js';
 
 let root;
 let stylesheet;
+let disposePresentation;
 const state = { year: 2026, prizes: [], supporters: [], results: [], companies: [], edit: null, message: '' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const checked = value => value ? 'checked' : '';
@@ -33,12 +35,13 @@ function prizeOptions(selected = '') {
 function form() {
   if (!state.edit) return '';
   const { type, item = {} } = state.edit;
-  const fields = type === 'prizes' ? `<label>Nome do prêmio<input name="name" required maxlength="160" value="${esc(item.name)}"></label><label>Empresa responsável<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Descrição<textarea name="description">${esc(item.description)}</textarea></label><label>URL da imagem<input name="image_url" type="url" value="${esc(item.image_url)}"></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : type === 'supporters' ? `<label>Empresa apoiadora<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : `<label>Prêmio<select name="prize_id" required>${prizeOptions(item.prize_id)}</select></label><label>Número sorteado<input name="ticket_number" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(item.ticket_number)}" placeholder="00001"><small>Informe exatamente os cinco dígitos.</small></label><label>Nome público do ganhador<input name="winner_name" required maxlength="160" value="${esc(item.winner_name)}"><small>Publique apenas o nome autorizado para divulgação.</small></label><p class="natal-note">Confira o número ativo, a elegibilidade e o nome antes de publicar. Os bilhetes atuais não identificam a edição anual; este registro não valida o sorteio automaticamente.</p>`;
+  const fields = type === 'prizes' ? `<label>Nome do prêmio<input name="name" required maxlength="160" value="${esc(item.name)}"></label><label>Empresa responsável<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Descrição<textarea name="description">${esc(item.description)}</textarea></label><label>URL da imagem<input name="image_url" type="url" value="${esc(item.image_url)}"></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : type === 'supporters' ? `<label>Empresa apoiadora<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : `<label>Prêmio<select name="prize_id" required>${prizeOptions(item.prize_id)}</select></label><label>Número sorteado<input name="ticket_number" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(item.ticket_number)}" placeholder="00001"><small>Informe exatamente os cinco dígitos.</small></label><div><button class="admin-button secondary" type="button" data-lookup>Consultar bilhete</button><p class="natal-lookup" role="status"></p></div><label>Nome público do ganhador<input name="winner_name" required maxlength="160" value="${esc(item.winner_name)}"><small>Publique apenas o nome autorizado para divulgação.</small></label><p class="natal-note">Confira o número ativo, a elegibilidade e o nome antes de publicar. Os bilhetes atuais não identificam a edição anual; este registro não valida o sorteio automaticamente.</p>`;
   const label = { prizes: 'prêmio', supporters: 'apoiador', results: 'resultado' }[type];
   return `<section class="panel natal-editor"><h3>${item.id ? 'Editar' : 'Novo'} ${label} · ${state.year}</h3><form id="natal-form">${fields}<label class="natal-check"><input type="checkbox" name="published" ${checked(item.published)}> Publicar no aplicativo</label><div class="natal-actions"><button class="admin-button" type="submit">Salvar ${label}</button><button class="admin-button secondary" type="button" data-cancel>Cancelar</button></div></form></section>`;
 }
 function renderList(type, title, description, rows, itemMarkup) {
-  return `<section class="panel natal-list"><div class="natal-list-head"><div><h3>${title}</h3><p>${description}</p></div><button class="admin-button secondary" data-new="${type}">Adicionar</button></div><div>${rows.map(item => `<div class="natal-row"><div>${itemMarkup(item)}<small>${item.published ? 'Publicado' : 'Rascunho'}</small></div><div class="natal-actions"><button type="button" class="admin-button secondary" data-edit="${type}" data-id="${esc(item.id)}">Editar</button><button type="button" class="admin-button secondary" data-delete="${type}" data-id="${esc(item.id)}">Excluir</button></div></div>`).join('') || '<p class="natal-empty">Nenhum cadastro nesta edição.</p>'}</div></section>`;
+  const drawAction = type === 'prizes' ? (item) => !state.results.some(result => result.prize_id === item.id) && item.published ? `<button type="button" class="admin-button" data-draw="${esc(item.id)}">Apurar prêmio</button>` : '' : type === 'results' ? (item) => `<button type="button" class="admin-button secondary" data-replay="${esc(item.id)}">Ver apresentação</button>` : () => '';
+  return `<section class="panel natal-list"><div class="natal-list-head"><div><h3>${title}</h3><p>${description}</p></div><button class="admin-button secondary" data-new="${type}">Adicionar</button></div><div>${rows.map(item => `<div class="natal-row"><div>${itemMarkup(item)}<small>${item.published ? 'Publicado' : 'Rascunho'}</small></div><div class="natal-actions">${drawAction(item)}<button type="button" class="admin-button secondary" data-edit="${type}" data-id="${esc(item.id)}">Editar</button><button type="button" class="admin-button secondary" data-delete="${type}" data-id="${esc(item.id)}">Excluir</button></div></div>`).join('') || '<p class="natal-empty">Nenhum cadastro nesta edição.</p>'}</div></section>`;
 }
 function render() {
   if (!root) return;
@@ -50,6 +53,15 @@ function bind() {
   root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.new }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.edit, item: state[button.dataset.edit].find(item => item.id === button.dataset.id) }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.edit = null; render(); });
+  const present = (prize, existingResult = null) => {
+    if (disposePresentation) return;
+    disposePresentation = openDrawPresentation({ prize, company: companyName(prize.company_id), existingResult,
+      draw: async () => { const { data, error } = await getSupabase().rpc('natal_sortear_premio', { p_prize_id: prize.id }); if (error) throw error; return data?.[0]; },
+      onClose: () => { disposePresentation = null; void safeLoad(); },
+    });
+  };
+  root.querySelectorAll('[data-draw]').forEach(button => button.addEventListener('click', () => { const prize = state.prizes.find(item => item.id === button.dataset.draw); if (prize) present(prize); }));
+  root.querySelectorAll('[data-replay]').forEach(button => button.addEventListener('click', () => { const result = state.results.find(item => item.id === button.dataset.replay); const prize = state.prizes.find(item => item.id === result?.prize_id); if (result && prize) present(prize, result); }));
   root.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', async () => {
     if (!confirm('Excluir este registro?')) return;
     button.disabled = true;
@@ -58,6 +70,23 @@ function bind() {
     if (!error) state.edit = null;
     await safeLoad();
   }));
+  root.querySelector('[data-lookup]')?.addEventListener('click', async event => {
+    const form = root.querySelector('#natal-form');
+    const number = form.elements.namedItem('ticket_number').value.trim();
+    const message = form.querySelector('.natal-lookup');
+    if (!/^[0-9]{5}$/.test(number)) { message.textContent = 'Informe um número com cinco dígitos.'; return; }
+    const button = event.currentTarget; button.disabled = true; message.textContent = 'Consultando…';
+    try {
+      const { data, error } = await getSupabase().rpc('natal_consultar_bilhete', { p_numero: number });
+      if (error) throw error;
+      const ticket = data?.[0];
+      if (!ticket) { message.textContent = 'Número não encontrado.'; return; }
+      if (ticket.status !== 'active') { message.textContent = 'Este número não está ativo.'; return; }
+      if (ticket.participant_name) form.elements.namedItem('winner_name').value = ticket.participant_name;
+      message.textContent = ticket.participant_name ? 'Bilhete ativo. Confira o nome antes de publicar.' : 'Bilhete ativo. Informe o nome autorizado para divulgação.';
+    } catch (error) { message.textContent = 'Não foi possível consultar: ' + (error.message || 'tente novamente.'); }
+    finally { button.disabled = false; }
+  });
   root.querySelector('#natal-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type="submit"]'); button.disabled = true;
@@ -77,4 +106,4 @@ export async function mount(container) {
   stylesheet = document.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = '/admin/natal-premiado.css'; document.head.append(stylesheet);
   await safeLoad();
 }
-export function unmount() { stylesheet?.remove(); stylesheet = null; root = null; }
+export function unmount() { disposePresentation?.(); disposePresentation = null; stylesheet?.remove(); stylesheet = null; root = null; }
