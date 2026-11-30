@@ -243,6 +243,8 @@
     { "source": "/app/parceiros", "destination": "/app/parceiros.html" },
     { "source": "/app/seja-parceiro", "destination": "/app/seja-parceiro.html" },
     { "source": "/divulgue", "destination": "/divulgue.html" },
+    { "source": "/exclusao-de-conta", "destination": "/exclusao-de-conta.html" },
+    { "source": "/exclusao-de-conta-viva", "destination": "/exclusao-de-conta-viva.html" },
     { "source": "/api/newsletter-open", "destination": "/api/newsletter-track?event=open" },
     { "source": "/api/newsletter-click", "destination": "/api/newsletter-track?event=click" },
     { "source": "/noticias/feed.xml", "destination": "/api/rss" },
