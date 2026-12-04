@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Natal Premiado Viva Urânia</title>
+  <meta name="description" content="Participe do Natal Premiado no Viva Urânia. Sorteio em 22 de dezembro!">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Natal Premiado Viva Urânia">
+  <meta property="og:description" content="Participe pelo aplicativo e use o código de convite do seu amigo.">
+  <meta property="og:image" content="https://euamourania.com.br/convite/natal-premiado.png">
+  <meta property="og:image:alt" content="Natal Premiado, sorteio em 22 de dezembro. Baixe grátis para Android.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://euamourania.com.br/convite/natal-premiado.png">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#123e3a;font-family:Arial,sans-serif}main{max-width:620px;margin:32px auto;padding:20px}img{width:100%;height:auto;border-radius:16px}h1{font-size:1.8rem}p{line-height:1.5}.code{font-weight:bold;font-size:1.25rem;letter-spacing:.08em}.button{display:inline-block;background:#125642;color:white;padding:15px 20px;border-radius:12px;text-decoration:none;font-weight:bold}small{display:block;margin-top:20px;line-height:1.5}
+  </style>
+</head>
+<body>
+<main>
+  <img src="/convite/natal-premiado.png" alt="Natal Premiado Viva Urânia, sorteio em 22 de dezembro">
+  <h1>Você recebeu um convite!</h1>
+  <p>Baixe o Viva Urânia, crie sua conta e confirme seu e-mail para participar do Natal Premiado.</p>
+  <p id="code" class="code" hidden></p>
+  <a id="store" class="button" href="https://play.google.com/store/apps/details?id=br.com.euamourania.app">Baixar grátis na Google Play</a>
+  <small>Se o código não aparecer automaticamente no cadastro, informe o código de convite mostrado acima.</small>
+</main>
+<script>
+  const values = new URLSearchParams(window.location.search).getAll('codigo');
+  const code = values.length === 1 ? values[0].trim().toUpperCase() : '';
+  if (/^[A-Z0-9]{7}$/.test(code)) {
+    document.getElementById('code').textContent = `Código de convite: ${code}`;
+    document.getElementById('code').hidden = false;
+    const play = new URL('https://play.google.com/store/apps/details');
+    play.searchParams.set('id', 'br.com.euamourania.app');
+    play.searchParams.set('referrer', `viva_ref=${code}`);
+    document.getElementById('store').href = play.toString();
+  }
+</script>
+</body>
+</html>
