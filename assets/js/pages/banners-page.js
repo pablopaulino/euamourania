@@ -455,6 +455,11 @@ function showPopup(campaign) {
   if (document.querySelector(".ad-popup") || !canShowPopup(campaign) || !content) return;
   setTimeout(() => {
     if (document.querySelector(".ad-popup")) return;
+    const natalPopup = document.querySelector(".natal-popup[open]");
+    if (natalPopup) {
+      natalPopup.addEventListener("close", () => showPopup(campaign), { once: true });
+      return;
+    }
     const close = campaign.popup_botao_fechar
       ? '<button class="ad-popup-close" aria-label="Fechar anúncio">×</button>'
       : "";
