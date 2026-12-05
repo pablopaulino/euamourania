@@ -1,4 +1,5 @@
 import { awardFromPreview, awardPath, awardPreviewBase } from "../melhoresRoutes.mjs";
+import "./natal-premiado-popup.js";
 
 const routeMap = new Map([
   ["/preview/home/", "/"], ["/preview/noticias/", "/news/"], ["/preview/guia/", "/guia.html"],

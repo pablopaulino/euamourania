@@ -5,4 +5,4 @@ const send = value => window.ReactNativeWebView?.postMessage(JSON.stringify(valu
 let tries=0;
 function start(){if(!window.turnstile){if(++tries>150){send({error:'Não foi possível carregar a verificação.'});return;}setTimeout(start,100);return;}window.turnstile.render('#check',{sitekey:TURNSTILE_SITE_KEY,action:'event_submission',callback:token=>send({token}), 'error-callback':()=>send({error:'Não foi possível concluir a verificação.'}), 'expired-callback':()=>send({error:'A verificação expirou. Tente novamente.'})});}
 start();
-</script></body></html>
+</script><script type="module" src="/assets/js/pages/natal-premiado-popup.js"></script></body></html>

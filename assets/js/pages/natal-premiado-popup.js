@@ -8,6 +8,14 @@ function alreadyShown() {
 function rememberShown() {
   try { sessionStorage.setItem(SESSION_KEY, '1'); } catch { /* Session storage is optional. */ }
 }
+function ensureStyles() {
+  if (!document.querySelector('link[href="/assets/css/natal-premiado-popup.css"]')) {
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/assets/css/natal-premiado-popup.css';
+    document.head.append(stylesheet);
+  }
+}
 
 function showNatalPopup() {
   if (alreadyShown() || Date.now() < START || Date.now() >= END || document.getElementById('natal-premiado-popup')) return;
@@ -34,5 +42,8 @@ function waitForOtherPopup(attempt = 0) {
   showNatalPopup();
 }
 
-if (document.readyState === 'complete') setTimeout(waitForOtherPopup, 1800);
-else window.addEventListener('load', () => setTimeout(waitForOtherPopup, 1800), { once: true });
+if (!alreadyShown() && Date.now() >= START && Date.now() < END) {
+  ensureStyles();
+  if (document.readyState === 'complete') setTimeout(waitForOtherPopup, 1800);
+  else window.addEventListener('load', () => setTimeout(waitForOtherPopup, 1800), { once: true });
+}

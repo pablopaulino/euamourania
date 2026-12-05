@@ -11,7 +11,7 @@ function visit({ now = '2026-12-05T12:00:00-03:00', already = false } = {}) {
   let dialog;
   const button = { addEventListener() {} };
   const document = {
-    readyState: 'complete', activeElement: null, body: { append(element) { dialog = element; } },
+    readyState: 'complete', activeElement: null, head: { append() {} }, body: { append(element) { dialog = element; } },
     getElementById() { return null; }, querySelector() { return null; },
     createElement() { return { setAttribute() {}, addEventListener() {}, querySelector() { return button; }, showModal() { shown++; } }; },
   };
