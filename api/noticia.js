@@ -112,7 +112,7 @@ function renderFooter({ siteName, logo }) {
   return `<footer class="site-footer"><div class="container footer-grid"><div><img src="${esc(logo)}" alt="${esc(siteName)}" class="footer-logo" width="170" height="50"><p>Informação, turismo e comunidade.</p></div><nav><a href="/app">Baixar app</a><a href="/iniciativas/">Iniciativas</a><a href="/divulgue">Para empresas</a><a href="mailto:contato@euamourania.com.br">Contato</a><a href="/termos-de-servico.html">Termos</a><a href="/politica-de-privacidade.html">Privacidade</a></nav></div><div class="container footer-bottom"><p>&copy; <span id="year"></span> ${esc(siteName)}.</p></div></footer>`;
 }
 
-async function fetchAwardsForGuide(item) {
+async function fetchAwardsForEntity(item, entityType = "guia") {
   if (!item?.id) return [];
   const { winnerSlug } = await import("../assets/js/melhoresRoutes.mjs");
   const publicStatuses = new Set(["indicacoes_abertas", "indicacoes_encerradas", "votacao_aberta", "votacao_encerrada", "apuracao", "resultado_publicado", "arquivada"]);
@@ -129,16 +129,21 @@ async function fetchAwardsForGuide(item) {
       return null;
     }
   };
+  const isTourism = entityType === "turismo";
+  const idFilter = isTourism ? `turismo_id=eq.${encodeURIComponent(item.id)}` : `guia_comercial_id=eq.${encodeURIComponent(item.id)}`;
+  const rpcParam = isTourism ? `p_turismo_id=${encodeURIComponent(item.id)}` : `p_guia_comercial_id=${encodeURIComponent(item.id)}`;
   const [nominationsRaw, filteredWinners] = await Promise.all([
-    queryJson(`melhores_indicados?select=id,edicao_id,categoria_id,nome,slug,melhores_edicoes(id,nome,ano,status),melhores_categorias(id,nome,slug)&guia_comercial_id=eq.${encodeURIComponent(item.id)}&aprovado=eq.true`),
-    queryJson(`rpc/melhores_listar_vencedores_por_entidade?p_guia_comercial_id=${encodeURIComponent(item.id)}`)
+    queryJson(`melhores_indicados?select=id,edicao_id,categoria_id,nome,slug,melhores_edicoes(id,nome,ano,status),melhores_categorias(id,nome,slug)&${idFilter}&aprovado=eq.true`),
+    queryJson(`rpc/melhores_listar_vencedores_por_entidade?${rpcParam}`)
   ]);
   const nominations = nominationsRaw || [];
   // Fallback para ambientes onde a nova RPC ainda não foi aplicada
   const winners = filteredWinners !== null
     ? filteredWinners
     : ((await queryJson("rpc/melhores_listar_resultados_publicos?p_somente_vencedores=true")) || [])
-        .filter(row => row?.melhores_indicados?.guia_comercial_id === item.id);
+        .filter(row => isTourism
+          ? (row?.melhores_indicados?.turismo_id === item.id || row?.melhores_indicados?.turismo?.id === item.id)
+          : row?.melhores_indicados?.guia_comercial_id === item.id);
 
   const winnerByIndicado = new Map();
   for (const row of winners) {
@@ -190,6 +195,9 @@ async function fetchAwardsForGuide(item) {
   }
   return awards.sort((a, b) => Number(b.year) - Number(a.year));
 }
+
+const fetchAwardsForGuide = item => fetchAwardsForEntity(item, "guia");
+const fetchAwardsForTourism = item => fetchAwardsForEntity(item, "turismo");
 
 function guideOpeningHoursSpec(raw) {
   let data = raw;
@@ -446,6 +454,8 @@ async function renderTurismo(req, res, slug) {
   const rows = await response.json().catch(() => []);
   const item = rows?.[0];
   if (!response.ok || !item) return res.status(404).send("Ponto turístico não encontrado");
+  const awards = await fetchAwardsForTourism(item);
+  const initialTourismAwards = safeJson(awards);
 
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN);
   const siteName = config.nome_site || "Eu Amo Urânia";
@@ -507,7 +517,7 @@ async function renderTurismo(req, res, slug) {
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
-  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="place"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#0b4f6c"><script id="tourism-structured-data" type="application/ld+json">${structured}</script><script id="initial-tourism-data" type="application/json">${initialTourism}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page"><a class="skip-link" href="#turismo-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "turismo" })}<main id="turismo-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/turismo-details-page.js"></script></body></html>`);
+  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="place"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#0b4f6c"><script id="tourism-structured-data" type="application/ld+json">${structured}</script><script id="initial-tourism-data" type="application/json">${initialTourism}</script><script id="initial-tourism-awards-data" type="application/json">${initialTourismAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page"><a class="skip-link" href="#turismo-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "turismo" })}<main id="turismo-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/turismo-details-page.js"></script></body></html>`);
 }
 
 async function fetchRelatedNews(noticia, now) {

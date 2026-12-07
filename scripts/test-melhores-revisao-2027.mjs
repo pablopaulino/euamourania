@@ -147,6 +147,23 @@ try {
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.pendentes_exportacao.length, 1, "Cron deve reportar edições vencidas pendentes de exportação.");
   assert.equal(res.body.rate_limit_limpo, false, "Falha parcial em rate_limpar não deve mascarar sucesso da limpeza.");
+
+  // 5. Selo de vencedor no Turismo (SSR detalhe + listagem)
+  const { renderTourism } = require("../lib/site-2026-detail-ssr.js");
+  const { renderListHtml } = await import("../lib/guide-tourism-list-ssr.mjs");
+  const tourismDetailHtml = renderTourism(
+    { id: "tour-1", slug: "igreja-matriz", nome: "Igreja Matriz", descricao: "Cartão postal.", endereco: "Centro" },
+    [
+      { isWinner: true, year: 2027, editionName: "Melhores de Urânia 2027", categoryName: "Ponto Turístico", winnerHref: "/melhores-de-urania/2027/vencedores/igreja-matriz/", categoryHref: "/melhores-de-urania/2027/categorias/ponto-turistico/" },
+      { isWinner: true, year: 2026, editionName: "Melhores de Urânia 2026", categoryName: "Ponto Turístico", winnerHref: "/melhores-de-urania/2026/vencedores/igreja-matriz/", categoryHref: "/melhores-de-urania/2026/categorias/ponto-turistico/" }
+    ]
+  );
+  assert.ok(tourismDetailHtml.includes('class="place-award-link"'), "SSR do Turismo deve exibir badge oficial de premiação.");
+  assert.ok(tourismDetailHtml.includes("Bicampeão (2026 · 2027)"), "SSR do Turismo deve exibir selo de Bicampeão.");
+  assert.ok(tourismDetailHtml.includes("Melhores de Urânia"), "Painel lateral do Turismo deve listar o reconhecimento oficial.");
+  const tourismListHtml = renderListHtml("tourism", [{ id: "tour-1", slug: "igreja-matriz", nome: "Igreja Matriz", descricao: "Cartão postal.", categoria_nome: "Cultura" }], [], false);
+  assert.ok(tourismListHtml.includes('class="guide-award-meta"'), "Cards SSR do Turismo devem conter .guide-award-meta para receber o selo de vencedor.");
+  assert.ok(tourismListHtml.includes("/assets/css/guide-recognition.css"), "turismo.html deve carregar guide-recognition.css.");
 } finally {
   globalThis.fetch = originalFetch;
 }

@@ -24,10 +24,19 @@
 .guide-award-meta.has-award {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
   margin-bottom: 6px;
   white-space: nowrap;
+}
+.tourism-card-content .guide-award-meta.has-award {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.place-badges a.place-award-link {
+  color: #866311;
+  background: #fff5cf;
 }
 .guide-award-meta.has-award > * { flex: none; }
 .guide-award-meta.has-award > p { margin: 0 !important; max-width: none; }

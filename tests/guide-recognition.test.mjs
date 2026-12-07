@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { currentGuideRecognitions } from "../assets/js/services/guideRecognition.js";
+import { currentGuideRecognitions, currentTourismRecognitions } from "../assets/js/services/guideRecognition.js";
 
 test("O guia reconhece a última edição publicada vigente, evita apagão na virada do ano e detecta bicampeões", async t => {
   const year = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
@@ -54,4 +54,31 @@ test("O guia reconhece a última edição publicada vigente, evita apagão na vi
     ["b", { year: String(year), categories: ["Categoria 3"], years: [String(year)], totalEditions: 1 }]
   ]);
   assert.equal(snapshotCalls, 1);
+});
+
+test("O turismo reconhece a última edição publicada vigente via turismo_id ou turismo.id e detecta bicampeões", async t => {
+  const rows = [
+    {
+      id: "r1", edicao_id: "ed-2027", indicado_id: "ind-1", categoria_id: "cat-1",
+      publicado: true, vencedor: true, melhores_edicoes: { ano: 2027 },
+      melhores_categorias: { nome: "Ponto Turístico" },
+      melhores_indicados: { nome: "Igreja Matriz", turismo_id: "tour-a" }
+    },
+    {
+      id: "r2", edicao_id: "ed-2026", indicado_id: "ind-old", categoria_id: "cat-old",
+      publicado: true, vencedor: true, melhores_edicoes: { ano: 2026 },
+      melhores_categorias: { nome: "Ponto Turístico" },
+      melhores_indicados: { nome: "Igreja Matriz", turismo: { id: "tour-a" } }
+    },
+    {
+      id: "r3", edicao_id: "ed-2026", indicado_id: "ind-prev", categoria_id: "cat-old",
+      publicado: true, vencedor: true, melhores_edicoes: { ano: 2026 },
+      melhores_categorias: { nome: "Lazer" },
+      melhores_indicados: { nome: "Parque Antigo", turismo_id: "tour-b" }
+    }
+  ];
+  t.mock.method(globalThis, "fetch", async () => Response.json(rows));
+  assert.deepEqual([...await currentTourismRecognitions()], [
+    ["tour-a", { year: "2027", categories: ["Ponto Turístico"], years: ["2026", "2027"], totalEditions: 2 }]
+  ]);
 });

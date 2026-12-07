@@ -1,4 +1,5 @@
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { watchTourismRecognitions } from "/assets/js/pages/guide-recognition.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 import "/preview/guia/banners-preview.js";
@@ -77,7 +78,7 @@ function cardMarkup(item, index) {
       ${item.destaque ? '<span class="tourism-featured-badge">Destaque</span>' : ""}
     </a>
     <div class="tourism-card-content">
-      <p class="tourism-card-category">${esc(categoryOf(item))}</p>
+      <div class="guide-award-meta"><p class="tourism-card-category">${esc(categoryOf(item))}</p></div>
       <h3><a href="${detail}">${esc(item.nome)}</a></h3>
       ${description ? `<p class="tourism-card-description">${esc(description)}</p>` : ""}
       ${location || hours ? `<div class="tourism-quick-facts">${location ? `<span>${icons.pin}<b>${esc(location)}</b></span>` : ""}${hours ? `<span>${icons.clock}<b>${esc(hours)}</b></span>` : ""}</div>` : ""}
@@ -250,3 +251,4 @@ loadTourism().then(() => Promise.allSettled([
   import("/assets/js/pages/newsletter-public.js"), import("/assets/js/pages/google-analytics-page.js"),
   import("/assets/js/pages/smart-app-banner.js"), import("/assets/js/pages/error-monitor.js")
 ])).then(() => configureNewsletter());
+watchTourismRecognitions(container);

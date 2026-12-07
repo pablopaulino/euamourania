@@ -12,17 +12,33 @@ const root = document.getElementById("turismo-details");
 window.addEventListener("turismo:renderizado", async ({ detail: { id } }) => {
   const heading = root.querySelector("h1");
   if (!heading || !id) return;
+  if (root.querySelector(".place-award-link, .guide-recognition")) return;
   try {
-    const awards = await fetchPublicRows("rpc/melhores_listar_resultados_publicos", {
-      p_somente_vencedores: true,
-      "melhores_indicados->turismo->>id": `eq.${id}`,
-      select: "indicado_id,melhores_edicoes,melhores_categorias,melhores_indicados,publicado_em",
-      order: "publicado_em.desc"
-    });
-    const links = awards.map(row => awardLink({
-      year: row.melhores_edicoes.ano, categories: [row.melhores_categorias.nome]
-    }, true, winnerProfileUrl(row.melhores_edicoes, row)));
-    heading.after(...links);
+    let awards = await fetchPublicRows("rpc/melhores_listar_vencedores_por_entidade", {
+      p_turismo_id: id
+    }).catch(() => null);
+    if (!Array.isArray(awards)) {
+      const all = await fetchPublicRows("rpc/melhores_listar_resultados_publicos", {
+        p_somente_vencedores: true,
+        select: "indicado_id,melhores_edicoes,melhores_categorias,melhores_indicados,publicado_em",
+        order: "publicado_em.desc"
+      });
+      awards = all.filter(row => row?.melhores_indicados?.turismo_id === id || row?.melhores_indicados?.turismo?.id === id);
+    }
+    const valid = awards.filter(row => Number(row?.melhores_edicoes?.ano) > 0 && row?.melhores_categorias?.nome);
+    if (!valid.length) return;
+    const latestYear = Math.max(...valid.map(row => Number(row.melhores_edicoes.ano)));
+    const currentWins = valid.filter(row => Number(row.melhores_edicoes.ano) === latestYear);
+    const categories = [...new Set(currentWins.map(row => row.melhores_categorias.nome))];
+    const years = [...new Set(valid.map(row => Number(row.melhores_edicoes.ano)))].sort((a, b) => a - b).map(String);
+    const first = currentWins[0] || valid[0];
+    const link = awardLink({
+      year: String(latestYear),
+      categories,
+      years,
+      totalEditions: years.length
+    }, true, currentWins.length === 1 ? winnerProfileUrl(first.melhores_edicoes, first) : "");
+    heading.after(link);
   } catch (error) {
     console.warn("Reconhecimento do atrativo indisponível:", error.message);
   }

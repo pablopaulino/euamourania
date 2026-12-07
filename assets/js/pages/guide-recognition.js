@@ -1,5 +1,5 @@
 import { resultsPageUrl } from "../services/melhoresPublicService.js";
-import { currentGuideRecognitions } from "../services/guideRecognition.js";
+import { currentGuideRecognitions, currentTourismRecognitions } from "../services/guideRecognition.js";
 
 const trophy = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 5 4m9-6h4v2a4 4 0 0 1-5 4M12 13v5m-4 3h8m-7 0 1-3h4l1 3"/></svg>';
 const seals = { 2026: "/assets/melhores/selo-vencedor-2026.png" };
@@ -105,6 +105,50 @@ export function watchGuideRecognitions(root) {
     }
   }
   document.addEventListener("guia:renderizado", render);
+  document.addEventListener("visibilitychange", refresh);
+  document.fonts?.ready.then(render);
+  window.setInterval(refresh, 60000);
+  refresh();
+}
+
+export function watchTourismRecognitions(root) {
+  if (!root) return;
+  let awards = new Map();
+  let loading = false;
+  const observer = new ResizeObserver(entries => entries.forEach(({ target }) => fitRow(target)));
+  function render() {
+    observer.disconnect();
+    for (const card of root.querySelectorAll("[data-tourism-id]")) {
+      const award = awards.get(card.dataset.tourismId);
+      const row = card.querySelector(".guide-award-meta");
+      if (!row) continue;
+      const key = award ? JSON.stringify(award) : "";
+      if (key !== (card.dataset.recognition || "")) {
+        card.dataset.recognition = key;
+        card.querySelector(".guide-recognition, .guide-award-pill")?.remove();
+        if (award) row.append(awardLink(award, false));
+        row.classList.toggle("has-award", Boolean(award));
+        delete row.dataset.fit;
+      }
+      if (award) {
+        fitRow(row);
+        observer.observe(row);
+      }
+    }
+  }
+  async function refresh() {
+    if (loading || document.hidden) return;
+    loading = true;
+    try {
+      awards = await currentTourismRecognitions();
+      render();
+    } catch (error) {
+      console.warn("Reconhecimentos do Turismo indisponíveis.", error.message);
+    } finally {
+      loading = false;
+    }
+  }
+  document.addEventListener("turismo:renderizado", render);
   document.addEventListener("visibilitychange", refresh);
   document.fonts?.ready.then(render);
   window.setInterval(refresh, 60000);
