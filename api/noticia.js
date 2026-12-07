@@ -114,45 +114,46 @@ function renderFooter({ siteName, logo }) {
 
 async function fetchAwardsForGuide(item) {
   if (!item?.id) return [];
+  const { winnerSlug } = await import("../assets/js/melhoresRoutes.mjs");
   const publicStatuses = new Set(["indicacoes_abertas", "indicacoes_encerradas", "votacao_aberta", "votacao_encerrada", "apuracao", "resultado_publicado", "arquivada"]);
   const queryJson = async endpoint => {
     try {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
         headers: { apikey: SUPABASE_KEY },
-        signal: AbortSignal.timeout(2000)
+        signal: AbortSignal.timeout(2500)
       });
-      if (!response.ok) return [];
+      if (!response.ok) return null;
       const data = await response.json();
       return Array.isArray(data) ? data : [];
     } catch {
-      return [];
+      return null;
     }
   };
-  const [nominations, winners] = await Promise.all([
+  const [nominationsRaw, filteredWinners] = await Promise.all([
     queryJson(`melhores_indicados?select=id,edicao_id,categoria_id,nome,slug,melhores_edicoes(id,nome,ano,status),melhores_categorias(id,nome,slug)&guia_comercial_id=eq.${encodeURIComponent(item.id)}&aprovado=eq.true`),
-    queryJson("rpc/melhores_listar_resultados_publicos?p_somente_vencedores=true")
+    queryJson(`rpc/melhores_listar_vencedores_por_entidade?p_guia_comercial_id=${encodeURIComponent(item.id)}`)
   ]);
+  const nominations = nominationsRaw || [];
+  // Fallback para ambientes onde a nova RPC ainda não foi aplicada
+  const winners = filteredWinners !== null
+    ? filteredWinners
+    : ((await queryJson("rpc/melhores_listar_resultados_publicos?p_somente_vencedores=true")) || [])
+        .filter(row => row?.melhores_indicados?.guia_comercial_id === item.id);
+
   const winnerByIndicado = new Map();
   for (const row of winners) {
-    const linked = row?.melhores_indicados?.guia_comercial_id;
-    const matchBySlug = item.slug && row?.melhores_indicados?.slug && row.melhores_indicados.slug === item.slug;
-    if ((linked && linked === item.id) || matchBySlug) {
-      const key = `${row.edicao_id}:${row.categoria_id}`;
-      winnerByIndicado.set(key, row);
-    }
+    winnerByIndicado.set(`${row.edicao_id}:${row.categoria_id}`, row);
   }
   const seen = new Set();
   const awards = [];
   for (const row of winners) {
-    const linked = row?.melhores_indicados?.guia_comercial_id;
-    const matchBySlug = item.slug && row?.melhores_indicados?.slug && row.melhores_indicados.slug === item.slug;
-    if (!((linked && linked === item.id) || matchBySlug)) continue;
     const year = row?.melhores_edicoes?.ano;
     const catName = row?.melhores_categorias?.nome;
     const catSlug = row?.melhores_categorias?.slug || slugify(catName || "");
     if (!year || !catName) continue;
     const key = `${year}:${catSlug}`;
     seen.add(key);
+    const wSlug = winnerSlug(row);
     awards.push({
       isWinner: true,
       year,
@@ -162,7 +163,7 @@ async function fetchAwardsForGuide(item) {
       indicadoId: row.indicado_id || "",
       editionHref: `/melhores-de-urania/${encodeURIComponent(year)}/`,
       categoryHref: catSlug ? `/melhores-de-urania/${encodeURIComponent(year)}/categorias/${encodeURIComponent(catSlug)}/` : `/melhores-de-urania/${encodeURIComponent(year)}/`,
-      winnerHref: row.indicado_id ? `/melhores-de-urania/${encodeURIComponent(year)}/vencedores/${encodeURIComponent(row.indicado_id)}/` : ""
+      winnerHref: wSlug ? `/melhores-de-urania/${encodeURIComponent(year)}/vencedores/${encodeURIComponent(wSlug)}/` : ""
     });
   }
   for (const nom of nominations) {
@@ -174,6 +175,7 @@ async function fetchAwardsForGuide(item) {
     if (seen.has(key)) continue;
     seen.add(key);
     const winMatch = winnerByIndicado.get(`${nom.edicao_id}:${nom.categoria_id}`);
+    const wSlug = winMatch ? winnerSlug(winMatch) : "";
     awards.push({
       isWinner: Boolean(winMatch),
       year: edition.ano,
@@ -183,7 +185,7 @@ async function fetchAwardsForGuide(item) {
       indicadoId: nom.id || "",
       editionHref: `/melhores-de-urania/${encodeURIComponent(edition.ano)}/`,
       categoryHref: catSlug ? `/melhores-de-urania/${encodeURIComponent(edition.ano)}/categorias/${encodeURIComponent(catSlug)}/` : `/melhores-de-urania/${encodeURIComponent(edition.ano)}/`,
-      winnerHref: winMatch?.indicado_id ? `/melhores-de-urania/${encodeURIComponent(edition.ano)}/vencedores/${encodeURIComponent(winMatch.indicado_id)}/` : ""
+      winnerHref: wSlug ? `/melhores-de-urania/${encodeURIComponent(edition.ano)}/vencedores/${encodeURIComponent(wSlug)}/` : ""
     });
   }
   return awards.sort((a, b) => Number(b.year) - Number(a.year));
@@ -306,23 +308,35 @@ async function renderGuia(req, res, slug) {
   return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="business.business"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#0b4f6c"><script id="guide-structured-data" type="application/ld+json">${structured}</script><script id="initial-guide-data" type="application/json">${initialGuide}</script><script id="initial-guide-awards-data" type="application/json">${initialGuideAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="stylesheet" href="/assets/css/guia-details-page.css"><link rel="stylesheet" href="/assets/css/viva-verified.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page guide-detail-page"><a class="skip-link" href="#guia-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "guia" })}<main id="guia-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/guia-details-page.js"></script></body></html>`);
 }
 
+async function fetchAllGuidePublished() {
+  const rows = [];
+  for (let offset = 0; offset < 5000; offset += 1000) {
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/guia_comercial?status=eq.publicado&select=id,nome,slug,categoria_id,categoria_nome,descricao,imagem_url,whatsapp,endereco,horario,opening_hours,recomendado,atualizado_em,seo_descricao,visualizacoes,verificado&order=recomendado.desc,nome.asc&limit=1000&offset=${offset}`,
+      { headers: { apikey: SUPABASE_KEY } }
+    );
+    if (!response.ok) return offset === 0 ? null : rows;
+    const chunk = await response.json().catch(() => []);
+    if (!Array.isArray(chunk)) break;
+    rows.push(...chunk);
+    if (chunk.length < 1000) break;
+  }
+  return rows;
+}
+
 async function renderGuiaCategoria(req, res, slug) {
   const { guideAwardMeta } = await import("../assets/js/guideAwardMeta.mjs");
-  const [categoriesResponse, guideResponse, config] = await Promise.all([
+  const [categoriesResponse, guide, config] = await Promise.all([
     fetch(
       `${SUPABASE_URL}/rest/v1/categorias?tipo=eq.guia&status=eq.ativo&select=id,nome,slug,ordem&order=ordem.asc,nome.asc`,
       { headers: { apikey: SUPABASE_KEY } }
     ),
-    fetch(
-      `${SUPABASE_URL}/rest/v1/guia_comercial?status=eq.publicado&select=id,nome,slug,categoria_id,categoria_nome,descricao,imagem_url,whatsapp,endereco,horario,opening_hours,recomendado,atualizado_em,seo_descricao,visualizacoes,verificado&order=recomendado.desc,nome.asc&limit=200`,
-      { headers: { apikey: SUPABASE_KEY } }
-    ),
+    fetchAllGuidePublished(),
     getConfig()
   ]);
 
   const categories = await categoriesResponse.json().catch(() => []);
-  const guide = await guideResponse.json().catch(() => []);
-  if (!categoriesResponse.ok || !guideResponse.ok) return res.status(404).send("Categoria não encontrada");
+  if (!categoriesResponse.ok || !Array.isArray(guide)) return res.status(404).send("Categoria não encontrada");
 
   const category = categories.find(item => item.slug === slug)
     || categories.find(item => slugify(item.nome) === slug)

@@ -8,12 +8,27 @@ async function countRelated(supabase, table, field, id) {
   return count || 0;
 }
 
+async function fetchAllPages(buildQuery, pageSize = 1000) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await buildQuery().range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const chunk = data || [];
+    rows.push(...chunk);
+    if (chunk.length < pageSize) break;
+  }
+  return rows;
+}
+
 export async function obterResumoMelhores() {
   const supabase = db();
-  const count = async (table, filters = {}) => {
+  const count = async (table, filters = {}, neqFilters = {}) => {
     let query = supabase.from(table).select("*", { count: "exact", head: true });
     Object.entries(filters).forEach(([field, value]) => {
       if (value !== undefined && value !== null && value !== "") query = query.eq(field, value);
+    });
+    Object.entries(neqFilters).forEach(([field, value]) => {
+      if (value !== undefined && value !== null && value !== "") query = query.neq(field, value);
     });
     const { count: total, error } = await query;
     if (error) throw error;
@@ -28,7 +43,7 @@ export async function obterResumoMelhores() {
     return total || 0;
   };
 
-  const { data: edicaoAtiva, error: activeError } = await supabase
+  let { data: edicaoAtiva, error: activeError } = await supabase
     .from("melhores_edicoes")
     .select("*")
     .in("status", ["indicacoes_abertas", "indicacoes_encerradas", "votacao_aberta", "votacao_encerrada", "apuracao", "resultado_publicado"])
@@ -37,81 +52,106 @@ export async function obterResumoMelhores() {
     .maybeSingle();
   if (activeError) throw activeError;
 
+  // Fallback seguro: se não houver edição ativa (ex.: 2026 arquivada e 2027 em planejamento),
+  // usa a edição mais recente para nunca somar a base inteira sem filtro.
+  let edicaoReferencia = edicaoAtiva;
+  if (!edicaoReferencia) {
+    const { data: latestEdition, error: latestError } = await supabase
+      .from("melhores_edicoes")
+      .select("*")
+      .order("ano", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latestError) throw latestError;
+    edicaoReferencia = latestEdition || null;
+  }
+
+  const refId = edicaoReferencia?.id || null;
   const [edicoes, categorias, indicados, ativos, indicacoesPendentes] = await Promise.all([
     countVisibleEditions(),
-    count("melhores_categorias", edicaoAtiva?.id ? { edicao_id: edicaoAtiva.id, status: "ativo", visibilidade_publica: true } : { status: "ativo", visibilidade_publica: true }),
-    count("melhores_indicados", edicaoAtiva?.id ? { edicao_id: edicaoAtiva.id } : {}),
-    count("melhores_indicados", edicaoAtiva?.id ? { edicao_id: edicaoAtiva.id, status: "ativo" } : { status: "ativo" }),
-    count("melhores_indicacoes", edicaoAtiva?.id ? { edicao_id: edicaoAtiva.id, status: "pendente" } : { status: "pendente" })
+    refId ? count("melhores_categorias", { edicao_id: refId }, { status: "arquivado" }) : 0,
+    refId ? count("melhores_indicados", { edicao_id: refId }, { status: "arquivado" }) : 0,
+    refId ? count("melhores_indicados", { edicao_id: refId, status: "ativo" }) : 0,
+    refId ? count("melhores_indicacoes", { edicao_id: refId, status: "pendente" }) : 0
   ]);
 
-  return { edicaoAtiva, edicoes, categorias, indicados, indicadosAtivos: ativos, indicacoesPendentes };
+  return { edicaoAtiva, edicaoReferencia, edicoes, categorias, indicados, indicadosAtivos: ativos, indicacoesPendentes };
 }
 
-export async function obterAudienciaMelhores({ edicaoId = "", dias = 30 } = {}) {
+function isoDateDaysAgo(days) {
+  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+  const end = new Date();
+  const start = new Date(end.getTime() - Math.max(0, Number(days || 30) - 1) * 24 * 60 * 60 * 1000);
+  return { inicio: formatter.format(start), fim: formatter.format(end) };
+}
+
+export async function obterAudienciaMelhores({ edicaoId = "", dias = 30, inicio = "", fim = "" } = {}) {
   const supabase = db();
-  const since = new Date(Date.now() - Number(dias || 30) * 24 * 60 * 60 * 1000).toISOString();
-  const eventTypes = [
-    "melhores_index_view",
-    "melhores_edition_view",
-    "melhores_results_view",
-    "melhores_vote_start",
-    "melhores_vote_complete",
-    "melhores_vote_abandon",
-    "melhores_vote_error",
-    "melhores_category_view",
-    "melhores_nominee_impression",
-    "melhores_indication_start",
-    "melhores_indication_complete",
-    "melhores_indication_error",
-    "melhores_share_click",
-    "melhores_cta_click"
-  ];
-  let query = supabase
-    .from("analytics_eventos")
-    .select("tipo,pagina,destino,dispositivo,origem,criado_em,recurso_id,metadados")
-    .in("tipo", eventTypes)
-    .gte("criado_em", since)
-    .order("criado_em", { ascending: false })
-    .limit(2500);
-  if (edicaoId) query = query.eq("recurso_id", edicaoId);
-  const { data, error } = await query;
+  let p_inicio = null;
+  let p_fim = null;
+  if (inicio && fim) {
+    p_inicio = inicio;
+    p_fim = fim;
+  } else if (String(dias) !== "all") {
+    const range = isoDateDaysAgo(Number(dias || 30));
+    p_inicio = range.inicio;
+    p_fim = range.fim;
+  }
+
+  const { data, error } = await supabase.rpc("obter_audiencia_melhores", {
+    p_edicao_id: edicaoId || null,
+    p_inicio,
+    p_fim
+  });
   if (error) throw error;
-  const eventos = data || [];
-  const countType = tipo => eventos.filter(item => item.tipo === tipo).length;
-  const views = eventos.filter(item => item.tipo.endsWith("_view")).length;
-  const voteStart = countType("melhores_vote_start");
-  const voteComplete = countType("melhores_vote_complete");
-  const completionRate = voteStart ? Math.round((voteComplete / voteStart) * 1000) / 10 : 0;
-  const group = field => Object.entries(eventos.reduce((acc, item) => {
-    const key = item[field] || "Não informado";
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, total]) => ({ label, total }));
-  const pages = Object.entries(eventos.reduce((acc, item) => {
-    const key = item.pagina || "/";
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([pagina, total]) => ({ pagina, total }));
-  const daily = Object.entries(eventos.reduce((acc, item) => {
-    const key = new Date(item.criado_em).toLocaleDateString("pt-BR");
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {})).reverse().slice(-14).map(([dia, total]) => ({ dia, total }));
+
+  const resumo = data?.resumo || {};
+  const pages = (data?.paginas || []).map(item => ({
+    pagina: item.pagina || "/",
+    total: Number(item.visualizacoes || item.views_modulo || 0),
+    visualizacoes: Number(item.visualizacoes || 0),
+    viewsModulo: Number(item.views_modulo || 0),
+    sessoes: Number(item.sessoes || 0)
+  }));
+  const daily = (data?.por_dia || []).map(item => {
+    const raw = String(item.dia || "");
+    const label = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw.slice(8, 10)}/${raw.slice(5, 7)}/${raw.slice(0, 4)}` : raw;
+    return {
+      dia: label,
+      iso: raw,
+      pageViews: Number(item.page_views || 0),
+      viewsModulo: Number(item.views_modulo || 0),
+      votosConcluidos: Number(item.votos_concluidos || 0),
+      eventosApp: Number(item.eventos_app || 0),
+      total: Number(item.page_views || item.views_modulo || 0)
+    };
+  });
+
+  const pageViews = Number(resumo.visualizacoes_paginas || 0);
+  const moduleViews = Number(resumo.views_modulo || 0);
   return {
-    periodoDias: Number(dias || 30),
-    total: eventos.length,
-    views,
-    voteStart,
-    voteComplete,
-    voteAbandon: countType("melhores_vote_abandon"),
-    voteError: countType("melhores_vote_error"),
-    indications: countType("melhores_indication_complete"),
-    shares: countType("melhores_share_click"),
-    ctas: countType("melhores_cta_click"),
-    completionRate,
-    byDevice: group("dispositivo"),
-    byOrigin: group("origem"),
+    periodoDias: String(dias) === "all" ? Number(data?.periodo?.dias || 0) : Number(dias || 30),
+    periodo: data?.periodo || { inicio: p_inicio, fim: p_fim },
+    total: Number(resumo.total_eventos || 0),
+    views: pageViews || moduleViews,
+    pageViews,
+    moduleViews,
+    uniqueSessions: Number(resumo.sessoes_unicas || 0),
+    cardImpressions: Number(resumo.impressoes_cards || 0),
+    appEvents: Number(resumo.eventos_app || 0),
+    voteStart: Number(resumo.votos_iniciados || 0),
+    voteComplete: Number(resumo.votos_concluidos || 0),
+    voteAbandon: Number(resumo.votos_abandonados || 0),
+    voteError: Number(resumo.votos_erro || 0),
+    indicationsStart: Number(resumo.indicacoes_iniciadas || 0),
+    indications: Number(resumo.indicacoes_concluidas || 0),
+    indicationsError: Number(resumo.indicacoes_erro || 0),
+    shares: Number(resumo.compartilhamentos || 0),
+    ctas: Number(resumo.cliques_cta || 0),
+    completionRate: Number(resumo.taxa_conclusao || 0),
+    officialVotes: data?.votos_oficiais || null,
+    byDevice: (data?.por_dispositivo || []).map(item => ({ label: item.label || "Não informado", total: Number(item.total || 0) })),
+    byOrigin: (data?.por_origem || []).map(item => ({ label: item.label || "Direto", total: Number(item.total || 0) })),
     pages,
     daily
   };
@@ -291,17 +331,17 @@ export async function excluirCategoria(id) {
 }
 
 export async function listarIndicados({ edicaoId, categoriaId } = {}) {
-  let query = db()
-    .from("melhores_indicados")
-    .select("*, melhores_edicoes(ano,nome), melhores_categorias(nome), guia_comercial(nome,imagem_url,whatsapp,instagram,endereco)")
-    .neq("status", "arquivado")
-    .order("ordem", { ascending: true })
-    .order("nome", { ascending: true });
-  if (edicaoId) query = query.eq("edicao_id", edicaoId);
-  if (categoriaId) query = query.eq("categoria_id", categoriaId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllPages(() => {
+    let query = db()
+      .from("melhores_indicados")
+      .select("*, melhores_edicoes(ano,nome), melhores_categorias(nome), guia_comercial(nome,imagem_url,whatsapp,instagram,endereco)")
+      .neq("status", "arquivado")
+      .order("ordem", { ascending: true })
+      .order("nome", { ascending: true });
+    if (edicaoId) query = query.eq("edicao_id", edicaoId);
+    if (categoriaId) query = query.eq("categoria_id", categoriaId);
+    return query;
+  });
 }
 
 export async function salvarIndicado(payload) {
@@ -325,15 +365,15 @@ export async function excluirIndicado(id) {
 }
 
 export async function listarIndicacoes({ edicaoId, status } = {}) {
-  let query = db()
-    .from("melhores_indicacoes")
-    .select("*, melhores_edicoes(ano,nome), melhores_categorias(nome), melhores_indicados(nome)")
-    .order("criado_em", { ascending: false });
-  if (edicaoId) query = query.eq("edicao_id", edicaoId);
-  if (status) query = query.eq("status", status);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllPages(() => {
+    let query = db()
+      .from("melhores_indicacoes")
+      .select("*, melhores_edicoes(ano,nome), melhores_categorias(nome), melhores_indicados(nome)")
+      .order("criado_em", { ascending: false });
+    if (edicaoId) query = query.eq("edicao_id", edicaoId);
+    if (status) query = query.eq("status", status);
+    return query;
+  });
 }
 
 export async function moderarIndicacao(id, payload) {
@@ -358,23 +398,28 @@ export async function excluirIndicacao(id) {
 }
 
 export async function listarGuiaComercial() {
-  const { data, error } = await db()
+  return fetchAllPages(() => db()
     .from("guia_comercial")
     .select("id,nome,imagem_url,whatsapp,instagram,site,endereco,descricao,status")
-    .order("nome", { ascending: true });
-  if (error) throw error;
-  return data || [];
+    .order("nome", { ascending: true }));
+}
+
+export async function listarTurismo() {
+  return fetchAllPages(() => db()
+    .from("turismo")
+    .select("id,nome,slug,imagem_url,endereco,descricao,status")
+    .order("nome", { ascending: true })).catch(() => []);
 }
 
 export async function listarInstagramVotos(edicaoId) {
-  let query = db()
-    .from("melhores_instagram_votos")
-    .select("*, melhores_categorias(nome), melhores_indicados(nome)")
-    .order("criado_em", { ascending: false });
-  if (edicaoId) query = query.eq("edicao_id", edicaoId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllPages(() => {
+    let query = db()
+      .from("melhores_instagram_votos")
+      .select("*, melhores_categorias(nome), melhores_indicados(nome)")
+      .order("criado_em", { ascending: false });
+    if (edicaoId) query = query.eq("edicao_id", edicaoId);
+    return query;
+  });
 }
 
 export async function salvarInstagramVoto(payload) {
@@ -435,14 +480,14 @@ export async function publicarResultado(edicaoId, metodologia) {
 }
 
 export async function listarResultados(edicaoId) {
-  let query = db()
-    .from("melhores_resultados")
-    .select("*, melhores_categorias(nome), melhores_indicados(nome,imagem_url)")
-    .order("colocacao", { ascending: true });
-  if (edicaoId) query = query.eq("edicao_id", edicaoId);
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllPages(() => {
+    let query = db()
+      .from("melhores_resultados")
+      .select("*, melhores_categorias(nome), melhores_indicados(nome,imagem_url)")
+      .order("colocacao", { ascending: true });
+    if (edicaoId) query = query.eq("edicao_id", edicaoId);
+    return query;
+  });
 }
 
 export async function listarVotos({ edicaoId, status } = {}) {
@@ -458,17 +503,72 @@ export async function listarVotos({ edicaoId, status } = {}) {
   return data || [];
 }
 
-export async function contarVotosPorStatus(edicaoId, statuses) {
-  return Promise.all(statuses.map(async status => {
+export async function obterConsolidadoEdicao(edicaoId) {
+  if (!edicaoId) return null;
+  const { data, error } = await db()
+    .from("melhores_consolidados")
+    .select("*")
+    .eq("edicao_id", edicaoId)
+    .eq("tipo", "edicao")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+export async function contarVotosPorStatus(edicaoId, statuses, { onlyOfficial = true } = {}) {
+  const counts = await Promise.all(statuses.map(async status => {
     let query = db().from("melhores_votos")
       .select("id", { count: "exact", head: true })
       .eq("status", status);
     if (edicaoId) query = query.eq("edicao_id", edicaoId);
+    if (onlyOfficial) query = query.in("origem", ["site", "app"]);
     const { count, error } = await query;
     if (error) throw error;
     if (count === null) throw new Error("Não foi possível contar os votos.");
     return [status, count];
   }));
+  const liveSum = counts.reduce((sum, [, value]) => sum + Number(value || 0), 0);
+  if (edicaoId && liveSum === 0) {
+    const consolidated = await obterConsolidadoEdicao(edicaoId).catch(() => null);
+    if (consolidated && Number(consolidated.total_votos || 0) > 0) {
+      const map = {
+        valido: Number(consolidated.votos_validos || 0),
+        suspeito: Number(consolidated.votos_suspeitos || 0),
+        bloqueado: Number(consolidated.votos_bloqueados || 0),
+        anulado: Number(consolidated.votos_anulados || 0)
+      };
+      return statuses.map(status => [status, map[status] ?? 0]);
+    }
+  }
+  return counts;
+}
+
+export async function contarVotosPorCanal(edicaoId) {
+  if (!edicaoId) return { web: 0, app: 0, testes: 0, votantesUnicos: 0, fonte: "votos" };
+  const [webRes, appRes, testRes] = await Promise.all([
+    db().from("melhores_votos").select("id", { count: "exact", head: true }).eq("edicao_id", edicaoId).eq("status", "valido").eq("origem", "site"),
+    db().from("melhores_votos").select("id", { count: "exact", head: true }).eq("edicao_id", edicaoId).eq("status", "valido").eq("origem", "app"),
+    db().from("melhores_votos").select("id", { count: "exact", head: true }).eq("edicao_id", edicaoId).in("origem", ["admin_teste", "importacao"])
+  ]);
+  if (webRes.error) throw webRes.error;
+  if (appRes.error) throw appRes.error;
+  const web = webRes.count || 0;
+  const app = appRes.count || 0;
+  const testes = testRes.error ? 0 : (testRes.count || 0);
+  if (web === 0 && app === 0) {
+    const consolidated = await obterConsolidadoEdicao(edicaoId).catch(() => null);
+    if (consolidated && Number(consolidated.total_votos || 0) > 0) {
+      return {
+        web: Number(consolidated.estatisticas?.votos_web || 0),
+        app: Number(consolidated.estatisticas?.votos_app || 0),
+        testes: Number(consolidated.estatisticas?.votos_nao_oficiais || 0),
+        votantesUnicos: Number(consolidated.votantes_unicos || 0),
+        fonte: "consolidado"
+      };
+    }
+  }
+  return { web, app, testes, votantesUnicos: 0, fonte: "votos" };
 }
 
 export async function listarVotosAuditoria(edicaoId) {

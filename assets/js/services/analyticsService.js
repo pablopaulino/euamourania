@@ -8,13 +8,23 @@ export async function registrarEventoSite(tipo,{pagina=location.pathname,recurso
   if(error) console.warn("Insight não registrado:",error.message);
 }
 
+async function fetchAnalyticsPages(buildQuery, maxRows = 10000) {
+  const rows = [];
+  for (let offset = 0; offset < maxRows; offset += 1000) {
+    const { data, error } = await buildQuery().range(offset, offset + 999);
+    if (error) throw error;
+    const chunk = data || [];
+    rows.push(...chunk);
+    if (chunk.length < 1000) break;
+  }
+  return rows;
+}
+
 export async function obterInsights(dias=30){
   const desde=new Date();desde.setDate(desde.getDate()-dias+1);
-  const {data,error}=await getSupabase().from("analytics_eventos")
+  return fetchAnalyticsPages(() => getSupabase().from("analytics_eventos")
     .select("tipo,pagina,recurso_tipo,recurso_id,destino,criado_em,dia")
-    .gte("criado_em",desde.toISOString()).order("criado_em",{ascending:false}).limit(5000);
-  if(error) throw error;
-  return data||[];
+    .gte("criado_em",desde.toISOString()).order("criado_em",{ascending:false}));
 }
 
 export async function obterMaisAcessados(tabela,limite=8){
@@ -33,11 +43,10 @@ export async function obterAudienciaAvancada(inicio,fim){
   const inicioIso=`${inicio}T00:00:00-03:00`;
   const fimDate=new Date(`${fim}T00:00:00-03:00`);
   fimDate.setDate(fimDate.getDate()+1);
-  const {data:clicks,error:clickError}=await getSupabase().from("analytics_eventos")
+  const clicks = await fetchAnalyticsPages(() => getSupabase().from("analytics_eventos")
     .select("tipo,recurso_tipo,recurso_id")
     .in("tipo",["guia_click","turismo_click","evento_click","link_click"])
-    .gte("criado_em",inicioIso).lt("criado_em",fimDate.toISOString()).limit(5000);
-  if(clickError) throw clickError;
+    .gte("criado_em",inicioIso).lt("criado_em",fimDate.toISOString()));
   const result=data||{};
   const grouped=new Map((result.recursos||[]).map(item=>[
     `${item.tipo}:${item.id}`,

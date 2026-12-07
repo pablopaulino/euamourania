@@ -1,6 +1,7 @@
 import { findWinner, winnerSlug } from "../melhoresRoutes.mjs";
 import { awardPath, readAwardRoute } from "../melhoresRoutes.mjs";
 import { mencaoPublica, obterEdicaoPorAno, listarHistoricoVencedoresPublicos, listarResultadosPublicos } from "../services/melhoresPublicService.js";
+import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { categoryName, esc, formatDate, hallUrl, nomineeData, resultsArePublished, resultsPageUrl, winnerKey, winnerProfileUrl } from "./melhores-resultados-page.js";
 
 function target() {
@@ -30,6 +31,12 @@ async function init() {
   if (!copy || !panel || !content) return;
   const { year, id } = target();
   if (content.dataset.serverRendered === "true") {
+    let initial = null;
+    try { initial = JSON.parse(document.getElementById("initial-awards-data")?.textContent || "null"); } catch {}
+    registrarEventoMelhores("melhores_winner_view", {
+      edicaoId: initial?.edition?.id || null,
+      metadados: { ano: year || initial?.edition?.ano || null, vencedor: id || null }
+    });
     content.addEventListener("error", event => {
       if (event.target instanceof HTMLImageElement && event.target.closest(".awards-winner-photo")) {
         event.target.remove();
@@ -62,6 +69,10 @@ async function init() {
     const data = nomineeData(winner);
     const mention = mencaoPublica(winner);
     const initial = esc(data.name.trim().charAt(0).toLocaleUpperCase("pt-BR") || "U");
+    registrarEventoMelhores("melhores_winner_view", {
+      edicaoId: edition.id,
+      metadados: { ano: edition.ano, categoria_id: winner.categoria_id, indicado_id: winner.indicado_id, vencedor: id || null }
+    });
     setMeta(edition, winner);
     copy.innerHTML = `<span class="awards-public-badge">Vencedor ${esc(String(year))}</span><h1><em class="award-accent">${esc(data.name)}</em></h1><p>${esc(categoryName(winner))} · Melhores de Urânia ${esc(String(year))}</p><div class="hero-actions"><a class="button button-secondary" href="${resultsPageUrl(edition)}">Ver resultado da edição</a></div>`;
     panel.innerHTML = `<h2>Reconhecimento <em>oficial</em></h2><p>Um registro permanente da conquista nesta edição da premiação.</p><div class="awards-status-line"><span class="awards-chip">${esc(categoryName(winner))}</span>${winner.publicado_em ? `<span class="awards-chip">Publicado em ${esc(formatDate(winner.publicado_em))}</span>` : ""}</div>`;
@@ -73,7 +84,7 @@ async function init() {
         console.warn("Histórico do vencedor indisponível:", error);
         return [];
       });
-      otherWins = history.filter(row => winnerKey(row) === key && row.indicado_id !== id && Number(row.melhores_edicoes?.ano) !== year);
+      otherWins = history.filter(row => winnerKey(row) === key && row.id !== winner.id);
     }
 
     content.addEventListener("error", event => {

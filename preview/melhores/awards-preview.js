@@ -138,4 +138,9 @@ getAppDownloadConfig().then(config => {
   const href = config.googlePlayUrl || config.appStoreUrl || config.appPageUrl || "/app";
   document.querySelectorAll("[data-app-download]").forEach(link => link.href = new URL(href, "https://euamourania.com.br/").href);
 }).catch(() => {});
-Promise.allSettled([import("/assets/js/pages/analytics-page.js"), import("/assets/js/pages/google-analytics-page.js"), import("/assets/js/pages/error-monitor.js")]);
+Promise.allSettled([
+  import("/assets/js/pages/cookie-consent.js"),
+  import("/assets/js/pages/analytics-page.js"),
+  import("/assets/js/pages/google-analytics-page.js"),
+  import("/assets/js/pages/error-monitor.js")
+]);

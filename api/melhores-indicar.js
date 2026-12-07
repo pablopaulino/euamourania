@@ -3,9 +3,12 @@ const crypto = require("crypto");
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
 const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY || process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY || "";
+const TURNSTILE_HOSTNAMES = (process.env.TURNSTILE_ALLOWED_HOSTNAMES || "euamourania.com.br,www.euamourania.com.br,melhores.euamourania.com.br")
+  .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
 
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (res, status, body) => {
+  res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   return res.status(status).send(JSON.stringify(body));
 };
@@ -26,10 +29,14 @@ async function rest(path, { method = "GET", body } = {}) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000)
   });
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = { message: text.slice(0, 200) }; }
+  }
   if (!response.ok) {
     const error = new Error(data?.message || `Supabase ${response.status}`);
     error.status = response.status;
@@ -49,16 +56,23 @@ async function verifyTurnstile(token, ip) {
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body
+    body,
+    signal: AbortSignal.timeout(8000)
   });
   const data = await response.json().catch(() => ({}));
-  return { ok: data.success === true, reason: data["error-codes"]?.join(",") || "invalid-token" };
+  const hostname = String(data.hostname || "").toLowerCase();
+  const validAction = !data.action || data.action === "indication";
+  const validHost = !hostname || TURNSTILE_HOSTNAMES.includes(hostname);
+  return {
+    ok: data.success === true && validAction && validHost,
+    reason: data["error-codes"]?.join(",") || "invalid-token"
+  };
 }
 
 function indicationsOpen(edition) {
   const now = Date.now();
-  const start = edition.indicacoes_inicio ? new Date(edition.indicacoes_inicio).getTime() : 0;
-  const end = edition.indicacoes_fim ? new Date(edition.indicacoes_fim).getTime() : Infinity;
+  const start = edition.indicacoes_inicio ? new Date(edition.indicacoes_inicio).getTime() : Infinity;
+  const end = edition.indicacoes_fim ? new Date(edition.indicacoes_fim).getTime() : -Infinity;
   return edition.status === "indicacoes_abertas" && start <= now && now <= end;
 }
 
@@ -68,7 +82,15 @@ module.exports = async (req, res) => {
     return json(res, 405, { ok: false, message: "Método não permitido." });
   }
   try {
-    const payload = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    let payload;
+    try {
+      payload = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    } catch {
+      return json(res, 400, { ok: false, message: "Requisição inválida." });
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return json(res, 400, { ok: false, message: "Requisição inválida." });
+    }
     const edicaoId = String(payload.edicao_id || "");
     const categoriaId = String(payload.categoria_id || "");
     const nomeIndicado = clean(payload.nome_indicado, 160);
@@ -94,10 +116,27 @@ module.exports = async (req, res) => {
       return json(res, 400, { ok: false, message: "Categoria indisponível para indicações." });
     }
 
+    const rateSecret = process.env.MELHORES_VOTO_SECRET || SERVICE_KEY;
+    const sourceHash = hash(`${edicaoId}|${categoriaId}|${ip}|${rateSecret}`).slice(0, 20);
+    const [catRateAllowed, editionRateAllowed] = await Promise.all([
+      rest("rpc/melhores_voto_rate_check", {
+        method: "POST",
+        body: { p_chave: hash(`indicacao:cat:${edicaoId}:${categoriaId}:${ip}:${rateSecret}`), p_limite: 5, p_janela_segundos: 900 }
+      }).catch(() => true),
+      rest("rpc/melhores_voto_rate_check", {
+        method: "POST",
+        body: { p_chave: hash(`indicacao:edicao:${edicaoId}:${ip}:${rateSecret}`), p_limite: 25, p_janela_segundos: 900 }
+      }).catch(() => true)
+    ]);
+    if (!catRateAllowed || !editionRateAllowed) {
+      return json(res, 429, { ok: false, message: "Muitas indicações em sequência. Tente novamente mais tarde." });
+    }
+
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    const sourceHash = hash(`${edicaoId}|${categoriaId}|${ip}|${process.env.MELHORES_VOTO_SECRET || SERVICE_KEY}`).slice(0, 20);
-    const recent = await rest(`melhores_indicacoes?select=id&edicao_id=eq.${edicaoId}&categoria_id=eq.${categoriaId}&observacao_interna=eq.${encodeURIComponent(`Origem pública. Hash técnico: ${sourceHash}`)}&criado_em=gte.${encodeURIComponent(fifteenMinutesAgo)}&limit=10`);
-    if (recent.length >= 5) return json(res, 429, { ok: false, message: "Muitas indicações em sequência. Tente novamente mais tarde." });
+    const duplicate = await rest(`melhores_indicacoes?select=id&edicao_id=eq.${edicaoId}&categoria_id=eq.${categoriaId}&nome_indicado=ilike.${encodeURIComponent(nomeIndicado)}&criado_em=gte.${encodeURIComponent(fifteenMinutesAgo)}&limit=1`).catch(() => []);
+    if (Array.isArray(duplicate) && duplicate.length) {
+      return json(res, 200, { ok: true, duplicada: true, message: "Esta indicação já foi recebida recentemente para esta categoria." });
+    }
 
     const [created] = await rest("melhores_indicacoes", {
       method: "POST",

@@ -86,7 +86,7 @@ function isVotingOpen(edition) {
 }
 
 function isIndicationOpen(edition) {
-  const now = Date.now();
+  const now = serverNow();
   return edition?.status === "indicacoes_abertas"
     && (!edition.indicacoes_inicio || new Date(edition.indicacoes_inicio).getTime() <= now)
     && (!edition.indicacoes_fim || new Date(edition.indicacoes_fim).getTime() >= now);
@@ -256,7 +256,14 @@ function renderEditionHub(edition, categories, nominees) {
     {
       eyebrow: "Cronograma",
       title: "Fases da edição",
-      text: Number(edition.ano) === 2026 && new Date(edition.divulgacao_em).getTime() === Date.parse("2026-11-23T13:00:00Z") ? "Votação encerrada. Divulgação dos vencedores de 23 a 29 de novembro, às 10h, 15h e 20h (horário de Brasília)." : Number(edition.ano) === 2026 ? `App: 05/11 às 14h; site: 09/11 às 14h; Instagram: 09/11. Encerramento: 16/11 às 19h (Brasília). Divulgação dos vencedores: ${edition.divulgacao_em ? formatDate(edition.divulgacao_em) + " (horário de Brasília)" : "data a definir"}.` : `Indicações: ${formatPeriod(edition.indicacoes_inicio, edition.indicacoes_fim)}`
+      text: Number(edition.ano) === 2026 && new Date(edition.divulgacao_em).getTime() === Date.parse("2026-11-23T13:00:00Z")
+        ? "Votação encerrada. Divulgação dos vencedores de 23 a 29 de novembro, às 10h, 15h e 20h (horário de Brasília)."
+        : [
+            edition.indicacoes_inicio || edition.indicacoes_fim ? `Indicações: ${formatPeriod(edition.indicacoes_inicio, edition.indicacoes_fim)}` : "",
+            edition.votacao_inicio || edition.votacao_fim ? `App: ${formatPeriod(edition.votacao_inicio, edition.votacao_fim)}` : "",
+            edition.votacao_inicio_site || edition.votacao_fim ? `Site: ${formatPeriod(edition.votacao_inicio_site, edition.votacao_fim)}` : "",
+            edition.divulgacao_em ? `Divulgação: ${formatDate(edition.divulgacao_em)}` : ""
+          ].filter(Boolean).join(" · ") || "Cronograma em atualização."
     },
     {
       eyebrow: "Categorias",
@@ -447,6 +454,11 @@ function orderSectionsForPhase(edition) {
   const voteSection = document.getElementById("vote-area")?.closest(".awards-section");
   const hero = document.querySelector(".awards-public-hero");
   if (!indicationSection || !voteSection || !hero) return;
+  if (["resultado_publicado", "arquivada"].includes(edition.status)) {
+    indicationSection.hidden = true;
+    return;
+  }
+  indicationSection.hidden = false;
   if (isIndicationOpen(edition)) {
     hero.after(indicationSection);
     return;
@@ -455,9 +467,10 @@ function orderSectionsForPhase(edition) {
 }
 
 function renderEditionAppInvite(edition) {
-  if (Number(edition.ano) !== 2026) return;
+  if (!edition) return;
   document.querySelector(".awards-edition-app-invite")?.remove();
   const now = serverNow();
+  const editionName = edition.nome || `Melhores de Urânia ${edition.ano}`;
   const ended = edition.votacao_fim && now > new Date(edition.votacao_fim).getTime();
   const appOpen = edition.status === "votacao_aberta" && edition.votacao_inicio && now >= new Date(edition.votacao_inicio).getTime();
   const siteOpen = isVotingOpen(edition);
@@ -467,10 +480,10 @@ function renderEditionAppInvite(edition) {
     : edition.status !== "votacao_aberta" && edition.votacao_inicio && now >= new Date(edition.votacao_inicio).getTime()
       ? ["Aguarde a abertura oficial", "A votação ainda não foi ativada. Conheça o Viva Urânia enquanto preparamos a premiação.", "Conhecer o Viva Urânia"]
       : !appOpen
-        ? ["Vote primeiro pelo Viva Urânia!", `A votação do Melhores de Urânia 2026 começa em ${dateLabel(edition.votacao_inicio)} pelo aplicativo. Baixe agora e prepare-se para participar!`, "Baixar o Viva Urânia"]
+        ? ["Vote primeiro pelo Viva Urânia!", `A votação do ${editionName} começa em ${dateLabel(edition.votacao_inicio)} pelo aplicativo. Baixe agora e prepare-se para participar!`, "Baixar o Viva Urânia"]
         : !siteOpen
           ? ["A votação já começou no Viva Urânia!", `Você já pode participar pelo aplicativo. A votação no site Eu Amo Urânia começa em ${dateLabel(edition.votacao_inicio_site)}.`, "Votar pelo aplicativo"]
-          : ["Você também pode votar pelo Viva Urânia!", "Além do site, o aplicativo Viva Urânia também participa da votação do Melhores de Urânia 2026.", "Baixar o aplicativo"];
+          : ["Você também pode votar pelo Viva Urânia!", `Além do site, o aplicativo Viva Urânia também participa da votação do ${editionName}.`, "Baixar o aplicativo"];
   const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent || "");
   const card = document.createElement("aside");
   card.className = "awards-edition-app-invite";
@@ -480,6 +493,7 @@ function renderEditionAppInvite(edition) {
   if (appOpen && !ended && !siteOpen) document.getElementById("edition-panel")?.append(card);
 }
 
+let activeEditionId = null;
 async function init() {
   const hasSsr = document.getElementById("vote-area")?.dataset.serverRendered === "true"
     || document.getElementById("edition-hub")?.dataset.serverRendered === "true";
@@ -493,6 +507,11 @@ async function init() {
       }
       return;
     }
+    activeEditionId = edition.id;
+    registrarEventoMelhores("melhores_edition_view", {
+      edicaoId: edition.id,
+      metadados: { ano: edition.ano, status: edition.status }
+    });
     loadTurnstile().catch(() => {});
     const [period, download, categories, nominees] = await Promise.all([
       consultarPeriodoVotacao(edition.id), getAppDownloadConfig(),
@@ -505,11 +524,6 @@ async function init() {
     edition.votacao_inicio_site = period.votacao_inicio_site;
     edition.votacao_fim = period.votacao_fim;
     appDownload = download;
-    const open = isVotingOpen(edition);
-    registrarEventoMelhores("melhores_edition_view", {
-      edicaoId: edition.id,
-      metadados: { ano: edition.ano, status: edition.status, votacao_aberta: open }
-    });
     setMeta(edition);
     renderHero(edition);
 
@@ -519,23 +533,28 @@ async function init() {
     renderVoting(edition, categories, nominees);
     observeNomineeImpressions();
     renderIndications(edition, categories);
-    const initialPhase = () => [edition.status, isVotingOpen(edition),
-      !!(edition.votacao_inicio && serverNow() >= new Date(edition.votacao_inicio).getTime()),
-      !!(edition.votacao_fim && serverNow() > new Date(edition.votacao_fim).getTime())].join("|");
-    let previousPhase = initialPhase();
-    window.setInterval(async () => {
-      try {
-        const latest = await consultarPeriodoVotacao(edition.id);
-        voteClock = { agora: new Date(latest.agora).getTime(), recebido: performance.now() };
-        edition.status = latest.status;
-        edition.votacao_inicio = latest.votacao_inicio_app;
-        edition.votacao_inicio_site = latest.votacao_inicio_site;
-        edition.votacao_fim = latest.votacao_fim;
-        const phase = initialPhase();
-        if (phase !== previousPhase) location.reload();
-        previousPhase = phase;
-      } catch { /* Falha de atualização não libera votação no backend. */ }
-    }, 60000);
+    const CLOSED_POLLING_STATUSES = new Set(["votacao_encerrada", "apuracao", "resultado_publicado", "arquivada"]);
+    if (!CLOSED_POLLING_STATUSES.has(edition.status)) {
+      const initialPhase = () => [edition.status, isVotingOpen(edition),
+        !!(edition.votacao_inicio && serverNow() >= new Date(edition.votacao_inicio).getTime()),
+        !!(edition.votacao_fim && serverNow() > new Date(edition.votacao_fim).getTime())].join("|");
+      let previousPhase = initialPhase();
+      const periodTimer = window.setInterval(async () => {
+        if (document.hidden) return;
+        try {
+          const latest = await consultarPeriodoVotacao(edition.id);
+          voteClock = { agora: new Date(latest.agora).getTime(), recebido: performance.now() };
+          edition.status = latest.status;
+          edition.votacao_inicio = latest.votacao_inicio_app;
+          edition.votacao_inicio_site = latest.votacao_inicio_site;
+          edition.votacao_fim = latest.votacao_fim;
+          if (CLOSED_POLLING_STATUSES.has(edition.status)) window.clearInterval(periodTimer);
+          const phase = initialPhase();
+          if (phase !== previousPhase) location.reload();
+          previousPhase = phase;
+        } catch { /* Falha de atualização não libera votação no backend. */ }
+      }, 60000);
+    }
   } catch (error) {
     console.error("Melhores de Urânia:", error);
     if (!hasSsr) {
@@ -551,6 +570,7 @@ document.addEventListener("click", async event => {
     document.querySelectorAll("[data-scroll-category]").forEach(button => button.classList.toggle("active", button === scroll));
     document.getElementById(`categoria-${scroll.dataset.scrollCategory}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
     registrarEventoMelhores("melhores_category_view", {
+      edicaoId: activeEditionId,
       metadados: { categoria_id: scroll.dataset.scrollCategory }
     });
   }
@@ -580,12 +600,6 @@ document.addEventListener("click", async event => {
     saveVote(vote.dataset.edition, vote.dataset.category, vote.dataset.nominee);
     const storedVotes = votesFor(readVotes(vote.dataset.edition), vote.dataset.category);
     const reachedLimit = storedVotes.length >= Number(vote.dataset.maxChoices || 1);
-    document.querySelectorAll(`[data-category="${vote.dataset.category}"]`).forEach(button => {
-      const isAlreadyVoted = storedVotes.includes(button.dataset.nominee);
-      button.disabled = isAlreadyVoted || reachedLimit;
-      button.textContent = button === vote ? "Voto registrado" : "Voto já registrado";
-      button.closest(".awards-nominee-card")?.classList.toggle("awards-voted", button === vote);
-    });
     document.querySelectorAll(`[data-category="${vote.dataset.category}"]`).forEach(button => {
       const isAlreadyVoted = storedVotes.includes(button.dataset.nominee);
       button.disabled = isAlreadyVoted || reachedLimit;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { currentGuideRecognitions } from "../assets/js/services/guideRecognition.js";
 
-test("O guia só reconhece resultados públicos do ano com vínculo explícito", async t => {
+test("O guia reconhece a última edição publicada vigente, evita apagão na virada do ano e detecta bicampeões", async t => {
   const year = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
   const result = (id, guide, changes = {}) => ({
     id, edicao_id: "edition", indicado_id: "nominee-" + id, categoria_id: "category-" + id,
@@ -21,6 +21,7 @@ test("O guia só reconhece resultados públicos do ano com vínculo explícito",
     const { pathname, searchParams } = new URL(url);
     if (pathname.endsWith("/rpc/melhores_listar_resultados_publicos")) {
       assert.equal(searchParams.get("p_somente_vencedores"), "true");
+      assert.equal(searchParams.get("melhores_edicoes->>ano"), null);
       return Response.json(rows);
     }
     assert.ok(pathname.endsWith("/app_melhores_vencedores"));
@@ -34,14 +35,23 @@ test("O guia só reconhece resultados públicos do ano com vínculo explícito",
   });
   assert.equal((await currentGuideRecognitions()).size, 0);
   assert.equal(snapshotCalls, 0);
+
+  // Virada de ano (ex.: 01/01/2027 quando só 2026 foi publicada): mantém 2026 vigente.
+  rows = [result(11, "virada", { melhores_edicoes: { ano: year - 1 } })];
+  assert.deepEqual([...await currentGuideRecognitions()], [
+    ["virada", { year: String(year - 1), categories: ["Categoria 11"], years: [String(year - 1)], totalEditions: 1 }]
+  ]);
+
+  // Nova edição publicada: destaca edição vigente, acumula anos de bicampeão e ignora quem só venceu na anterior.
   rows = [
-    result(1, "a"), result(2, "a"), result(3, null), result(4, null), result(5, null), result(6, null),
+    result(1, "a"), result(2, "a"), result(12, "a", { melhores_edicoes: { ano: year - 1 }, melhores_categorias: { nome: "Categoria 1" } }),
+    result(3, null), result(4, null), result(5, null), result(6, null),
     result(7, "anterior", { melhores_edicoes: { ano: year - 1 } }),
     result(8, "pendente", { publicado: false }), result(10, "segundo", { vencedor: false })
   ];
   assert.deepEqual([...await currentGuideRecognitions()], [
-    ["a", { year: String(year), categories: ["Categoria 1", "Categoria 2"] }],
-    ["b", { year: String(year), categories: ["Categoria 3"] }]
+    ["a", { year: String(year), categories: ["Categoria 1", "Categoria 2"], years: [String(year - 1), String(year)], totalEditions: 2 }],
+    ["b", { year: String(year), categories: ["Categoria 3"], years: [String(year)], totalEditions: 1 }]
   ]);
   assert.equal(snapshotCalls, 1);
 });

@@ -1,5 +1,6 @@
 import { awardPath } from "../melhoresRoutes.mjs";
 import { listarEdicoesPublicas, listarResultadosPublicos } from "../services/melhoresPublicService.js";
+import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { categoryName, esc, nomineeData, resultsArePublished, resultsPageUrl, winnerCard, winnerKey } from "./melhores-resultados-page.js";
 
 const hasResultsPhase = edition => ["apuracao", "resultado_publicado", "arquivada"].includes(edition.status);
@@ -41,6 +42,7 @@ async function init() {
   if (!copy || !panel || !list) return;
 
   setMeta();
+  registrarEventoMelhores("melhores_hall_view", { metadados: { origem: "hall" } });
   if (list.dataset.serverRendered === "true") {
     list.addEventListener("error", event => {
       if (event.target.matches?.(".award-year-cover img") && !event.target.src.endsWith("/simbolo.png")) event.target.src = "/assets/melhores/simbolo.png";
@@ -59,7 +61,7 @@ async function init() {
     return;
   }
   copy.innerHTML = `<span class="awards-public-badge">Histórico oficial</span><h1>Hall dos <em class="award-accent">vencedores</em></h1><p>Revisite quem foi reconhecido em cada edição do Melhores de Urânia.</p><div class="hero-actions"><a class="button button-secondary" href="${awardPath()}">Ver premiação</a></div>`;
-  panel.innerHTML = '<img src="/assets/melhores/hall-2026.png" width="3510" height="1770" alt="Arte oficial do Prêmio Melhores de Urânia 2026">';
+  panel.innerHTML = '<img src="/assets/melhores/hall-2026.png" width="3510" height="1770" alt="Arte oficial do Hall dos Vencedores — Melhores de Urânia">';
 
   try {
     const editions = (await listarEdicoesPublicas()).filter(hasResultsPhase).sort((a, b) => Number(b.ano) - Number(a.ano));

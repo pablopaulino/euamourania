@@ -4,7 +4,7 @@ import { fetchPublicRows } from "./publicDataService.js";
 // A menção vem no selo do resultado divulgado. Os selos comuns de classificação não são menções.
 export function mencaoPublica(row) {
   const selo = row.selo?.trim();
-  return row.publicado === true && row.vencedor === true && /^“.+”$/u.test(selo || "") ? selo : "";
+  return row.publicado === true && row.vencedor === true && /^["“].+["”]$/u.test(selo || "") ? selo : "";
 }
 
 export const winnerProfileUrl = (edition, row) => awardPath("winner", {

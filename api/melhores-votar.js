@@ -9,6 +9,7 @@ const TURNSTILE_HOSTNAMES = (process.env.TURNSTILE_ALLOWED_HOSTNAMES || "euamour
 
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (res, status, body, headers = {}) => {
+  res.setHeader("Cache-Control", "no-store");
   Object.entries(headers).forEach(([key, value]) => res.setHeader(key, value));
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   return res.status(status).send(JSON.stringify(body));
@@ -36,10 +37,14 @@ async function rest(path, { method = "GET", body } = {}) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000)
   });
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = { message: text.slice(0, 200) }; }
+  }
   if (!response.ok) {
     const error = new Error(data?.message || `Supabase ${response.status}`);
     error.status = response.status;
@@ -59,7 +64,8 @@ async function verifyTurnstile(token, ip) {
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body
+    body,
+    signal: AbortSignal.timeout(8000)
   });
   const data = await response.json().catch(() => ({}));
   const hostname = String(data.hostname || "").toLowerCase();
@@ -77,12 +83,32 @@ async function handleCleanup(req, res) {
       !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
     return json(res, 404, { ok: false, message: "Rotina não encontrada." });
   }
-  const total = await rest("rpc/melhores_limpar_votos_expirados", { method: "POST", body: {} });
-  await rest("rpc/melhores_voto_rate_limpar", { method: "POST", body: {} });
+  const [cleanupResult, rateCleanupResult, pendingExportsResult] = await Promise.allSettled([
+    rest("rpc/melhores_limpar_votos_expirados", { method: "POST", body: {} }),
+    rest("rpc/melhores_voto_rate_limpar", { method: "POST", body: {} }),
+    rest("melhores_edicoes?select=id,ano,nome,resultado_publicado_em,votos_individuais_remover_apos&status=in.(resultado_publicado,arquivada)&votos_individuais_limpos_em=is.null&votos_individuais_removidos_em=is.null&resultado_publicado_em=not.is.null")
+  ]);
+  if (cleanupResult.status === "rejected" && rateCleanupResult.status === "rejected") {
+    throw cleanupResult.reason;
+  }
+  const now = Date.now();
+  const pendingExports = (pendingExportsResult.status === "fulfilled" && Array.isArray(pendingExportsResult.value) ? pendingExportsResult.value : [])
+    .filter(ed => {
+      const m = String(ed.votos_individuais_remover_apos || "30 days").match(/(\d+)/);
+      const ms = (m ? Number(m[1]) : 30) * 86400000;
+      return now >= new Date(ed.resultado_publicado_em).getTime() + ms;
+    })
+    .map(ed => ({ id: ed.id, ano: ed.ano, nome: ed.nome }));
   return json(res, 200, {
-    ok: true,
+    ok: cleanupResult.status === "fulfilled",
     rotina: "melhores_limpar_votos_expirados",
-    edicoes_limpas: Number(total || 0),
+    edicoes_limpas: cleanupResult.status === "fulfilled" ? Number(cleanupResult.value || 0) : 0,
+    rate_limit_limpo: rateCleanupResult.status === "fulfilled",
+    pendentes_exportacao: pendingExports,
+    avisos: [
+      cleanupResult.status === "rejected" ? `limpeza_votos: ${cleanupResult.reason?.message || "erro"}` : null,
+      rateCleanupResult.status === "rejected" ? `limpeza_rate: ${rateCleanupResult.reason?.message || "erro"}` : null
+    ].filter(Boolean),
     executado_em: new Date().toISOString()
   });
 }
@@ -137,7 +163,7 @@ module.exports = async (req, res) => {
     }
   }
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+    res.setHeader("Allow", "GET, POST");
     return json(res, 405, { ok: false, message: "Método não permitido." });
   }
   try {
@@ -170,17 +196,19 @@ module.exports = async (req, res) => {
     const identifier = hash([edicaoId, visitor].join("|"));
     const uaHash = hash(ua || "sem-user-agent");
     const ipHash = hash(ip || "sem-ip");
+
     const [visitorAllowed, ipAllowed] = await Promise.all([
       rest("rpc/melhores_voto_rate_check", { method: "POST", body: { p_chave: hash(`voto:visitante:${visitor}`), p_limite: 40, p_janela_segundos: 600 } }),
-      ip ? rest("rpc/melhores_voto_rate_check", { method: "POST", body: { p_chave: hash(`voto:ip:${ip}`), p_limite: 200, p_janela_segundos: 600 } }) : Promise.resolve(true)
+      ip ? rest("rpc/melhores_voto_rate_check", { method: "POST", body: { p_chave: hash(`voto:ip:${ip}`), p_limite: 400, p_janela_segundos: 600 } }) : Promise.resolve(true)
     ]);
     if (!visitorAllowed || !ipAllowed) {
       return json(res, 429, { ok: false, message: "Muitas tentativas. Aguarde alguns minutos e tente novamente." }, responseHeaders);
     }
+
     const [turnstile, editions, categories, nominees] = await Promise.all([
       verifyTurnstile(payload.turnstile_token || payload.cf_turnstile_response, ip),
       rest(`melhores_edicoes?select=id,status,votacao_inicio_site,votacao_fim&limit=1&id=eq.${edicaoId}`),
-      rest(`melhores_categorias?select=id,edicao_id,status,visibilidade_publica,permite_multiplos_votos,max_escolhas&limit=1&id=eq.${categoriaId}&edicao_id=eq.${edicaoId}`),
+      rest(`melhores_categorias?select=id,edicao_id,status,visibilidade_publica&limit=1&id=eq.${categoriaId}&edicao_id=eq.${edicaoId}`),
       rest(`melhores_indicados?select=id,edicao_id,categoria_id,status,aprovado&limit=1&id=eq.${indicadoId}&categoria_id=eq.${categoriaId}&edicao_id=eq.${edicaoId}`)
     ]);
     if (!turnstile.ok) {

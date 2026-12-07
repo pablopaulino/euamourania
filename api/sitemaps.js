@@ -201,7 +201,9 @@ module.exports = async (req, res) => {
         loc: `${awardOrigin}${awardPath("method", { year: item.ano })}`,
         lastmod: item.atualizado_em
       }];
-      base.push({ loc: `${awardOrigin}${awardPath("voting", { year: item.ano })}`, lastmod: item.atualizado_em });
+      if (item.status === "votacao_aberta") {
+        base.push({ loc: `${awardOrigin}${awardPath("voting", { year: item.ano })}`, lastmod: item.atualizado_em });
+      }
       if (edicoesComVencedores.has(item.id)) {
         base.push({
           loc: `${awardOrigin}${awardPath("results", { year: item.ano })}`,
@@ -278,7 +280,7 @@ module.exports = async (req, res) => {
         loc: `${awardOrigin}${awardPath("category", { year: item.melhores_edicoes?.ano, slug: item.slug })}`,
         lastmod: item.atualizado_em
       })),
-      ...melhoresCategorias.map(item => ({
+      ...melhoresCategorias.filter(item => item.melhores_edicoes?.status === "votacao_aberta").map(item => ({
         loc: `${awardOrigin}${awardPath("voting", { year: item.melhores_edicoes.ano, slug: item.slug })}`,
         lastmod: item.atualizado_em
       })),

@@ -102,7 +102,6 @@ function renderPhase(edition) {
 }
 
 async function init() {
-  registrarEventoMelhores("melhores_index_view");
   const initialData = readInitialAwardsData();
   const ssrHome = status?.dataset.serverRendered === "true" || actions?.dataset.serverRendered === "true" || winnersSection?.dataset.serverRendered === "true";
   try {
@@ -111,10 +110,15 @@ async function init() {
       ? liveEditions
       : (Array.isArray(initialData?.editions) ? initialData.editions : []);
     if (!editions.length) {
+      registrarEventoMelhores("melhores_index_view");
       if (!ssrHome && status) status.textContent = "A próxima edição será anunciada em breve.";
       return;
     }
     const active = edicaoEmDestaque(editions);
+    registrarEventoMelhores("melhores_index_view", {
+      edicaoId: active?.id || null,
+      metadados: { ano: active?.ano || null, status: active?.status || null }
+    });
     setImageMeta(active);
     const cover = document.getElementById("award-home-cover");
     const image = Number(active.ano) === 2026 ? "/assets/melhores/assinatura-2026.png" : img(active.imagem_capa_url);

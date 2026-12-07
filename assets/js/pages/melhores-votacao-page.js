@@ -6,7 +6,7 @@ import {
   enviarVotoMelhores,
   consultarPeriodoVotacao
 } from "../services/melhoresPublicService.js";
-import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
+import { registrarEventoMelhores, registrarPageViewSpa } from "../services/melhoresAnalyticsService.js";
 import { APP_DOWNLOAD_CONFIG, getAppDownloadConfig } from "../services/appDownloadConfig.js";
 import { TURNSTILE_SITE_KEY } from "../supabase-config.js";
 
@@ -35,7 +35,8 @@ const appDestination = () => {
   return /^https:\/\//.test(destination || "") ? destination : APP_DOWNLOAD_CONFIG.appPageUrl;
 };
 function appInvite(edition, compact = false, afterVote = false) {
-  if (Number(edition.ano) !== 2026 || !appDownload) return "";
+  if (!edition || !appDownload) return "";
+  const editionName = edition.nome || `Melhores de Urânia ${edition.ano}`;
   const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent || "");
   const android = /Android/i.test(navigator.userAgent || "") && !ios;
   const destination = ios ? appDownload.appPageUrl : android ? appDownload.googlePlayUrl : appDownload.appPageUrl;
@@ -52,10 +53,10 @@ function appInvite(edition, compact = false, afterVote = false) {
       : edition.status !== "votacao_aberta" && appStart(edition) && now >= new Date(appStart(edition)).getTime()
       ? ["Aguarde a abertura oficial", "A votação ainda não foi ativada. Conheça o Viva Urânia enquanto preparamos a premiação.", "Conhecer o Viva Urânia"]
       : !appOpen
-      ? ["Vote primeiro pelo Viva Urânia!", `A votação do Melhores de Urânia 2026 começa em ${dateLabel(appStart(edition))} pelo aplicativo. Baixe agora e prepare-se para participar!`, "Baixar o Viva Urânia"]
+      ? ["Vote primeiro pelo Viva Urânia!", `A votação do ${editionName} começa em ${dateLabel(appStart(edition))} pelo aplicativo. Baixe agora e prepare-se para participar!`, "Baixar o Viva Urânia"]
       : !siteOpen
         ? ["A votação já começou no Viva Urânia!", `Você já pode participar pelo aplicativo. A votação no site Eu Amo Urânia começa em ${dateLabel(siteStart(edition))}.`, "Votar pelo aplicativo"]
-        : ["Você também pode votar pelo Viva Urânia!", "Além do site, o aplicativo Viva Urânia também participa da votação do Melhores de Urânia 2026.", "Baixar o aplicativo"];
+        : ["Você também pode votar pelo Viva Urânia!", `Além do site, o aplicativo Viva Urânia também participa da votação do ${editionName}.`, "Baixar o aplicativo"];
   return `<aside class="vote-app-invite ${compact ? "is-compact" : ""}" aria-label="Viva Urânia">
     <span class="vote-app-icon"><img src="/assets/viva-origem-colorido.svg" alt="" width="42" height="42"></span>
     <div><strong>${esc(copy[0])}</strong><p>${esc(copy[1])}</p>${ios ? '<small>O aplicativo ainda não está disponível para iOS.</small>' : ""}</div>
@@ -297,7 +298,7 @@ export function renderHub(edition, categories, nominees) {
         <div class="vote-closed-grid award-shell"><div class="vote-closed-copy">
           <p class="vote-kicker">${ended ? "Votação encerrada" : "Votação oficial"}</p>
           <h1>${ended ? 'Obrigado por <em class="award-accent">participar</em>.' : esc(edition.nome)}</h1>
-          <p>${ended ? "A votação terminou. Obrigado por ajudar a reconhecer quem faz a diferença em Urânia." : `A votação pelo site ainda não começou. Período previsto: ${esc(formatDate(edition.votacao_inicio_site))} até ${esc(formatDate(edition.votacao_fim))}.`}</p>
+          <p>${ended ? "A votação terminou. Obrigado por ajudar a reconhecer quem faz a diferença em Urânia." : (edition.votacao_inicio_site || edition.votacao_fim) ? `A votação pelo site ainda não começou. Período previsto: ${esc(formatDate(edition.votacao_inicio_site))} até ${esc(formatDate(edition.votacao_fim))}.` : "A votação pelo site ainda não começou. As datas oficiais serão divulgadas em breve."}</p>
           <div class="hero-actions">
             <a class="button button-primary" href="${ended || published ? awardPath("results", { year: edition.ano }) : editionUrl(edition)}">${ended || published ? "Acompanhar resultados" : "Acompanhar a edição"} <span aria-hidden="true">→</span></a>
             <a class="button button-secondary" href="${editionUrl(edition)}#vote-area">Ver indicados</a>
@@ -421,7 +422,7 @@ export function renderCategory(edition, categories, nominees, slug) {
         </div>
         <div class="vote-step-links">
           ${previous && previous.id !== nextToVisit?.id ? `<a href="${votingUrl(edition, previous)}">Categoria anterior</a>` : `<a href="${hubUrl(edition)}">Ver categorias</a>`}
-          ${categoryVotes.length ? `<button type="button" data-share-category data-share-url="${categoryShareUrl}" data-category-name="${esc(category.nome)}">Compartilhar</button><a href="/app.html">Baixar o app</a>` : ""}
+          ${categoryVotes.length ? `<button type="button" data-share-category data-share-url="${categoryShareUrl}" data-category-name="${esc(category.nome)}">Compartilhar</button><a href="${esc(appDestination())}">Baixar o app</a>` : ""}
         </div>
       </div>
     </section>${!reachedLimit ? appInvite(edition, true) : ""}`;
@@ -457,7 +458,7 @@ function renderCompletion(edition, categories, nominees) {
       <div class="vote-progress-track" aria-hidden="true"><span style="width:${progress.percent}%"></span></div>
       <div class="vote-complete-actions">
         <button class="button button-primary vote-primary" type="button" data-share-voting>Compartilhar votação <span aria-hidden="true">→</span></button>
-        <a href="/app.html">Baixar o app</a>
+        <a href="${esc(appDestination())}">Baixar o app</a>
         <a href="${hubUrl(edition)}">Ver categorias</a>
         <a href="${editionUrl(edition)}">Voltar para a edição</a>
       </div>
@@ -557,8 +558,21 @@ function renderCurrentVotingPage(edition, categories, nominees) {
 }
 
 function navigateVoting(url, edition, categories, nominees) {
+  const prevSelected = root?.querySelector('[data-select-nominee][aria-pressed="true"]');
+  if (prevSelected) {
+    registrarEventoMelhores("melhores_vote_abandon", {
+      edicaoId: edition.id,
+      metadados: { ano: edition.ano, categoria: getCategorySlug() || null }
+    });
+  }
   history.pushState({}, "", url);
   renderCurrentVotingPage(edition, categories, nominees);
+  const slug = getCategorySlug();
+  registrarPageViewSpa(location.pathname, edition.id);
+  registrarEventoMelhores(slug ? "melhores_category_view" : "melhores_voting_center_view", {
+    edicaoId: edition.id,
+    metadados: { ano: edition.ano, categoria: slug || null, spa: true }
+  });
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
@@ -625,23 +639,32 @@ async function init() {
       handleVote(event, edition, categories, nominees);
     });
     window.addEventListener("popstate", () => renderCurrentVotingPage(edition, categories, nominees));
-    const refreshPeriod = async () => {
-      try {
-        if (voteInFlight || root.querySelector('dialog[open], [data-select-nominee][aria-pressed="true"]')) return;
-        const revision = voteRevision;
-        const latest = await consultarPeriodoVotacao(edition.id);
-        if (voteInFlight || revision !== voteRevision || root.querySelector('dialog[open], [data-select-nominee][aria-pressed="true"]')) return;
-        voteClock = { agora: new Date(latest.agora).getTime(), recebido: performance.now() };
-        reconcileVotes(edition.id, latest.votos_site);
-        edition.status = latest.status;
-        edition.votacao_inicio = latest.votacao_inicio_app;
-        edition.votacao_inicio_site = latest.votacao_inicio_site;
-        edition.votacao_fim = latest.votacao_fim;
-        renderCurrentVotingPage(edition, categories, nominees);
-      } catch { /* A API de voto continua sendo a autoridade para aceitar votos. */ }
-    };
-    window.setInterval(refreshPeriod, 60000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPeriod(); });
+    const CLOSED_VOTING_STATUSES = new Set(["votacao_encerrada", "apuracao", "resultado_publicado", "arquivada"]);
+    if (!CLOSED_VOTING_STATUSES.has(edition.status)) {
+      let periodTimer = null;
+      const refreshPeriod = async () => {
+        if (CLOSED_VOTING_STATUSES.has(edition.status)) return;
+        try {
+          if (voteInFlight || root.querySelector('dialog[open], [data-select-nominee][aria-pressed="true"]')) return;
+          const revision = voteRevision;
+          const latest = await consultarPeriodoVotacao(edition.id);
+          if (voteInFlight || revision !== voteRevision || root.querySelector('dialog[open], [data-select-nominee][aria-pressed="true"]')) return;
+          voteClock = { agora: new Date(latest.agora).getTime(), recebido: performance.now() };
+          reconcileVotes(edition.id, latest.votos_site);
+          edition.status = latest.status;
+          edition.votacao_inicio = latest.votacao_inicio_app;
+          edition.votacao_inicio_site = latest.votacao_inicio_site;
+          edition.votacao_fim = latest.votacao_fim;
+          if (CLOSED_VOTING_STATUSES.has(edition.status) && periodTimer) {
+            window.clearInterval(periodTimer);
+            periodTimer = null;
+          }
+          renderCurrentVotingPage(edition, categories, nominees);
+        } catch { /* A API de voto continua sendo a autoridade para aceitar votos. */ }
+      };
+      periodTimer = window.setInterval(() => { if (!document.hidden) refreshPeriod(); }, 60000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPeriod(); });
+    }
   } catch (error) {
     console.error("Central de votação:", error);
     root.innerHTML = `<div class="awards-empty">Não foi possível carregar a votação agora.</div>`;

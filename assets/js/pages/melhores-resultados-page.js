@@ -113,15 +113,17 @@ export function nomineeData(row) {
 
 export function winnerKey(row) {
   const nominee = row.melhores_indicados || {};
-  return nominee.guia_comercial_id || row.indicado_id || "";
+  return nominee.guia_comercial_id || nominee.turismo_id || nominee.turismo?.id || row.indicado_id || "";
 }
 
 function winnerHistoryLabel(row, winsByKey, year) {
   const wins = winsByKey.get(winnerKey(row)) || [];
-  const years = [...new Set(wins.map(win => Number(win?.melhores_edicoes?.ano || year)).filter(Boolean))].sort();
-  if (years.length > 1) return `Vencedor em ${years.length} edições`;
+  const years = [...new Set(wins.map(win => Number(win?.melhores_edicoes?.ano || year)).filter(Boolean))].sort((a, b) => a - b);
+  if (years.length === 2) return `Bicampeão (${years.join(" · ")})`;
+  if (years.length === 3) return `Tricampeão (${years.join(" · ")})`;
+  if (years.length > 3) return `Vencedor em ${years.length} edições`;
   if (wins.length > 1) return `${wins.length} conquistas na edição ${year}`;
-  return "Vencedor da primeira edição";
+  return Number(year) === 2026 ? "Vencedor da primeira edição" : `Vencedor da edição ${year}`;
 }
 
 function totalVotes(row) {
@@ -130,7 +132,12 @@ function totalVotes(row) {
 
 function votesLabel(row) {
   const votes = totalVotes(row);
-  return `${votes} voto${votes === 1 ? "" : "s"}`;
+  const voteText = `${votes.toLocaleString("pt-BR")} voto${votes === 1 ? "" : "s"}`;
+  if (row.pontuacao_final !== null && row.pontuacao_final !== undefined && Number.isFinite(Number(row.pontuacao_final))) {
+    const score = Number(row.pontuacao_final).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${score}% · ${voteText}`;
+  }
+  return voteText;
 }
 
 export function winnerCard(row, winsByKey, edition, demo = false, hall = false) {
@@ -222,6 +229,20 @@ export function renderResults(results, edition, history = [], { demo = false } =
 }
 
 let resultsRefreshInProgress = false;
+let resultsRefreshTimer = null;
+
+function syncResultsAutoRefresh(edition) {
+  const shouldPoll = edition?.status === "apuracao";
+  if (!shouldPoll && resultsRefreshTimer) {
+    clearInterval(resultsRefreshTimer);
+    resultsRefreshTimer = null;
+  } else if (shouldPoll && !resultsRefreshTimer) {
+    resultsRefreshTimer = window.setInterval(() => {
+      if (!document.hidden) init(true);
+    }, 30000);
+  }
+}
+
 async function init(refresh = false) {
   if (resultsRefreshInProgress) return;
   resultsRefreshInProgress = true;
@@ -262,7 +283,8 @@ async function init(refresh = false) {
         document.getElementById("results-panel").innerHTML = `<p class="eyebrow">Divulgação prevista</p><h2>${esc(announcement)}</h2><p>${gradual ? "Horário de Brasília. Os vencedores serão apresentados nesta página, um por vez." : "Os vencedores serão apresentados nesta página após a publicação oficial."}</p><div class="awards-status-line"><span class="awards-chip">Apuração em andamento</span></div>`;
         document.getElementById("results-list").innerHTML = '<div class="awards-empty">Agradecemos a todos que participaram e valorizaram quem faz Urânia acontecer.</div>';
       }
-      if (edition.ano === 2026) montarCentralTransparencia(document.getElementById("results-list"), edition, []);
+      syncResultsAutoRefresh(edition);
+      montarCentralTransparencia(document.getElementById("results-list"), edition, []);
       return;
     }
 
@@ -272,7 +294,7 @@ async function init(refresh = false) {
         console.warn("Histórico público de vencedores indisponível:", error);
         return [];
       }),
-      !partial && edition.ano === 2026 && edition.mostrar_votos_publicamente === true
+      !partial && edition.mostrar_votos_publicamente === true
         ? listarComprovantesPublicos(edition.id).catch(error => { console.warn("Imagens das enquetes indisponíveis:", error); return null; })
         : Promise.resolve(null)
     ]);
@@ -300,7 +322,8 @@ async function init(refresh = false) {
       resultsList.dataset.winnerErrorHandler = "1";
     }
     resultsList.innerHTML = renderResults(results, edition, history);
-    if (!partial && edition.ano === 2026) montarCentralTransparencia(resultsList, edition, results, comprovantes);
+    syncResultsAutoRefresh(edition);
+    if (!partial) montarCentralTransparencia(resultsList, edition, results, comprovantes);
   } catch (error) {
     console.error("Resultados Melhores de Urânia:", error);
     if (!refresh && !hasSsr && resultsListEl) resultsListEl.innerHTML = '<div class="awards-empty">Não foi possível carregar os resultados agora.</div>';
@@ -311,5 +334,4 @@ async function init(refresh = false) {
 
 if (typeof document !== "undefined" && document.body?.dataset.awardsPage === "results" && !(isAwardDemo())) {
   init();
-  if (getYear() === 2026) setInterval(() => { if (!document.hidden) init(true); }, 30000);
 }

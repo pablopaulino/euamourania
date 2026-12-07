@@ -195,12 +195,96 @@ A metodologia poderá ser aperfeiçoada nas próximas edições, sempre preserva
 Organização: Eu Amo Urânia
 Prêmio: Melhores de Urânia – 1ª Edição (2026)`;
 
-export function getDefaultRegulamento(ano) {
-  return Number(ano) === 2026 ? OFFICIAL_REGULAMENTO_2026 : "";
+function fmtTextDate(value) {
+  if (!value) return "data a definir";
+  try {
+    return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(value));
+  } catch {
+    return "data a definir";
+  }
 }
 
-export function getDefaultMetodologia(ano) {
-  return Number(ano) === 2026 ? OFFICIAL_METODOLOGIA_2026 : "";
+export function getDefaultRegulamento(ano, edicao = null) {
+  const year = Number(ano || edicao?.ano || 2026);
+  if (year === 2026) return OFFICIAL_REGULAMENTO_2026;
+  const editionNumber = year >= 2026 ? `${year - 2025}ª Edição (${year})` : `Edição ${year}`;
+  const nome = edicao?.nome || `Melhores de Urânia ${year}`;
+  const pesoSite = Number(edicao?.peso_site ?? 60);
+  const pesoInsta = Number(edicao?.peso_instagram ?? 40);
+  return `REGULAMENTO OFICIAL
+${nome.toUpperCase()}
+
+1. Apresentação
+
+O ${nome} é uma premiação anual criada e realizada pelo portal Eu Amo Urânia para reconhecer empresas, profissionais, iniciativas e destaques que contribuem para o desenvolvimento da cidade.
+
+2. Participação gratuita
+
+A indicação, a participação e o eventual reconhecimento são 100% gratuitos. Nenhum valor é cobrado para concorrer, votar ou receber o título.
+
+3. Etapas e cronograma
+
+Indicações públicas: ${fmtTextDate(edicao?.indicacoes_inicio)} até ${fmtTextDate(edicao?.indicacoes_fim)}.
+Votação pelo aplicativo Viva Urânia: ${fmtTextDate(edicao?.votacao_inicio)} até ${fmtTextDate(edicao?.votacao_fim)}.
+Votação pelo site Eu Amo Urânia: ${fmtTextDate(edicao?.votacao_inicio_site)} até ${fmtTextDate(edicao?.votacao_fim)}.
+Divulgação oficial dos resultados: ${fmtTextDate(edicao?.divulgacao_em)}.
+
+4. Canais e pesos da votação
+
+Os votos válidos do aplicativo Viva Urânia e do site Eu Amo Urânia compõem o bloco digital com peso de ${pesoSite}%.
+Os votos das enquetes oficiais nas redes sociais (Instagram e Facebook) compõem o bloco social com peso de ${pesoInsta}%.
+
+5. Regras de integridade e auditoria
+
+Cada votante pode registrar apenas 1 voto por categoria em cada canal habilitado. Votos duplicados, automatizados ou fora do período oficial poderão ser desconsiderados durante a auditoria.
+
+6. Desempate e resultado oficial
+
+Em caso de empate na pontuação final da liderança, a organização aplicará o critério de desempate registrado na edição ou na categoria, mantendo o histórico público e transparente dos resultados.
+
+7. Disposições finais
+
+Os resultados publicados integram o Hall dos Vencedores permanente do Eu Amo Urânia.
+
+Organização: Eu Amo Urânia
+Prêmio: Melhores de Urânia – ${editionNumber}`;
+}
+
+export function getDefaultMetodologia(ano, edicao = null) {
+  const year = Number(ano || edicao?.ano || 2026);
+  if (year === 2026) return OFFICIAL_METODOLOGIA_2026;
+  const editionNumber = year >= 2026 ? `${year - 2025}ª Edição (${year})` : `Edição ${year}`;
+  const pesoSite = Number(edicao?.peso_site ?? 60);
+  const pesoInsta = Number(edicao?.peso_instagram ?? 40);
+  return `METODOLOGIA DE APURAÇÃO
+MELHORES DE URÂNIA ${year}
+
+1. Princípio de apuração
+
+A apuração combina a participação popular nos canais digitais oficiais do Eu Amo Urânia de forma proporcional, evitando que um único canal distorça o resultado por diferença de volume bruto.
+
+2. Fórmula de pontuação ponderada
+
+Em cada categoria, calcula-se separadamente:
+o percentual de votos válidos de cada indicado no bloco Site + Aplicativo Viva Urânia (peso ${pesoSite}%);
+o percentual de votos de cada indicado no bloco de enquetes do Instagram e Facebook (peso ${pesoInsta}%).
+
+A pontuação final de cada indicado é a soma dessas participações ponderadas: (percentual Site/App × ${pesoSite}%) + (percentual Enquetes × ${pesoInsta}%).
+
+3. Auditoria técnica
+
+Antes da divulgação oficial, a organização audita:
+integridade da votação;
+votos duplicados;
+atividades suspeitas;
+inconsistências técnicas e comprovação das enquetes.
+
+4. Divulgação e histórico permanente
+
+Após a conclusão da auditoria, o snapshot oficial dos resultados é publicado e preservado permanentemente no Hall dos Vencedores.
+
+Organização: Eu Amo Urânia
+Prêmio: Melhores de Urânia – ${editionNumber}`;
 }
 
 export function renderOfficialDocument(value, fallback = "") {

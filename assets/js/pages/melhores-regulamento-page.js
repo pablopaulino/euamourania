@@ -1,6 +1,7 @@
 import { awardPath, readAwardRoute } from "../melhoresRoutes.mjs";
 import { getDefaultRegulamento, renderOfficialDocument, addDocumentIndex } from "../melhoresOfficialTexts.js";
 import { obterEdicaoPorAno } from "../services/melhoresPublicService.js";
+import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
 
@@ -11,6 +12,12 @@ function year() {
 async function init() {
   const content = document.getElementById("rules-content");
   if (content?.dataset.serverRendered === "true") {
+    let initial = null;
+    try { initial = JSON.parse(document.getElementById("initial-awards-data")?.textContent || "null"); } catch {}
+    registrarEventoMelhores("melhores_rules_view", {
+      edicaoId: initial?.edition?.id || null,
+      metadados: { ano: year() }
+    });
     content.classList.add("awards-document");
     if (!document.querySelector(".award-document-index")) addDocumentIndex(content);
     return;
@@ -20,6 +27,10 @@ async function init() {
     content.innerHTML = "Edição não encontrada.";
     return;
   }
+  registrarEventoMelhores("melhores_rules_view", {
+    edicaoId: edition.id,
+    metadados: { ano: edition.ano }
+  });
   const canonical = `${location.origin}${awardPath("rules", { year: edition.ano })}`;
   document.title = `Regulamento ${edition.ano} | Melhores de Urânia`;
   document.querySelector('meta[name="description"]')?.setAttribute("content", `Regulamento oficial da edição ${edition.ano} do Melhores de Urânia.`);

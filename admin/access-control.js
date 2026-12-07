@@ -33,6 +33,14 @@ function pageAction(button){
     if(button.dataset.newsDelete)return["comunicacao","excluir"];
     return null;
   }
+  if(view==="melhores"){
+    if(button.id==="new-edition"||button.hasAttribute("data-new-edition")||button.dataset.cloneEdition||button.hasAttribute("data-new-category")||button.dataset.copyCategories||button.hasAttribute("data-new-nominee")||button.hasAttribute("data-new-app-campaign")||button.dataset.newAppWinner)return["melhores","criar"];
+    if(button.dataset.editEdition||button.dataset.editCategory||button.dataset.editNominee||button.dataset.convertIndication||button.dataset.approveIndication||button.dataset.rejectIndication||button.dataset.duplicateIndication||button.dataset.spamIndication||button.dataset.editInstagramCategory||button.hasAttribute("data-schedule-results")||button.hasAttribute("data-cancel-result-schedule")||button.hasAttribute("data-publish-results")||button.hasAttribute("data-manual-cleanup-votes")||button.dataset.editAppCampaign||button.dataset.editAppWinner)return["melhores","editar"];
+    if(button.dataset.deleteEdition||button.dataset.deleteCategory||button.dataset.deleteNominee||button.dataset.deleteIndication||button.dataset.deleteInstagram||button.dataset.archiveAppWinner)return["melhores","excluir"];
+    if(button.dataset.importAppWinners)return["melhores","importar_app"];
+    if(button.dataset.appAction)return["melhores","publicar_app"];
+    return null;
+  }
   return mainAction(button);
 }
 

@@ -1,5 +1,6 @@
 import { awardPath, readAwardRoute } from "../melhoresRoutes.mjs";
 import { obterEdicaoPorAno, obterCategoriaPublica, listarIndicadosPorCategoria, consultarPeriodoVotacao } from "../services/melhoresPublicService.js";
+import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { sharePage } from "../services/shareService.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
@@ -142,18 +143,23 @@ async function init() {
     return;
   }
   const votingOpen = isVotingOpen(edition);
+  registrarEventoMelhores("melhores_category_view", {
+    edicaoId: edition.id,
+    metadados: { ano: edition.ano, categoria_id: category.id, categoria_slug: category.slug }
+  });
   const categoryVoteUrl = awardPath("voting", { year: edition.ano, slug: category.slug });
   const editionUrl = awardPath("edition", { year: edition.ano });
 
   setMeta(edition, category);
 
+  const isPublished = edition.status === "resultado_publicado" || (edition.status === "arquivada" && edition.resultado_publicado_em);
   document.getElementById("category-copy").innerHTML = `
     <span class="awards-public-badge">Categoria ${esc(edition.ano)}</span>
     <h1><em class="award-accent">${esc(category.nome)}</em></h1>
     <p>${esc(category.descricao || "Conheça os indicados desta categoria.")}</p>
     <div class="hero-actions">
-      <a class="button button-primary" href="${votingOpen ? categoryVoteUrl : editionUrl}">${votingOpen ? "Votar nesta categoria" : "Ver edição"}</a>
-      <a class="button button-secondary" href="${awardPath("voting", { year: edition.ano })}">Central da votação</a>
+      <a class="button button-primary" href="${votingOpen ? categoryVoteUrl : isPublished ? awardPath("results", { year: edition.ano }) : editionUrl}">${votingOpen ? "Votar nesta categoria" : isPublished ? "Ver resultados da edição" : "Ver edição"}</a>
+      <a class="button button-secondary" href="${isPublished ? editionUrl : awardPath("voting", { year: edition.ano })}">${isPublished ? "Ver edição" : "Central da votação"}</a>
       <button class="button button-secondary" type="button" data-share-category>Compartilhar</button>
     </div>`;
 
@@ -163,7 +169,7 @@ async function init() {
     <div class="awards-status-line">
       <span class="awards-chip ${votingOpen ? "open" : "closed"}">${esc(statusLabel(edition.status))}</span>
       <span class="awards-chip">${nominees.length} indicado${nominees.length === 1 ? "" : "s"}</span>
-      <span class="awards-chip">${Number(category.max_escolhas || 1)} escolha${Number(category.max_escolhas || 1) === 1 ? "" : "s"} por voto</span>
+      <span class="awards-chip">1 escolha por voto</span>
     </div>
     <p>${votingOpen ? `Votação aberta até ${esc(formatDate(edition.votacao_fim))}.` : "Esta página permanece como referência pública da categoria nesta edição."}</p>
     <div class="awards-category-panel-actions">
@@ -188,6 +194,11 @@ async function init() {
       title: `${category.nome} | ${edition.nome}`,
       text: `Veja a categoria ${category.nome} no ${edition.nome}.`,
       url: location.href
+    });
+    registrarEventoMelhores("melhores_share_click", {
+      edicaoId: edition.id,
+      destino: location.href,
+      metadados: { origem: "categoria", categoria_id: category.id, categoria_slug: category.slug }
     });
   });
 }

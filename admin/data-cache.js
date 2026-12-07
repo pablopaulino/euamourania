@@ -19,7 +19,7 @@ export function cachedSummary(key, load) {
 }
 const readOnlyRpcs = new Set([
   "admin_listar_achados_pendentes", "listar_midias_cms", "obter_audiencia_app", "obter_audiencia_avancada",
-  "exportar_catalogo", "melhores_obter_apuracao", "melhores_consultar_agendamento"
+  "obter_audiencia_melhores", "exportar_catalogo", "melhores_obter_apuracao", "melhores_consultar_agendamento"
 ]);
 export let revision = 0;
 

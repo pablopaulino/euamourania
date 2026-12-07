@@ -4,15 +4,27 @@ import { currentGuideRecognitions } from "../services/guideRecognition.js";
 const trophy = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 5 4m9-6h4v2a4 4 0 0 1-5 4M12 13v5m-4 3h8m-7 0 1-3h4l1 3"/></svg>';
 const seals = { 2026: "/assets/melhores/selo-vencedor-2026.png" };
 
+function multiTitlePrefix(award) {
+  const count = Number(award?.totalEditions || award?.years?.length || 1);
+  if (count === 2) return "Bicampeão";
+  if (count === 3) return "Tricampeão";
+  if (count > 3) return `${count}x vencedor`;
+  return "";
+}
+
 export function awardLink(award, profile, winnerUrl) {
   const category = award.categories.join(" · ");
-  const description = `${category} no Melhores de Urânia ${award.year}`;
+  const multi = multiTitlePrefix(award);
+  const yearsText = award.years?.length > 1 ? award.years.join(" · ") : String(award.year);
+  const description = multi
+    ? `${multi} (${yearsText}) · ${category} no Melhores de Urânia`
+    : `${category} no Melhores de Urânia ${award.year}`;
   const link = document.createElement("a");
   link.href = winnerUrl || resultsPageUrl({ ano: award.year });
   link.setAttribute("aria-label", `${description}. ${winnerUrl ? "Ver perfil do vencedor." : "Ver resultados da edição."}`);
   if (profile) {
     link.className = "guide-recognition";
-    link.innerHTML = '<span class="guide-seal"></span><span class="guide-recognition-copy"><small>Reconhecimento oficial</small><strong></strong></span><span aria-hidden="true">→</span>';
+    link.innerHTML = `<span class="guide-seal"></span><span class="guide-recognition-copy"><small>${multi ? `Reconhecimento oficial · ${multi}` : "Reconhecimento oficial"}</small><strong></strong></span><span aria-hidden="true">→</span>`;
     const seal = link.querySelector(".guide-seal");
     if (seals[award.year]) {
       const image = new Image(48, 48);
@@ -26,7 +38,7 @@ export function awardLink(award, profile, winnerUrl) {
   } else {
     link.className = "guide-award-pill";
     link.innerHTML = trophy + "<span></span>";
-    link.lastElementChild.textContent = category;
+    link.lastElementChild.textContent = multi ? `${multi} · ${category}` : category;
     link.title = description;
   }
   return link;
@@ -66,7 +78,8 @@ export function watchGuideRecognitions(root) {
           }
           row.append(awardLink(award, false));
         } else if (award && heading) {
-          heading.after(awardLink(award, true));
+          // Evita duplicar selo visual quando o SSR já inseriu o badge oficial em .business-badges
+          if (!card.querySelector(".business-award-link")) heading.after(awardLink(award, true));
         }
         if (row) {
           row.classList.toggle("has-award", Boolean(award));

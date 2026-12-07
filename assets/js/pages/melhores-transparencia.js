@@ -1,4 +1,5 @@
 import { awardPath } from "../melhoresRoutes.mjs";
+import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = n => new Intl.NumberFormat('pt-BR').format(n);
 const percent = n => new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 6}).format(Number(n)) + '%';
@@ -49,7 +50,8 @@ export function montarCentralTransparencia(container, edition, rows, comprovante
   const total = complete ? digital + insta : null;
   const date = rows.length ? (rows.find(r => r.publicado_em)?.publicado_em || edition.resultado_publicado_em) : null;
   const root = document.createElement('section'); root.className = 'trans-central'; root.id = 'transparencia';
-  root.innerHTML = `<header><p class="trans-kicker">Melhores de Urânia 2026</p><h2>Central de Resultados e Transparência</h2><p>Entenda a apuração e consulte os dados disponibilizados na publicação oficial.</p></header>
+  const editionTitle = edition.nome || `Melhores de Urânia ${edition.ano || ''}`.trim();
+  root.innerHTML = `<header><p class="trans-kicker">${esc(editionTitle)}</p><h2>Central de Resultados e Transparência</h2><p>Entenda a apuração e consulte os dados disponibilizados na publicação oficial.</p></header>
   <div class="trans-cards"><div><span>Votos contabilizados</span><strong>${total === null ? 'Indisponível' : num(total)}</strong></div><div><span>Categorias publicadas</span><strong>${rows.length ? num(groups.size) : '—'}</strong></div><div><span>Indicados no resultado</span><strong>${rows.length ? num(rows.length) : '—'}</strong></div><div><span>Publicação oficial</span><strong>${date ? esc(new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(date))) : 'Aguardando'}</strong></div></div>
   ${rows.length ? `<div class="trans-tools"><label for="trans-select">Categoria</label><select id="trans-select">${[...groups].map(([id,g]) => `<option value="${esc(id)}">${esc(g[0].melhores_categorias?.nome || 'Categoria')}</option>`).join('')}</select><button type="button" data-share>Compartilhar categoria</button><button type="button" data-print="category">Imprimir categoria / PDF</button><button type="button" data-print="all">Imprimir relatório completo / PDF</button><span role="status" data-status></span></div><div class="trans-categories">${[...groups.values()].map(group => categoria(group, edition, comprovantes)).join('')}</div>` : '<p class="trans-note">A apuração será apresentada após a publicação oficial dos resultados.</p>'}
   <section><h3>Comparativo dos canais</h3>${complete ? `<p>Do total de ${num(total)} votos contabilizados, ${num(digital)} vieram do aplicativo e site (${total ? percent(digital/total*100) : '0%'}) e ${num(insta)} das enquetes do Instagram e Facebook (${total ? percent(insta/total*100) : '0%'}).</p><p>A fonte oficial reúne aplicativo e site no mesmo bloco; a separação entre eles não está disponível aqui.</p>` : '<p>Os totais por canal ainda não estão disponíveis publicamente.</p>'}</section>
@@ -58,6 +60,10 @@ export function montarCentralTransparencia(container, edition, rows, comprovante
   <details class="trans-panel"><summary>Histórico de publicações e correções</summary><p>${date ? `Publicação oficial informada: ${esc(new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(date)))} (horário de Brasília).` : 'Nenhuma publicação oficial disponível.'}</p><p>A fonte pública não fornece versões, justificativas, responsáveis institucionais ou histórico de correções. A ausência dessas informações não comprova que não houve alterações.</p></details>
   <section><h3>Como funcionam as indicações</h3><p>Há um período próprio para indicações. Os participantes são definidos conforme as regras e critérios de elegibilidade da edição. Indicação e votação são etapas diferentes: a votação popular determina os resultados entre os indicados habilitados. A ausência de um estabelecimento não significa falta de reconhecimento ou qualidade.</p><a href="${awardPath("rules", { year: edition.ano })}">Consultar o regulamento</a></section><p class="trans-print-date" data-generated></p>`;
   container.prepend(root);
+  registrarEventoMelhores("melhores_transparency_view", {
+    edicaoId: edition.id || null,
+    metadados: { ano: edition.ano || null, categorias: groups.size }
+  });
   const generated = root.querySelector('[data-generated]');
   const updateGenerated = () => { if (generated) generated.textContent = 'Relatório gerado em ' + new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date()) + ' (horário de Brasília)'; };
   updateGenerated();
@@ -69,9 +75,18 @@ export function montarCentralTransparencia(container, edition, rows, comprovante
   select.addEventListener('change', update); update();
   root.querySelector('[data-share]').addEventListener('click', async () => {
     const url = new URL(location.href); url.searchParams.set('categoria',select.value); url.hash = 'transparencia';
-    try { if (navigator.share) await navigator.share({title:'Resultados por categoria — Melhores de Urânia 2026',url:url.href}); else { await navigator.clipboard.writeText(url.href); root.querySelector('[data-status]').textContent = 'Link copiado.'; } } catch { root.querySelector('[data-status]').textContent = 'Não foi possível compartilhar. Copie o endereço desta página.'; }
+    try { if (navigator.share) await navigator.share({title:`Resultados por categoria — ${editionTitle}`,url:url.href}); else { await navigator.clipboard.writeText(url.href); root.querySelector('[data-status]').textContent = 'Link copiado.'; } } catch { root.querySelector('[data-status]').textContent = 'Não foi possível compartilhar. Copie o endereço desta página.'; }
+    registrarEventoMelhores("melhores_share_click", {
+      edicaoId: edition.id || null,
+      destino: url.href,
+      metadados: { origem: "transparencia", categoria_id: select.value }
+    });
   });
   root.querySelectorAll('[data-print]').forEach(button => button.addEventListener('click', () => {
+    registrarEventoMelhores("melhores_transparency_print", {
+      edicaoId: edition.id || null,
+      metadados: { modo: button.dataset.print, categoria_id: select.value }
+    });
     root.classList.toggle('trans-print-all',button.dataset.print === 'all');
     updateGenerated();
     const closed = [...root.querySelectorAll('details:not([open])')];

@@ -646,12 +646,35 @@ function dashboard() {
   });
   async function loadAwards() {
     const editions = await safeList("melhores_edicoes", () => db.from("melhores_edicoes").select("*").order("ano", { ascending: false }).limit(10));
-    const edition = editions?.find(e => ["votacao_aberta", "indicacoes_abertas", "apuracao"].includes(e.status)) || editions?.[0];
+    const edition = editions?.find(e => ["votacao_aberta", "indicacoes_abertas", "apuracao", "resultado_publicado"].includes(e.status)) || editions?.[0];
     data.edition = edition;
+    const resolveVotes = async () => {
+      if (!edition) return { votes: 0, ballots: 0 };
+      const [liveValid, liveAll] = await Promise.all([
+        safeCount("melhores_votos", q => q.eq("edicao_id", edition.id).eq("status", "valido").in("origem", ["site", "app"])),
+        safeCount("melhores_votos", q => q.eq("edicao_id", edition.id).in("origem", ["site", "app"]))
+      ]);
+      if (Number(liveValid || 0) > 0 || Number(liveAll || 0) > 0) {
+        const instaRows = await safeList("melhores_instagram_votos", () => db.from("melhores_instagram_votos").select("votos").eq("edicao_id", edition.id));
+        const instaTotal = (instaRows || []).reduce((sum, item) => sum + Number(item.votos || 0), 0);
+        return { votes: Number(liveValid || 0) + instaTotal, ballots: Number(liveAll || 0) + instaTotal };
+      }
+      const resultsRows = await safeList("melhores_resultados", () => db.from("melhores_resultados").select("votos_site,votos_instagram").eq("edicao_id", edition.id));
+      if (resultsRows?.length) {
+        const total = resultsRows.reduce((sum, item) => sum + Number(item.votos_site || 0) + Number(item.votos_instagram || 0), 0);
+        return { votes: total, ballots: total };
+      }
+      const consolidated = await safeList("melhores_consolidados", () => db.from("melhores_consolidados").select("votos_validos,total_votos").eq("edicao_id", edition.id).eq("tipo", "edicao").limit(1));
+      if (consolidated?.length) {
+        return { votes: Number(consolidated[0].votos_validos || 0), ballots: Number(consolidated[0].total_votos || 0) };
+      }
+      return { votes: 0, ballots: 0 };
+    };
+    const voteCounts = await resolveVotes();
     loadGroup("awards", {
       editions,
-      votes: edition ? safeCount("melhores_votos", q => q.eq("edicao_id", edition.id).eq("status", "valido")) : 0,
-      ballots: edition ? countWhere("melhores_votos", "edicao_id", edition.id) : 0,
+      votes: voteCounts.votes,
+      ballots: voteCounts.ballots,
       nominees: edition ? safeCount("melhores_indicados", q => q.eq("edicao_id", edition.id).eq("status", "ativo")) : 0
     });
   }

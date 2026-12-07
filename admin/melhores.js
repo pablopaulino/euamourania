@@ -1,5 +1,5 @@
-import { cachedSummary } from "./data-cache.js";
-import { exigirPermissao, sair } from "./auth.js";
+import { cachedSummary, invalidateAdminData } from "./data-cache.js";
+import { exigirPermissao, sair, temPermissao } from "./auth.js";
 import { attachUrlUpload } from "./media-upload.js";
 import { gerarSlug } from "../assets/js/utils.js";
 import { getDefaultMetodologia, getDefaultRegulamento } from "../assets/js/melhoresOfficialTexts.js";
@@ -22,6 +22,7 @@ import {
   salvarIndicado,
   excluirIndicado,
   listarGuiaComercial,
+  listarTurismo,
   listarInstagramVotos,
   salvarInstagramCategoria,
   excluirInstagramVoto,
@@ -33,6 +34,7 @@ import {
   listarResultados,
   listarVotos,
   contarVotosPorStatus,
+  contarVotosPorCanal,
   listarVotosAuditoria,
   confirmarExportacaoVotos,
   listarAuditoria,
@@ -53,6 +55,7 @@ let moduleContext = {};
 let mounted = false;
 let runId = 0;
 const cleanupHandlers = [];
+const viewCleanupHandlers = [];
 const toastTimers = [];
 
 const $ = selector => {
@@ -67,7 +70,7 @@ const $$ = selector => {
   if (scoped?.length) return Array.from(scoped);
   return isShellMode() ? [] : Array.from(document.querySelectorAll(selector));
 };
-const state = { tab: "dashboard", returnTab: "dashboard", edicoes: [], categorias: [], indicacoes: [], indicados: [], guia: [], votos: [], instagram: [], apuracao: [], resultados: [], auditoria: [], appCampanhas: [], appVencedores: [], appPreviewResultados: [] };
+const state = { tab: "dashboard", returnTab: "dashboard", edicoes: [], categorias: [], indicacoes: [], indicados: [], guia: [], turismo: [], votos: [], instagram: [], apuracao: [], resultados: [], auditoria: [], audiencia: null, appCampanhas: [], appVencedores: [], appPreviewResultados: [] };
 const editionStatuses = [
   "planejamento",
   "indicacoes_abertas",
@@ -103,6 +106,18 @@ function toast(message, type = "success") {
 
 function addCleanup(handler) {
   cleanupHandlers.push(handler);
+}
+
+function clearViewHandlers() {
+  viewCleanupHandlers.splice(0).forEach(clean => {
+    try { clean(); } catch {}
+  });
+}
+
+function addViewListener(target, type, handler, options) {
+  if (!target) return;
+  target.addEventListener(type, handler, options);
+  viewCleanupHandlers.push(() => target.removeEventListener(type, handler, options));
 }
 
 function addListener(target, type, handler, options) {
@@ -355,77 +370,40 @@ function showError(error) {
   if (active) active.innerHTML = `<div class="awards-error"><strong>Não foi possível carregar o módulo.</strong><p>${escapeHtml(hint)}</p></div>`;
 }
 
-async function loadDashboard() {
-  setActiveTab("dashboard");
-  $("#dashboard-view").innerHTML = '<div class="loading">Carregando visão geral…</div>';
-  try {
-    const resumo = await obterResumoMelhores();
-    const edicao = resumo.edicaoAtiva;
-    $("#dashboard-view").innerHTML = `
-      <div class="awards-grid">
-        ${[
-          ["Edições", resumo.edicoes],
-          ["Categorias", resumo.categorias],
-          ["Indicados", resumo.indicados],
-          ["Indicados ativos", resumo.indicadosAtivos],
-          ["Indicações pendentes", resumo.indicacoesPendentes]
-        ].map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong></article>`).join("")}
-      </div>
-      <div class="awards-layout">
-        <article class="awards-card">
-          <h3>Edição ativa</h3>
-          ${edicao ? `
-            <div class="awards-name">
-              ${edicao.imagem_capa_url ? `<img class="awards-thumb" src="${escapeHtml(edicao.imagem_capa_url)}" alt="">` : '<span class="awards-thumb"></span>'}
-              <div>
-                <strong>${escapeHtml(edicao.nome)}</strong>
-                <small>${escapeHtml(String(edicao.ano))} · <span class="awards-status ${escapeHtml(edicao.status)}">${escapeHtml(edicao.status.replaceAll("_", " "))}</span></small>
-              </div>
-            </div>
-            <div class="awards-kv" style="margin-top:1rem">
-              <div><span>Indicações</span><strong>${fmtDate(edicao.indicacoes_inicio)} — ${fmtDate(edicao.indicacoes_fim)}</strong></div>
-              <div><span>App</span><strong>${fmtDate(edicao.votacao_inicio)} — ${fmtDate(edicao.votacao_fim)}</strong></div>
-              <div><span>Site</span><strong>${fmtDate(edicao.votacao_inicio_site)} — ${fmtDate(edicao.votacao_fim)}</strong></div>
-              <div><span>Pesos</span><strong>Site + app ${edicao.peso_site}% · Instagram ${edicao.peso_instagram}%</strong></div>
-            </div>
-          ` : '<div class="awards-empty">Nenhuma edição ativa. Crie uma edição ou altere o status de uma existente.</div>'}
-        </article>
-        <article class="awards-card">
-          <h3>Fase atual</h3>
-          <p class="awards-note">
-            Fluxo completo ativo: edições, categorias, indicações públicas, indicados,
-            votação, Instagram, apuração e resultados oficiais.
-          </p>
-        </article>
-        <article class="awards-card">
-          <h3>Estatísticas do Melhores</h3>
-          <p class="awards-note">
-            Os votos e auditoria ficam nas abas <strong>Votação</strong>, <strong>Apuração</strong> e <strong>Resultados</strong>.
-            A audiência pública, como visualizações, cliques, compartilhamentos e abandono de voto, fica em
-            <strong>Painel principal &gt; Audiência</strong>.
-          </p>
-          <div class="awards-actions" style="margin-top:1rem">
-            <button type="button" data-admin-view="audiencia">Abrir audiência</button>
-            <button type="button" data-dashboard-tab="votes">Ver votos</button>
-          </div>
-        </article>
-      </div>`;
-  } catch (error) {
-    showError(error);
+function retentionLabel(edition) {
+  if (!edition) return "30 dias após publicação oficial";
+  if (edition.votos_individuais_limpos_em || edition.votos_individuais_removidos_em) {
+    return `Limpos em ${fmtDate(edition.votos_individuais_limpos_em || edition.votos_individuais_removidos_em)}`;
   }
+  const match = String(edition.votos_individuais_remover_apos || "30 days").match(/(\d+)/);
+  const days = match ? Number(match[1]) : 30;
+  return `${days} dia${days === 1 ? "" : "s"} após publicação oficial`;
+}
+
+function downloadCsvFile(filename, columns, rows) {
+  const cell = value => `"${String(value ?? "").replace(/^[=+@-]/, "'$&").replaceAll('"', '""')}"`;
+  const csv = [columns.join(","), ...rows.map(row => columns.map(key => cell(row[key])).join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function loadDashboardV2() {
   setActiveTab("dashboard");
   $("#dashboard-view").innerHTML = '<div class="loading">Carregando visão geral…</div>';
   try {
-    const [resumo, edicoes, audiencia] = await cachedSummary("awards-dashboard", () => Promise.all([
+    const [resumo, edicoes] = await cachedSummary("awards-dashboard-core", () => Promise.all([
       obterResumoMelhores(),
-      listarEdicoes(),
-      obterAudienciaMelhores({ dias: 7 }).catch(() => null)
+      listarEdicoes()
     ]));
     state.edicoes = edicoes;
-    const edicao = resumo.edicaoAtiva;
+    const edicao = resumo.edicaoAtiva || resumo.edicaoReferencia;
+    const audiencia = await cachedSummary(`awards-dashboard-audience:${edicao?.id || "all"}`, () =>
+      obterAudienciaMelhores({ edicaoId: edicao?.id || "", dias: 7 }).catch(() => null)
+    );
     const status = edicao?.status || "";
     const progress = edicao ? phaseProgress(status) : 0;
     const recentes = edicoes.slice(0, 4);
@@ -434,15 +412,22 @@ async function loadDashboardV2() {
     if (!edicao) {
       tasks.push({ title: "Criar edição ativa", text: "Nenhuma edição em andamento aparece para operação.", action: "Nova edição", tab: "editions", tone: "warning" });
     } else {
-      if (!resumo.categorias) tasks.push({ title: "Adicionar categorias", text: "A edição ativa ainda não tem categorias cadastradas.", action: "Abrir categorias", tab: "categories", tone: "warning" });
+      if (!resumo.categorias) tasks.push({ title: "Adicionar categorias", text: "A edição em destaque ainda não tem categorias cadastradas.", action: "Abrir categorias", tab: "categories", tone: "warning" });
       if (!edicao.votacao_inicio_site) tasks.push({ title: "Definir abertura do site", text: "A abertura do site não foi configurada. Votos no site permanecem bloqueados.", action: "Ver edição", tab: "editions", tone: "warning" });
       if (!resumo.indicadosAtivos) tasks.push({ title: "Cadastrar indicados", text: "Sem indicados ativos para exibir ou votar nesta edição.", action: "Abrir indicados", tab: "nominees", tone: "warning" });
       if (resumo.indicacoesPendentes) tasks.push({ title: "Revisar indicações", text: `${resumo.indicacoesPendentes} indicação${resumo.indicacoesPendentes === 1 ? "" : "ões"} aguardando moderação.`, action: "Moderar", tab: "indications", tone: "attention" });
       if (status === "votacao_encerrada") tasks.push({ title: "Iniciar apuração", text: "A votação foi encerrada e os resultados podem ser revisados.", action: "Apurar", tab: "apuration", tone: "attention" });
       if (status === "apuracao") tasks.push({ title: "Publicar resultado", text: "Revise a apuração e publique o snapshot oficial.", action: "Publicar", tab: "apuration", tone: "attention" });
       if (status === "resultado_publicado") tasks.push({ title: "Preparar exibição", text: "Resultado publicado. Organize a vitrine do app/site se desejar.", action: "Exibição", tab: "app" });
+      if (["resultado_publicado", "arquivada"].includes(status) && edicao.resultado_publicado_em && !edicao.votos_individuais_limpos_em && !edicao.votos_individuais_removidos_em) {
+        const matchDays = String(edicao.votos_individuais_remover_apos || "30 days").match(/(\d+)/);
+        const retentionMs = (matchDays ? Number(matchDays[1]) : 30) * 86400000;
+        if (Date.now() >= new Date(edicao.resultado_publicado_em).getTime() + retentionMs) {
+          tasks.push({ title: "Retenção vencida (exportar votos)", text: "O prazo de retenção venceu. Exporte e confirme o CSV na aba Votação para liberar a limpeza LGPD.", action: "Abrir votação", tab: "votes", tone: "warning" });
+        }
+      }
     }
-    if (!tasks.length) tasks.push({ title: "Operação em ordem", text: "Nenhuma pendência crítica encontrada na edição ativa.", action: "Ver edição", tab: "editions" });
+    if (!tasks.length) tasks.push({ title: "Operação em ordem", text: "Nenhuma pendência crítica encontrada na edição em destaque.", action: "Ver edição", tab: "editions" });
 
     const timeline = edicao ? [
       ["Indicações", edicao.indicacoes_inicio, edicao.indicacoes_fim],
@@ -463,16 +448,17 @@ async function loadDashboardV2() {
           <span class="awards-status ${escapeHtml(status)}">${escapeHtml(statusText(status))}</span>
           <strong>${escapeHtml(phaseLabel(status))}</strong>
           <small>${edicao?.atualizado_em ? `Atualizado ${escapeHtml(dateDistance(edicao.atualizado_em))}` : "Sem edição ativa"}</small>
+          <button class="admin-button secondary" type="button" data-refresh-dashboard style="margin-top:.5rem">Atualizar dados</button>
         </div>
       </section>
       <div class="awards-grid awards-dashboard-metrics">
         ${[
           ["Edições", resumo.edicoes, "Total visível"],
-          ["Categorias", resumo.categorias],
-          ["Indicados", resumo.indicados],
+          ["Categorias", resumo.categorias, edicao ? `Edição ${edicao.ano}` : ""],
+          ["Indicados", resumo.indicados, "Não arquivados"],
           ["Indicados ativos", resumo.indicadosAtivos],
           ["Indicações pendentes", resumo.indicacoesPendentes],
-          ["Views 7 dias", audiencia?.views ?? "—"],
+          ["Views 7 dias", audiencia?.views ?? "—", audiencia ? `${audiencia.uniqueSessions || 0} sessões` : ""],
           ["Inícios de voto", audiencia?.voteStart ?? "—"],
           ["Conclusão de voto", audiencia ? `${audiencia.completionRate}%` : "—"]
         ].map(([label, value, hint]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</article>`).join("")}
@@ -480,7 +466,7 @@ async function loadDashboardV2() {
       <div class="awards-dashboard-layout">
         <article class="awards-card awards-dashboard-main">
           <div class="awards-panel-head">
-            <div><h3>Edição ativa</h3><p>Resumo da configuração principal da edição em andamento.</p></div>
+            <div><h3>Edição em destaque</h3><p>Resumo da configuração principal da edição em andamento ou mais recente.</p></div>
             <div class="awards-actions">
               <button type="button" data-dashboard-tab="editions">Editar edição</button>
               <button type="button" data-dashboard-tab="settings">Checklist</button>
@@ -498,7 +484,7 @@ async function loadDashboardV2() {
               <div><span>Indicações</span><strong>${fmtDate(edicao.indicacoes_inicio)} — ${fmtDate(edicao.indicacoes_fim)}</strong></div>
               <div><span>Votação</span><strong>${fmtDate(edicao.votacao_inicio)} — ${fmtDate(edicao.votacao_fim)}</strong></div>
               <div><span>Pesos</span><strong>Site + app ${edicao.peso_site}% · Instagram ${edicao.peso_instagram}%</strong></div>
-              <div><span>Retenção de votos</span><strong>7 dias após encerramento</strong></div>
+              <div><span>Retenção de votos</span><strong>${escapeHtml(retentionLabel(edicao))}</strong></div>
             </div>
           ` : '<div class="awards-empty">Nenhuma edição ativa. Crie uma edição ou altere o status de uma existente.</div>'}
         </article>
@@ -575,7 +561,7 @@ function editionRow(item) {
     <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></td>
     <td>App: ${fmtDate(item.votacao_inicio)}<br>Site: ${fmtDate(item.votacao_inicio_site)}<br><small>Fim: ${fmtDate(item.votacao_fim)}</small></td>
     <td>Site + app ${item.peso_site}%<br><small>Instagram ${item.peso_instagram}%</small></td>
-    <td><div class="awards-actions"><button data-edit-edition="${item.id}">${historical ? "Ver / arquivar" : "Editar"}</button>${historical ? '<small>Histórico preservado</small>' : `<button class="danger" data-delete-edition="${item.id}">Excluir</button>`}</div></td>
+    <td><div class="awards-actions"><button data-edit-edition="${item.id}">${historical ? "Ver / arquivar" : "Editar"}</button><button class="secondary" data-clone-edition="${item.id}">Nova a partir desta</button>${historical ? '<small>Histórico preservado</small>' : `<button class="danger" data-delete-edition="${item.id}">Excluir</button>`}</div></td>
   </tr>`;
 }
 
@@ -646,6 +632,7 @@ async function loadIndications() {
       <article class="awards-card">
         <div class="awards-panel-head">
           <div><h3>Indicações públicas</h3><p>Analise sugestões enviadas pela comunidade antes de transformar em indicado oficial.</p></div>
+          <div class="awards-actions"><button class="admin-button secondary" data-export-indications ${state.indicacoes.length ? "" : "disabled"}>Exportar CSV</button></div>
         </div>
         <div class="awards-toolbar">
           <input id="indication-search" type="search" placeholder="Pesquisar indicação…">
@@ -667,19 +654,20 @@ async function loadIndications() {
 }
 
 function indicationRow(item) {
+  const historical = isHistoricalEdition(item.edicao_id);
   return `<tr data-search="${escapeHtml(`${item.nome_indicado} ${item.justificativa || ""} ${item.nome_responsavel || ""} ${item.melhores_categorias?.nome || ""}`.toLowerCase())}" data-status="${escapeHtml(item.status)}">
     <td><strong>${escapeHtml(item.nome_indicado)}</strong><br><small>${escapeHtml((item.justificativa || "Sem justificativa").slice(0, 180))}</small>${item.contato_indicado ? `<br><small>Contato indicado: ${escapeHtml(item.contato_indicado)}</small>` : ""}</td>
     <td>${escapeHtml(item.melhores_categorias?.nome || "Categoria")}</td>
     <td>${escapeHtml(item.nome_responsavel || "Não informado")}<br><small>${escapeHtml(item.contato_responsavel || "Sem contato")} · ${fmtDate(item.criado_em)}</small></td>
     <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>${item.melhores_indicados?.nome ? `<br><small>Gerou: ${escapeHtml(item.melhores_indicados.nome)}</small>` : ""}</td>
-    <td><div class="awards-actions">
+    <td><div class="awards-actions">${historical ? '<small>Histórico preservado</small>' : `
       <button data-convert-indication="${item.id}">Converter</button>
       <button data-approve-indication="${item.id}">Aprovar</button>
       <button data-reject-indication="${item.id}">Rejeitar</button>
       <button data-duplicate-indication="${item.id}">Duplicada</button>
       <button class="danger" data-spam-indication="${item.id}">Spam</button>
       <button class="danger" data-delete-indication="${item.id}">Excluir</button>
-    </div></td>
+    `}</div></td>
   </tr>`;
 }
 
@@ -779,18 +767,28 @@ async function loadVotes() {
     if (!state.edicoes.length) state.edicoes = await listarEdicoes();
     const edicaoId = votes_edition_filter || state.edicoes[0]?.id || "";
     const status = votes_status_filter || "";
-    const [votos, totals] = await Promise.all([
+    const [votos, totals, canal] = await Promise.all([
       listarVotos({ edicaoId, status }),
-      contarVotosPorStatus(edicaoId, voteStatuses)
+      contarVotosPorStatus(edicaoId, voteStatuses),
+      contarVotosPorCanal(edicaoId)
     ]);
     state.votos = votos;
+    const edition = state.edicoes.find(item => item.id === edicaoId);
+    const cleaned = Boolean(edition?.votos_individuais_limpos_em || edition?.votos_individuais_removidos_em || canal.fonte === "consolidado");
     $("#votes-view").innerHTML = `
       <article class="awards-card">
         <div class="awards-panel-head">
-          <div><h3>Votação</h3><p>Os totais abrangem toda a edição. A lista mostra até 300 votos recentes do filtro selecionado, durante o período de auditoria. Dados pessoais não são exibidos.</p></div>
+          <div><h3>Votação</h3><p>Os totais abrangem exclusivamente canais oficiais (Site + App) em toda a edição. A lista mostra até 300 votos recentes do filtro selecionado, durante o período de auditoria. Dados pessoais não são exibidos.</p></div>
           <div class="awards-actions"><button class="admin-button secondary" data-export-votes>Exportar evidência</button><button class="admin-button secondary" data-manual-cleanup-votes>Limpeza manual Super Admin</button></div>
         </div>
-        <div class="awards-grid">${totals.map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong></article>`).join("")}</div>
+        ${cleaned ? '<p class="awards-note">Os votos individuais desta edição já foram limpos pela política de retenção. Os totais abaixo são preservados do snapshot consolidado.</p>' : ""}
+        <div class="awards-grid">
+          ${totals.map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${Number(value || 0).toLocaleString("pt-BR")}</strong></article>`).join("")}
+          <article class="metric-card"><span>Site (válidos)</span><strong>${Number(canal.web || 0).toLocaleString("pt-BR")}</strong></article>
+          <article class="metric-card"><span>App Viva Urânia (válidos)</span><strong>${Number(canal.app || 0).toLocaleString("pt-BR")}</strong></article>
+          ${canal.votantesUnicos ? `<article class="metric-card"><span>Votantes únicos (consolidado)</span><strong>${Number(canal.votantesUnicos).toLocaleString("pt-BR")}</strong></article>` : ""}
+          ${canal.testes ? `<article class="metric-card"><span>Testes / importações</span><strong>${Number(canal.testes).toLocaleString("pt-BR")}</strong><small>Fora da apuração oficial</small></article>` : ""}
+        </div>
         <div class="awards-toolbar" style="margin-top:1rem">
           <input id="votes-search" type="search" placeholder="Pesquisar voto…">
           <select id="votes-edition-filter">${state.edicoes.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join("")}</select>
@@ -896,11 +894,12 @@ function instagramCategoryRow(category) {
   const rows = state.instagram.filter(item => item.categoria_id === category.id);
   const total = rows.reduce((sum, item) => sum + Number(item.votos || 0), 0);
   const nominees = state.indicados.filter(item => item.categoria_id === category.id);
+  const historical = isHistoricalEdition(category.edicao_id);
   return `<tr data-search="${escapeHtml(category.nome.toLowerCase())}" data-category="${escapeHtml(category.id)}">
     <td><strong>${escapeHtml(category.nome)}</strong></td>
     <td>${rows.length} de ${nominees.length}</td>
     <td><strong>${total.toLocaleString("pt-BR")}</strong></td>
-    <td><div class="awards-actions"><button data-edit-instagram-category="${escapeHtml(category.id)}">${rows.length ? "Abrir / editar" : "Lançar votos"}</button></div></td>
+    <td><div class="awards-actions">${historical ? '<small>Histórico preservado</small>' : `<button data-edit-instagram-category="${escapeHtml(category.id)}">${rows.length ? "Abrir / editar" : "Lançar votos"}</button>`}</div></td>
   </tr>`;
 }
 
@@ -914,24 +913,25 @@ async function loadApuration() {
     state.apuracao = edicaoId ? await obterApuracao(edicaoId) : [];
     const grouped = groupBy(state.apuracao, "categoria_id");
     const edition = state.edicoes.find(item => item.id === edicaoId);
-    const agendamento = Number(edition?.ano) === 2026 && ["votacao_encerrada", "apuracao"].includes(edition?.status)
-      ? await consultarAgendamentoResultado(edicaoId) : null;
+    const agendamento = ["votacao_encerrada", "apuracao"].includes(edition?.status)
+      ? await consultarAgendamentoResultado(edicaoId).catch(() => null) : null;
     const gradual = Boolean(agendamento) && Number(edition?.ano) === 2026 && new Date(edition?.divulgacao_em).getTime() === Date.parse("2026-11-23T13:00:00Z");
     const gradualStarted = gradual && Date.now() >= Date.parse("2026-11-23T13:00:00Z");
     const canPublish = ["votacao_encerrada", "apuracao"].includes(edition?.status) && state.apuracao.some(row => Number(row.votos_site || 0) + Number(row.votos_instagram || 0) > 0);
+    const hasFutureRelease = Boolean(edition?.divulgacao_em && new Date(edition.divulgacao_em).getTime() > Date.now());
     $("#apuration-view").innerHTML = `
       <article class="awards-card">
         <div class="awards-panel-head">
           <div><h3>Apuração parcial</h3><p>Veja a posição atual por categoria. O percentual final combina Site / App e enquetes conforme os pesos da edição.</p></div>
+          <div class="awards-actions"><button class="admin-button secondary" data-export-apuration ${state.apuracao.length ? "" : "disabled"}>Exportar CSV</button></div>
         </div>
         <div class="awards-toolbar">
           <input id="apuration-search" type="search" placeholder="Pesquisar categoria ou indicado…">
           <select id="apuration-edition-filter">${state.edicoes.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join("")}</select>
           <button class="admin-button secondary" data-refresh-apuration>Atualizar</button>
-          ${Number(edition?.ano) === 2026 ? (agendamento
+          ${agendamento
             ? (gradualStarted ? '<button class="admin-button secondary" disabled>Divulgação iniciada</button>' : '<button class="admin-button secondary" data-cancel-result-schedule>Cancelar agendamento</button>')
-            : `<button class="admin-button" data-schedule-results ${canPublish ? "" : "disabled"}>Preparar e agendar resultado</button>`)
-            : `<button class="admin-button" data-publish-results ${canPublish ? "" : "disabled"}>Revisar e publicar resultado</button>`}
+            : `${hasFutureRelease ? `<button class="admin-button secondary" data-schedule-results ${canPublish ? "" : "disabled"}>Preparar e agendar resultado</button>` : ""}<button class="admin-button" data-publish-results ${canPublish ? "" : "disabled"}>Revisar e publicar resultado</button>`}
         </div>
         ${agendamento ? `<p class="awards-note">${gradual ? "Resultado preparado e bloqueado. Divulgação gradual de 23 a 29 de novembro, às 10h, 15h e 20h (horário de Brasília). Após o primeiro anúncio, não é possível cancelar a apuração divulgada." : `Resultado preparado e bloqueado. Divulgação prevista para ${escapeHtml(fmtDivulgacao(agendamento.divulgar_em))}. Para modificar a apuração, cancele o agendamento.`}</p>` : ""}
         <p class="awards-note">${isHistoricalEdition(edition) ? "O resultado desta edição está preservado e não pode ser republicado." : "Esta é uma prévia interna e pode mudar até o fim da votação. A publicação oficial exige votação encerrada, votos em cada categoria pública e desempates resolvidos."}</p>
@@ -948,6 +948,7 @@ function apurationGroup(_categoriaId, rows) {
   const hasVotes = rows.some(row => Number(row.votos_site || 0) + Number(row.votos_instagram || 0) > 0);
   const hasSiteApp = rows.some(row => Number(row.votos_site || 0) > 0);
   const hasSocial = rows.some(row => Number(row.votos_instagram || 0) > 0);
+  const hasChannelSplit = rows.some(row => row.votos_web != null || row.votos_app != null);
   return `<section class="awards-apuration-group" data-search="${escapeHtml(rows.map(r => `${r.categoria_nome} ${r.indicado_nome}`).join(" ").toLowerCase())}">
     <h4>${escapeHtml(title)}</h4>
     ${hasVotes && (!hasSiteApp || !hasSocial) ? `<p class="awards-note">${!hasSiteApp ? "Site / App" : "Instagram / Facebook"} ainda não tem votos registrados nesta categoria. Esse bloco contribui com zero até haver votos; a soma dos percentuais finais pode ficar abaixo de 100%.</p>` : ""}
@@ -957,7 +958,7 @@ function apurationGroup(_categoriaId, rows) {
         <tbody>${rows.map(row => `<tr>
           <td><strong>${hasVotes ? `${Number(row.colocacao || 0)}º` : "—"}</strong></td>
           <td>${escapeHtml(row.indicado_nome)}</td>
-          <td>${Number(row.votos_site || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_site || 0).toFixed(2)}%)</small></td>
+          <td>${Number(row.votos_site || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_site || 0).toFixed(2)}%${hasChannelSplit ? ` · Site ${Number(row.votos_web || 0).toLocaleString("pt-BR")} / App ${Number(row.votos_app || 0).toLocaleString("pt-BR")}` : ""})</small></td>
           <td>${Number(row.votos_instagram || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_instagram || 0).toFixed(2)}%)</small></td>
           <td><strong>${Number(row.pontuacao_final || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</strong></td>
           <td>${!hasVotes ? "Sem votos" : row.empate ? '<span class="awards-status planejamento">empate</span>' : Number(row.colocacao) === 1 ? '<span class="awards-status ativo">vencedor prévio</span>' : ""}</td>
@@ -976,11 +977,22 @@ async function loadResults() {
     const edicaoId = results_edition_filter || state.edicoes[0]?.id || "";
     state.resultados = edicaoId ? await listarResultados(edicaoId) : [];
     const grouped = groupBy(state.resultados, "categoria_id");
+    const totalSiteApp = state.resultados.reduce((sum, row) => sum + Number(row.votos_site || 0), 0);
+    const totalInstagram = state.resultados.reduce((sum, row) => sum + Number(row.votos_instagram || 0), 0);
+    const totalWinners = state.resultados.filter(row => row.vencedor).length;
     $("#results-view").innerHTML = `
       <article class="awards-card">
         <div class="awards-panel-head">
           <div><h3>Resultados oficiais</h3><p>Snapshot publicado da edição. Estes dados não são recalculados automaticamente.</p></div>
+          <div class="awards-actions"><button class="admin-button secondary" data-export-results ${state.resultados.length ? "" : "disabled"}>Exportar CSV</button></div>
         </div>
+        ${state.resultados.length ? `<div class="awards-grid" style="margin-bottom:1rem">
+          <article class="metric-card"><span>Categorias publicadas</span><strong>${grouped.size}</strong></article>
+          <article class="metric-card"><span>Vencedores</span><strong>${totalWinners}</strong></article>
+          <article class="metric-card"><span>Votos Site + App</span><strong>${totalSiteApp.toLocaleString("pt-BR")}</strong></article>
+          <article class="metric-card"><span>Votos Instagram / Facebook</span><strong>${totalInstagram.toLocaleString("pt-BR")}</strong></article>
+          <article class="metric-card"><span>Total contabilizado</span><strong>${(totalSiteApp + totalInstagram).toLocaleString("pt-BR")}</strong></article>
+        </div>` : ""}
         <div class="awards-toolbar">
           <input id="results-search" type="search" placeholder="Pesquisar resultado…">
           <select id="results-edition-filter">${state.edicoes.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join("")}</select>
@@ -994,55 +1006,95 @@ async function loadResults() {
   }
 }
 
-function audienceRank(title, rows, labelKey = "label") {
+function audienceRank(title, rows, labelKey = "label", valueFormatter = item => Number(item.total || 0).toLocaleString("pt-BR")) {
   return `<article class="awards-card"><h3>${escapeHtml(title)}</h3><div class="awards-kv">${
     rows.length
-      ? rows.map(item => `<div><span>${escapeHtml(item[labelKey] || "Não informado")}</span><strong>${item.total}</strong></div>`).join("")
+      ? rows.map(item => `<div><span>${escapeHtml(item[labelKey] || "Não informado")}</span><strong>${valueFormatter(item)}</strong></div>`).join("")
       : '<div><span>Nenhum dado no período</span><strong>0</strong></div>'
   }</div></article>`;
 }
 
 async function loadAudience() {
-  const audience_edition_filter = $("#audience-edition-filter")?.value;
+  const audience_edition_filter = $("#audience-edition-filter");
   const audience_period_filter = $("#audience-period-filter")?.value;
+  const audience_start = $("#audience-start-date")?.value || "";
+  const audience_end = $("#audience-end-date")?.value || "";
   setActiveTab("audience");
   $("#audience-view").innerHTML = '<div class="loading">Carregando audiência do Melhores…</div>';
   try {
     if (!state.edicoes.length) state.edicoes = await listarEdicoes();
-    const edicaoId = audience_edition_filter || state.edicoes[0]?.id || "";
+    const edicaoId = audience_edition_filter ? audience_edition_filter.value : (state.edicoes[0]?.id || "");
     const dias = audience_period_filter || "30";
-    const data = await obterAudienciaMelhores({ edicaoId, dias });
+    const data = await obterAudienciaMelhores({
+      edicaoId,
+      dias,
+      inicio: dias === "custom" ? audience_start : "",
+      fim: dias === "custom" ? audience_end : ""
+    });
+    state.audiencia = { edicaoId, dias, data };
+    const official = data.officialVotes && Object.keys(data.officialVotes).length ? data.officialVotes : null;
+    const officialTotal = official ? Number(official.votos_validos_site_app || 0) + Number(official.votos_instagram || 0) : 0;
+    const periodSummary = data.periodo?.inicio && data.periodo?.fim
+      ? `Período consolidado no servidor: ${escapeHtml(data.periodo.inicio.split("-").reverse().join("/"))} até ${escapeHtml(data.periodo.fim.split("-").reverse().join("/"))} (sem limite de 1.000 eventos).`
+      : "Agregação completa no servidor (sem limite de 1.000 eventos).";
+
     $("#audience-view").innerHTML = `
       <article class="awards-card">
         <div class="awards-panel-head">
-          <div><h3>Audiência do Melhores de Urânia</h3><p>Dados próprios do módulo: visualizações, intenção de voto, conclusão, origem, dispositivo e páginas mais acessadas.</p></div>
+          <div><h3>Audiência do Melhores de Urânia</h3><p>${periodSummary}</p></div>
+          <div class="awards-actions">
+            <button class="admin-button secondary" data-export-audience>Exportar CSV</button>
+          </div>
         </div>
         <div class="awards-toolbar">
-          <input type="search" value="" placeholder="Dados automáticos do prêmio" disabled>
-          <select id="audience-edition-filter">${state.edicoes.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join("")}</select>
-          <select id="audience-period-filter"><option value="7" ${dias === "7" ? "selected" : ""}>Últimos 7 dias</option><option value="30" ${dias === "30" ? "selected" : ""}>Últimos 30 dias</option><option value="90" ${dias === "90" ? "selected" : ""}>Últimos 90 dias</option></select>
+          <select id="audience-edition-filter">
+            <option value="" ${edicaoId === "" ? "selected" : ""}>Todas as edições</option>
+            ${state.edicoes.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join("")}
+          </select>
+          <select id="audience-period-filter">
+            <option value="7" ${dias === "7" ? "selected" : ""}>Últimos 7 dias</option>
+            <option value="30" ${dias === "30" ? "selected" : ""}>Últimos 30 dias</option>
+            <option value="90" ${dias === "90" ? "selected" : ""}>Últimos 90 dias</option>
+            <option value="all" ${dias === "all" ? "selected" : ""}>Edição inteira</option>
+            <option value="custom" ${dias === "custom" ? "selected" : ""}>Período personalizado</option>
+          </select>
+          ${dias === "custom" ? `<input id="audience-start-date" type="date" value="${escapeHtml(audience_start || data.periodo?.inicio || "")}" aria-label="Data inicial"><input id="audience-end-date" type="date" value="${escapeHtml(audience_end || data.periodo?.fim || "")}" aria-label="Data final">` : ""}
           <button class="admin-button secondary" data-refresh-audience>Atualizar</button>
         </div>
         <div class="awards-grid">
           ${[
-            ["Eventos registrados", data.total],
-            ["Visualizações", data.views],
-            ["Inícios de voto", data.voteStart],
-            ["Votos concluídos", data.voteComplete],
-            ["Taxa de conclusão", `${data.completionRate}%`],
-            ["Compartilhamentos", data.shares],
-            ["Cliques em CTAs", data.ctas],
-            ["Indicações enviadas", data.indications]
-          ].map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong></article>`).join("")}
+            ["Visualizações de página", Number(data.pageViews || 0).toLocaleString("pt-BR"), "Mesmo critério da Audiência do portal"],
+            ["Sessões únicas", Number(data.uniqueSessions || 0).toLocaleString("pt-BR")],
+            ["Views do módulo", Number(data.moduleViews || 0).toLocaleString("pt-BR"), "Eventos melhores_*_view"],
+            ["Impressões de indicados", Number(data.cardImpressions || 0).toLocaleString("pt-BR"), "Separado de visualizações"],
+            ["Eventos no aplicativo", Number(data.appEvents || 0).toLocaleString("pt-BR"), "Viva Urânia"],
+            ["Inícios de voto (web/app)", Number(data.voteStart || 0).toLocaleString("pt-BR")],
+            ["Votos concluídos (evento)", Number(data.voteComplete || 0).toLocaleString("pt-BR"), `${data.completionRate}% de conclusão`],
+            ["Abandonos de voto", Number(data.voteAbandon || 0).toLocaleString("pt-BR")],
+            ["Erros na votação", Number(data.voteError || 0).toLocaleString("pt-BR")],
+            ["Compartilhamentos", Number(data.shares || 0).toLocaleString("pt-BR")],
+            ["Cliques em CTAs", Number(data.ctas || 0).toLocaleString("pt-BR")],
+            ["Indicações enviadas", Number(data.indications || 0).toLocaleString("pt-BR")]
+          ].map(([label, value, hint]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</article>`).join("")}
         </div>
+        ${official ? `<div style="margin-top:1rem">
+          <h4 style="margin:.5rem 0">Conciliação com votos oficiais da edição</h4>
+          <p class="awards-note">Os eventos de funil acima medem interações de navegação (sujeitas a bloqueadores de script). Os números abaixo vêm diretamente dos registros oficiais de apuração (fonte: <strong>${escapeHtml(official.fonte || "oficial")}</strong>).</p>
+          <div class="awards-grid">
+            <article class="metric-card"><span>Total oficial (todos os canais)</span><strong>${officialTotal.toLocaleString("pt-BR")}</strong></article>
+            <article class="metric-card"><span>Site + App (válidos)</span><strong>${Number(official.votos_validos_site_app || 0).toLocaleString("pt-BR")}</strong><small>Site ${Number(official.votos_web || 0).toLocaleString("pt-BR")} · App ${Number(official.votos_app || 0).toLocaleString("pt-BR")}</small></article>
+            <article class="metric-card"><span>Instagram / Facebook</span><strong>${Number(official.votos_instagram || 0).toLocaleString("pt-BR")}</strong></article>
+            <article class="metric-card"><span>Votantes únicos (Site + App)</span><strong>${Number(official.votantes_unicos || 0).toLocaleString("pt-BR")}</strong></article>
+          </div>
+        </div>` : ""}
       </article>
       <div class="awards-layout">
         ${audienceRank("Acessos por dispositivo", data.byDevice)}
         ${audienceRank("Origem dos acessos", data.byOrigin)}
       </div>
       <div class="awards-layout">
-        ${audienceRank("Páginas mais acessadas", data.pages, "pagina")}
-        ${audienceRank("Acessos por dia", data.daily, "dia")}
+        ${audienceRank("Páginas mais acessadas (até 50)", data.pages, "pagina", item => `${Number(item.visualizacoes || item.total || 0).toLocaleString("pt-BR")} views · ${Number(item.sessoes || 0).toLocaleString("pt-BR")} sessões`)}
+        ${audienceRank("Evolução diária (período completo)", data.daily, "dia", item => `${Number(item.pageViews || item.total || 0).toLocaleString("pt-BR")} views${item.votosConcluidos ? ` · ${item.votosConcluidos} votos` : ""}`)}
       </div>`;
   } catch (error) {
     showError(error);
@@ -1121,7 +1173,7 @@ function settingsRow(item) {
     <td>Site + app ${Number(item.peso_site || 0)}%<br><small>Instagram ${Number(item.peso_instagram || 0)}%</small></td>
     <td>${fmtDate(item.indicacoes_inicio)}<br><small>${fmtDate(item.indicacoes_fim)}</small></td>
     <td>${fmtDate(item.votacao_inicio)}<br><small>${fmtDate(item.votacao_fim)}</small></td>
-    <td>${item.votos_individuais_limpos_em ? `Limpos em ${fmtDate(item.votos_individuais_limpos_em)}` : "7 dias após publicação oficial"}</td>
+    <td>${escapeHtml(retentionLabel(item))}</td>
   </tr>`;
 }
 
@@ -1131,12 +1183,14 @@ function resultGroup(rows) {
     <h4>${escapeHtml(title)}</h4>
     <div class="awards-table-wrap">
       <table class="awards-table">
-        <thead><tr><th>Colocação</th><th>Indicado</th><th>Selo</th><th>Pontuação</th><th>Publicado</th></tr></thead>
+        <thead><tr><th>Colocação</th><th>Indicado</th><th>Site / App</th><th>Instagram</th><th>Selo</th><th>Pontuação final</th><th>Publicado</th></tr></thead>
         <tbody>${rows.map(row => `<tr>
           <td><strong>${Number(row.colocacao || 0)}º</strong></td>
           <td>${escapeHtml(row.melhores_indicados?.nome || "Indicado")}</td>
+          <td>${Number(row.votos_site || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_site || 0).toFixed(2)}%)</small></td>
+          <td>${Number(row.votos_instagram || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_instagram || 0).toFixed(2)}%)</small></td>
           <td><span class="awards-status ${row.vencedor ? "ativo" : ""}">${escapeHtml(row.selo || "indicado")}</span></td>
-          <td>${Number(row.pontuacao_final || 0).toFixed(4)}</td>
+          <td><strong>${Number(row.pontuacao_final || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</strong></td>
           <td>${fmtDate(row.publicado_em)}</td>
         </tr>`).join("")}</tbody>
       </table>
@@ -1161,17 +1215,13 @@ function appInconsistencias(campaign, winners, categories = []) {
   if (!campaign?.edicao_id) alerts.push("Edição não vinculada.");
   if (!campaign?.exibir_inicio || !campaign?.exibir_fim) alerts.push("Período de exibição incompleto.");
   if (campaign?.exibir_inicio && campaign?.exibir_fim && new Date(campaign.exibir_inicio) >= new Date(campaign.exibir_fim)) alerts.push("Data final precisa ser posterior ao início.");
-  if (campaign?.melhores_edicoes?.status !== "resultado_publicado") alerts.push("Edição ainda não está com resultado oficialmente publicado.");
+  const editionStatus = campaign?.melhores_edicoes?.status;
+  if (!["resultado_publicado", "arquivada"].includes(editionStatus)) alerts.push("Edição ainda não está com resultado oficialmente publicado.");
   if (!winners.length) alerts.push("Nenhum vencedor cadastrado/importado.");
   const activeWinners = winners.filter(winner => winner.status === "ativo");
-  const byCategory = activeWinners.reduce((acc, winner) => {
-    acc[winner.categoria_id] = (acc[winner.categoria_id] || 0) + 1;
-    return acc;
-  }, {});
   if (activeWinners.some(winner => !winner.categoria_id)) alerts.push("Há vencedor ativo sem categoria.");
-  if (Object.values(byCategory).some(total => total > 1)) alerts.push("Há duplicidade de vencedor na mesma categoria.");
   const winnerCategories = new Set(activeWinners.map(winner => winner.categoria_id).filter(Boolean));
-  const missingCategories = categories.filter(category => category.status === "ativo" && !winnerCategories.has(category.id));
+  const missingCategories = categories.filter(category => category.status === "ativo" && category.visibilidade_publica !== false && !winnerCategories.has(category.id));
   return { alerts, missingCategories };
 }
 
@@ -1285,9 +1335,10 @@ function appImportPreviewRow(item) {
 
 function appPreview(campaign, winners) {
   const first = winners.find(winner => winner.status === "ativo");
+  const year = campaign?.melhores_edicoes?.ano || new Date().getFullYear();
   return `<div class="app-phone-preview">
-    <div class="app-home-banner"><span>Melhores do Ano</span><strong>${escapeHtml(campaign.titulo || "Melhores de Urânia 2026")}</strong><p>${escapeHtml(campaign.subtitulo || "Conheça os vencedores da primeira edição.")}</p><button>${escapeHtml(campaign.texto_botao || "Ver vencedores")}</button></div>
-    <div class="app-winner-preview"><small>${escapeHtml(first?.categoria_nome || "Categoria")}</small><strong>${escapeHtml(first?.nome_exibido || "Nome do vencedor")}</strong><span>${escapeHtml(first?.selo || "Vencedor 2026")}</span></div>
+    <div class="app-home-banner"><span>Melhores do Ano</span><strong>${escapeHtml(campaign.titulo || `Melhores de Urânia ${year}`)}</strong><p>${escapeHtml(campaign.subtitulo || "Conheça os vencedores escolhidos pela comunidade.")}</p><button>${escapeHtml(campaign.texto_botao || "Ver vencedores")}</button></div>
+    <div class="app-winner-preview"><small>${escapeHtml(first?.categoria_nome || "Categoria")}</small><strong>${escapeHtml(first?.nome_exibido || "Nome do vencedor")}</strong><span>${escapeHtml(first?.selo || `Vencedor ${year}`)}</span></div>
     <p class="awards-note">Preview textual aproximado para iPhone e Android usando os dados reais. O visual final é renderizado pelo app.</p>
   </div>`;
 }
@@ -1312,8 +1363,8 @@ function bindSimpleSearch(prefix, rootId) {
       row.hidden = !row.dataset.search.includes(term) || (cat && row.dataset.category !== cat);
     });
   };
-  addListener(input, "input", filter);
-  addListener(category, "change", filter);
+  addViewListener(input, "input", filter);
+  addViewListener(category, "change", filter);
 }
 
 function bindFilter(type) {
@@ -1327,8 +1378,8 @@ function bindFilter(type) {
       row.hidden = !row.dataset.search.includes(term) || (selectedStatus && row.dataset.status !== selectedStatus);
     });
   };
-  addListener(input, "input", filter);
-  addListener(status, "change", filter);
+  addViewListener(input, "input", filter);
+  addViewListener(status, "change", filter);
 }
 
 function field(name, label, value = "", attrs = "") {
@@ -1344,11 +1395,12 @@ function selectField(name, label, html, className = "") {
 }
 
 function showForm(title, html, onSubmit, { submitLabel = "Salvar" } = {}) {
+  clearViewHandlers();
   if (state.tab !== "form") state.returnTab = state.tab || "dashboard";
   setActiveTab("form", { persist: false });
   $("#form-view").innerHTML = `<article class="awards-card awards-form-card"><div class="awards-panel-head"><div><h3>${escapeHtml(title)}</h3><p>Preencha com atenção. Slugs, pesos e períodos têm validação no banco.</p></div></div><form class="awards-form" id="awards-form">${html}<div class="awards-form-actions"><button type="button" class="admin-button secondary" data-cancel-form>Cancelar</button><button class="admin-button" type="submit">${escapeHtml(submitLabel)}</button></div></form></article>`;
   const form = $("#awards-form");
-  addListener(form, "submit", async event => {
+  addViewListener(form, "submit", async event => {
     const submitter = event.submitter || form?.querySelector?.("button[type=submit]");
     if (submitter?.dataset.awardsBusy === "1") {
       event.preventDefault();
@@ -1376,43 +1428,73 @@ function wireSlug(form, sourceName = "nome") {
   addListener(slug, "input", () => slug.dataset.manual = "1");
 }
 
-async function editionForm(id) {
-  const currentYear = new Date().getFullYear();
+async function editionForm(id, cloneFromId = null) {
+  if (!state.edicoes.length) state.edicoes = await listarEdicoes();
+  const baseEdition = cloneFromId ? state.edicoes.find(x => x.id === cloneFromId) : null;
+  const nextSuggestedYear = state.edicoes.length
+    ? Math.max(new Date().getFullYear(), ...state.edicoes.map(x => Number(x.ano || 0))) + 1
+    : new Date().getFullYear();
+  const currentYear = baseEdition ? nextSuggestedYear : new Date().getFullYear();
   const item = id
     ? state.edicoes.find(x => x.id === id) || (await listarEdicoes()).find(x => x.id === id)
     : {
       ano: currentYear,
       nome: `Melhores de Urânia ${currentYear}`,
       slug: `melhores-de-urania-${currentYear}`,
-      peso_site: currentYear === 2026 ? 60 : 50,
-      peso_instagram: currentYear === 2026 ? 40 : 50,
+      peso_site: baseEdition ? Number(baseEdition.peso_site ?? 60) : 60,
+      peso_instagram: baseEdition ? Number(baseEdition.peso_instagram ?? 40) : 40,
+      criterio_desempate: baseEdition?.criterio_desempate || "",
+      descricao: baseEdition?.descricao || "",
+      mostrar_votos_publicamente: baseEdition?.mostrar_votos_publicamente ?? true,
+      mostrar_indicados_antes_votacao: baseEdition?.mostrar_indicados_antes_votacao ?? false,
+      votos_individuais_remover_apos: baseEdition?.votos_individuais_remover_apos || "30 days",
       status: "planejamento",
-      regulamento: getDefaultRegulamento(currentYear),
-      metodologia: getDefaultMetodologia(currentYear)
+      regulamento: getDefaultRegulamento(currentYear, { ano: currentYear, nome: `Melhores de Urânia ${currentYear}`, peso_site: baseEdition?.peso_site ?? 60, peso_instagram: baseEdition?.peso_instagram ?? 40 }),
+      metodologia: getDefaultMetodologia(currentYear, { ano: currentYear, nome: `Melhores de Urânia ${currentYear}`, peso_site: baseEdition?.peso_site ?? 60, peso_instagram: baseEdition?.peso_instagram ?? 40 })
     };
   if (id && isHistoricalEdition(item)) {
     const canArchive = item.status === "resultado_publicado";
     showForm("Histórico da edição", `
       <input type="hidden" name="id" value="${escapeHtml(item.id)}">
-      <div class="awards-note awards-field full">A edição ${escapeHtml(item.nome)} já faz parte do histórico oficial. Seus dados e resultados não podem ser alterados ou excluídos.${canArchive ? " Você pode apenas arquivar a edição, mantendo as páginas públicas." : ""}</div>
+      <div class="awards-note awards-field full">A edição ${escapeHtml(item.nome)} já faz parte do histórico oficial. Resultados e regras permanecem imutáveis; você pode consultar todos os parâmetros abaixo, ajustar visibilidade pública dos votos/capa ou arquivar a edição mantendo o histórico público.</div>
       ${field("nome", "Edição", item.nome, "readonly")}
       ${field("ano", "Ano", item.ano, "readonly")}
       ${field("status_atual", "Status", item.status.replaceAll("_", " "), "readonly")}
+      ${field("pesos_info", "Pesos oficiais", `Site + app ${item.peso_site}% · Instagram ${item.peso_instagram}%`, "readonly")}
+      ${field("ind_info", "Indicações", `${fmtDate(item.indicacoes_inicio)} — ${fmtDate(item.indicacoes_fim)}`, "readonly")}
+      ${field("vot_info", "Votação", `App ${fmtDate(item.votacao_inicio)} · Site ${fmtDate(item.votacao_inicio_site)} · Fim ${fmtDate(item.votacao_fim)}`, "readonly")}
+      ${field("retencao_info", "Retenção de votos", retentionLabel(item), "readonly")}
+      ${field("imagem_capa_url", "Imagem de capa", item.imagem_capa_url || "", "placeholder='https://... ou /assets/...'")}
+      <div class="awards-checks"><label><input name="mostrar_votos_publicamente" type="checkbox" ${item.mostrar_votos_publicamente ? "checked" : ""}> Mostrar votos publicamente nos resultados e transparência</label></div>
+      ${canArchive ? '<div class="awards-checks"><label><input name="arquivar_edicao" type="checkbox"> Arquivar esta edição ao salvar (mantém páginas públicas e vitrine do app)</label></div>' : ""}
+      ${textarea("regulamento_view", "Regulamento publicado (somente leitura)", item.regulamento || getDefaultRegulamento(item.ano, item), "rows='10' readonly")}
+      ${textarea("metodologia_view", "Metodologia publicada (somente leitura)", item.metodologia || getDefaultMetodologia(item.ano, item), "rows='10' readonly")}
     `, async event => {
       event.preventDefault();
-      if (!canArchive) return loadEditions();
-      if (!confirm("Arquivar esta edição? O resultado oficial e o Hall continuarão disponíveis.")) return;
-      await salvarEdicao({ id: item.id, status: "arquivada" });
-      toast("Edição arquivada. O histórico público foi preservado.");
+      const form = event.currentTarget;
+      if (!validReference(form.elements.imagem_capa_url.value)) return toast("Use URL válida ou caminho interno em imagem de capa.", "error");
+      const shouldArchive = Boolean(canArchive && form.elements.arquivar_edicao?.checked);
+      if (shouldArchive && !confirm("Arquivar esta edição? O resultado oficial, o Hall e o app continuarão preservados.")) return;
+      const patch = {
+        id: item.id,
+        mostrar_votos_publicamente: form.elements.mostrar_votos_publicamente.checked,
+        imagem_capa_url: form.elements.imagem_capa_url.value.trim() || null
+      };
+      if (shouldArchive) patch.status = "arquivada";
+      await salvarEdicao(patch);
+      toast(shouldArchive ? "Edição arquivada e configurações atualizadas." : "Configurações de exibição histórica salvas.");
       state.edicoes = [];
       await loadEditions();
-    }, { submitLabel: canArchive ? "Arquivar edição" : "Voltar às edições" });
+    }, { submitLabel: "Salvar ajustes históricos" });
+    attachAwardsMedia({ imagem_capa_url: ["melhores/edicoes", "wide"] });
     return;
   }
-  const regulamento = item.regulamento || getDefaultRegulamento(item.ano);
-  const metodologia = item.metodologia || getDefaultMetodologia(item.ano);
-  showForm(id ? "Editar edição" : "Nova edição", `
+  const regulamento = item.regulamento || getDefaultRegulamento(item.ano, item);
+  const metodologia = item.metodologia || getDefaultMetodologia(item.ano, item);
+  showForm(id ? "Editar edição" : baseEdition ? `Nova edição a partir de ${baseEdition.ano}` : "Nova edição", `
     <input type="hidden" name="id" value="${escapeHtml(id || "")}">
+    <input type="hidden" name="clone_from_id" value="${escapeHtml(cloneFromId || "")}">
+    ${baseEdition ? `<div class="awards-note awards-field full">Criando nova edição com base em <strong>${escapeHtml(baseEdition.nome)}</strong>. Pesos, regras e textos base já foram adaptados para ${currentYear}.</div>` : ""}
     ${field("nome", "Nome *", item.nome || "", "required maxlength='140'")}
     ${field("ano", "Ano *", item.ano || "", "type='number' min='2024' max='2100' required")}
     ${field("slug", "Slug *", item.slug || "", "required")}
@@ -1427,16 +1509,19 @@ async function editionForm(id) {
     ${field("retencao_dias", "Retenção dos votos individuais após a publicação (dias)", parseInt(item.votos_individuais_remover_apos, 10) || 30, "type='number' min='7' max='365' required")}
     <p class="awards-note awards-field full">Horários em America/Sao_Paulo. Confira os instantes salvos antes de abrir a votação. Campo do site vazio mantém o site fechado.</p>
     ${field("divulgacao_em", "Data de divulgação", fmtDateInput(item.divulgacao_em), "type='datetime-local'")}
-    ${field("peso_site", "Peso do site + app (%)", item.peso_site ?? 50, "type='number' min='0' max='100' step='0.01' required")}
-    ${field("peso_instagram", "Peso do Instagram (%)", item.peso_instagram ?? 50, "type='number' min='0' max='100' step='0.01' required")}
-    <div class="awards-checks"><label><input name="mostrar_indicados_antes_votacao" type="checkbox" ${item.mostrar_indicados_antes_votacao ? "checked" : ""}> Mostrar indicados aprovados após encerrar indicações, antes da votação</label></div>
+    ${field("peso_site", "Peso do site + app (%)", item.peso_site ?? 60, "type='number' min='0' max='100' step='0.01' required")}
+    ${field("peso_instagram", "Peso do Instagram (%)", item.peso_instagram ?? 40, "type='number' min='0' max='100' step='0.01' required")}
+    <div class="awards-checks">
+      <label><input name="mostrar_indicados_antes_votacao" type="checkbox" ${item.mostrar_indicados_antes_votacao ? "checked" : ""}> Mostrar indicados aprovados após encerrar indicações, antes da votação</label>
+      ${baseEdition ? `<label><input name="copiar_categorias_base" type="checkbox" checked> Copiar automaticamente as categorias ativas de ${baseEdition.ano} para esta nova edição</label>` : ""}
+    </div>
     ${textarea("descricao", "Descrição", item.descricao || "")}
     <div class="awards-official-texts">
       <div>
         <strong>Textos oficiais da edição</strong>
         <span>O regulamento e a metodologia abaixo aparecem no site e continuam editáveis pelo painel.</span>
       </div>
-      <button class="admin-button secondary" type="button" data-fill-official-texts>Preencher modelo oficial 2026</button>
+      <button class="admin-button secondary" type="button" data-fill-official-texts>Preencher modelo oficial da edição</button>
     </div>
     ${textarea("regulamento", "Regulamento", regulamento, "rows='18'")}
     ${textarea("metodologia", "Metodologia de apuração", metodologia, "rows='16'")}
@@ -1448,12 +1533,16 @@ async function editionForm(id) {
     const pesoInstagram = Number(form.elements.peso_instagram.value || 0);
     if (Math.round((pesoSite + pesoInstagram) * 100) / 100 !== 100) return toast("Os pesos de site + app e Instagram precisam somar 100%.", "error");
     if (!validReference(form.elements.imagem_capa_url.value)) return toast("Use URL válida ou caminho interno em imagem de capa.", "error");
-    await salvarEdicao({
+    const nextStatus = form.elements.status.value;
+    if (id && item.status && nextStatus !== item.status) {
+      if (!confirm(`Confirmar mudança de fase de "${statusText(item.status)}" para "${statusText(nextStatus)}"?`)) return;
+    }
+    const saved = await salvarEdicao({
       id: form.elements.id.value || undefined,
       nome: form.elements.nome.value.trim(),
       ano: Number(form.elements.ano.value),
       slug: form.elements.slug.value.trim(),
-      status: form.elements.status.value,
+      status: nextStatus,
       imagem_capa_url: form.elements.imagem_capa_url.value.trim() || null,
       criterio_desempate: form.elements.criterio_desempate.value.trim() || null,
       indicacoes_inicio: toIso(form.elements.indicacoes_inicio.value),
@@ -1471,8 +1560,17 @@ async function editionForm(id) {
       metodologia: form.elements.metodologia.value.trim() || null,
       mostrar_votos_publicamente: form.elements.mostrar_votos_publicamente.checked
     });
-    toast("Edição salva.");
+    if (!id && form.elements.clone_from_id?.value && form.elements.copiar_categorias_base?.checked && saved?.id) {
+      const copied = await copiarCategoriasEntreEdicoes({
+        origemEdicaoId: form.elements.clone_from_id.value,
+        destinoEdicaoId: saved.id
+      });
+      toast(`Edição salva com ${copied.copiadas} categoria(s) copiada(s).`);
+    } else {
+      toast("Edição salva.");
+    }
     state.edicoes = [];
+    state.categorias = [];
     await loadEditions();
   });
   attachAwardsMedia({ imagem_capa_url: ["melhores/edicoes", "wide"] });
@@ -1497,14 +1595,12 @@ async function categoryForm(id) {
     ${field("imagem_url", "Imagem", item.imagem_url || "", "placeholder='https://... ou /assets/...'")}
     ${field("icone", "Ícone opcional", item.icone || "")}
     ${field("limite_indicados", "Limite de indicados", item.limite_indicados || "", "type='number' min='1'")}
-    ${field("max_escolhas", "Máximo de escolhas", item.max_escolhas || 1, "type='number' min='1'")}
     ${textarea("descricao", "Descrição", item.descricao || "")}
     ${textarea("criterios_especificos", "Critérios específicos", item.criterios_especificos || "")}
     ${field("regra_desempate", "Regra de desempate", item.regra_desempate || "")}
     ${id ? `${selectField("desempate_vencedor_id", "Escolha do desempate (somente se houver empate na liderança)", `<option value="">Sem desempate definido</option>${tieNominees.map(nominee => `<option value="${nominee.id}" ${nominee.id === item.desempate_vencedor_id ? "selected" : ""}>${escapeHtml(nominee.nome)}</option>`).join("")}`, "full")}<p class="awards-note awards-field full">Selecione apenas um dos indicados empatados em primeiro lugar e registre acima a regra aplicada. A publicação validará essa escolha sem alterar os votos.</p>` : ""}
     <div class="awards-checks">
       <label><input name="permite_indicacao_publica" type="checkbox" ${item.permite_indicacao_publica !== false ? "checked" : ""}> Permitir indicação pública</label>
-      <label><input name="permite_multiplos_votos" type="checkbox" ${item.permite_multiplos_votos ? "checked" : ""}> Permitir múltiplos votos</label>
       <label><input name="visibilidade_publica" type="checkbox" ${item.visibilidade_publica !== false ? "checked" : ""}> Visível publicamente</label>
     </div>
   `, async event => {
@@ -1522,13 +1618,13 @@ async function categoryForm(id) {
       imagem_url: form.elements.imagem_url.value.trim() || null,
       icone: form.elements.icone.value.trim() || null,
       limite_indicados: form.elements.limite_indicados.value ? Number(form.elements.limite_indicados.value) : null,
-      max_escolhas: Number(form.elements.max_escolhas.value || 1),
+      max_escolhas: 1,
       descricao: form.elements.descricao.value.trim() || null,
       criterios_especificos: form.elements.criterios_especificos.value.trim() || null,
       regra_desempate: form.elements.regra_desempate.value.trim() || null,
       ...(id ? { desempate_vencedor_id: form.elements.desempate_vencedor_id.value || null } : {}),
       permite_indicacao_publica: form.elements.permite_indicacao_publica.checked,
-      permite_multiplos_votos: form.elements.permite_multiplos_votos.checked,
+      permite_multiplos_votos: false,
       visibilidade_publica: form.elements.visibilidade_publica.checked
     });
     toast("Categoria salva.");
@@ -1577,14 +1673,16 @@ async function nomineeForm(id) {
   const editableEditions = state.edicoes.filter(edition => !isHistoricalEdition(edition));
   if (!editableEditions.length) return toast("Não há edição editável para cadastrar indicados.", "error");
   const edicaoId = item.edicao_id || editableEditions.find(edition => edition.id === $("#nominee-edition-filter")?.value)?.id || editableEditions[0].id;
-  if (!state.categorias.length) state.categorias = await listarCategorias(edicaoId);
   if (!state.guia.length) state.guia = await listarGuiaComercial();
-  const categories = item.edicao_id ? await listarCategorias(item.edicao_id) : state.categorias;
+  if (!state.turismo.length) state.turismo = await listarTurismo();
+  const categories = await listarCategorias(edicaoId);
+  state.categorias = categories;
   showForm(id ? "Editar indicado" : "Novo indicado", `
     <input type="hidden" name="id" value="${escapeHtml(id || "")}">
     ${selectField("edicao_id", "Edição *", editableEditions.map(e => `<option value="${e.id}" ${e.id === edicaoId ? "selected" : ""}>${e.ano} · ${escapeHtml(e.nome)}</option>`).join(""))}
     ${selectField("categoria_id", "Categoria *", categories.map(c => `<option value="${c.id}" ${c.id === item.categoria_id ? "selected" : ""}>${escapeHtml(c.nome)}</option>`).join(""))}
     ${selectField("guia_comercial_id", "Vincular ao Guia Comercial", `<option value="">Sem vínculo</option>${state.guia.map(g => `<option value="${g.id}" ${g.id === item.guia_comercial_id ? "selected" : ""}>${escapeHtml(g.nome)}</option>`).join("")}`)}
+    ${selectField("turismo_id", "Vincular a Turismo (opcional)", `<option value="">Sem vínculo</option>${state.turismo.map(t => `<option value="${t.id}" ${t.id === item.turismo_id ? "selected" : ""}>${escapeHtml(t.nome)}</option>`).join("")}`)}
     ${field("nome", "Nome *", item.nome || "", "required maxlength='160'")}
     ${field("slug", "Slug *", item.slug || "", "required")}
     ${selectField("status", "Status", optionList(nomineeStatuses, item.status || "rascunho"))}
@@ -1611,6 +1709,7 @@ async function nomineeForm(id) {
       edicao_id: form.elements.edicao_id.value,
       categoria_id: form.elements.categoria_id.value,
       guia_comercial_id: form.elements.guia_comercial_id.value || null,
+      ...(form.elements.turismo_id ? { turismo_id: form.elements.turismo_id.value || null } : {}),
       nome: form.elements.nome.value.trim(),
       slug: form.elements.slug.value.trim(),
       status: form.elements.status.value,
@@ -1706,9 +1805,11 @@ async function instagramForm(categoryId) {
 
 async function appCampaignForm(id) {
   if (!state.edicoes.length) state.edicoes = await listarEdicoes();
+  const latestEdition = state.edicoes[0];
+  const latestYear = latestEdition?.ano || new Date().getFullYear();
   const item = id ? await obterCampanhaApp(id) : {
-    titulo: "Melhores de Urânia 2026",
-    subtitulo: "Conheça os vencedores da primeira edição.",
+    titulo: `Melhores de Urânia ${latestYear}`,
+    subtitulo: "Conheça os vencedores escolhidos pela comunidade.",
     texto_botao: "Ver vencedores",
     status: "rascunho",
     ativo: false,
@@ -1723,7 +1824,7 @@ async function appCampaignForm(id) {
     ${field("titulo", "Título *", item?.titulo || "", "required maxlength='120'")}
     ${field("subtitulo", "Subtítulo", item?.subtitulo || "", "maxlength='180'")}
     ${field("texto_botao", "Texto do botão", item?.texto_botao || "Ver vencedores", "maxlength='40'")}
-    ${field("link_oficial", "Link oficial", item?.link_oficial || "", "placeholder='https://... ou /melhores-de-urania/resultados.html'")}
+    ${field("link_oficial", "Link oficial", item?.link_oficial || "", `placeholder='https://... ou /melhores-de-urania/${latestYear}/resultados/'`)}
     ${selectField("status", "Status", optionList(appCampaignStatuses, item?.status || "rascunho"))}
     ${field("exibir_inicio", "Início da exibição", fmtDateInput(item?.exibir_inicio), "type='datetime-local'")}
     ${field("exibir_fim", "Fim da exibição", fmtDateInput(item?.exibir_fim), "type='datetime-local'")}
@@ -1776,7 +1877,7 @@ async function appWinnerForm(id, campanhaId) {
     ${selectField("guia_comercial_id", "Vincular ao Guia Comercial", `<option value="">Sem vínculo</option>${state.guia.map(g => `<option value="${g.id}" ${g.id === item.guia_comercial_id ? "selected" : ""}>${escapeHtml(g.nome)} · ${escapeHtml(g.status || "")}</option>`).join("")}`)}
     ${field("nome_exibido", "Nome exibido *", item.nome_exibido || "", "required maxlength='160'")}
     ${field("imagem_url", "Imagem", item.imagem_url || "", "placeholder='https://... ou /assets/...'")}
-    ${field("selo", "Selo", item.selo || "Vencedor 2026", "maxlength='60'")}
+    ${field("selo", "Selo", item.selo || `Vencedor ${campaign.melhores_edicoes?.ano || new Date().getFullYear()}`, "maxlength='60'")}
     ${field("ordem", "Ordem", item.ordem || 0, "type='number' min='0'")}
     ${selectField("status", "Status", optionList(appWinnerStatuses, item.status || "ativo"))}
     ${field("instagram", "Instagram", item.instagram || "")}
@@ -1860,7 +1961,11 @@ async function init(context = {}) {
   if (!access || !isMounted(initRun)) return;
   moduleContext.access = access;
   moduleContext.setTitle?.("Melhores de Urânia", "Gerencie edições anuais, categorias e indicados da premiação oficial do portal.");
-  moduleContext.setPrimaryAction?.("Nova edição", () => editionForm());
+  if (temPermissao(access.admin, "melhores", "criar")) {
+    moduleContext.setPrimaryAction?.("Nova edição", () => editionForm());
+  } else {
+    moduleContext.setPrimaryAction?.(null);
+  }
   document.title = "Melhores de Urânia | Eu Amo Urânia CMS";
   const adminUser = document.querySelector("#admin-user");
   if (adminUser) adminUser.textContent = access.admin.nome || access.user.email;
@@ -1875,9 +1980,21 @@ async function init(context = {}) {
     await guardedAction(button, async () => {
       if (button.hasAttribute("data-fill-official-texts")) {
         const form = $("#awards-form");
-        const ano = Number(form?.elements?.ano?.value || 2026);
-        const regulamento = getDefaultRegulamento(ano) || getDefaultRegulamento(2026);
-        const metodologia = getDefaultMetodologia(ano) || getDefaultMetodologia(2026);
+        const ano = Number(form?.elements?.ano?.value || new Date().getFullYear());
+        const draftEdition = {
+          ano,
+          nome: form?.elements?.nome?.value?.trim() || `Melhores de Urânia ${ano}`,
+          peso_site: Number(form?.elements?.peso_site?.value ?? 60),
+          peso_instagram: Number(form?.elements?.peso_instagram?.value ?? 40),
+          indicacoes_inicio: form?.elements?.indicacoes_inicio?.value || null,
+          indicacoes_fim: form?.elements?.indicacoes_fim?.value || null,
+          votacao_inicio: form?.elements?.votacao_inicio?.value || null,
+          votacao_inicio_site: form?.elements?.votacao_inicio_site?.value || null,
+          votacao_fim: form?.elements?.votacao_fim?.value || null,
+          divulgacao_em: form?.elements?.divulgacao_em?.value || null
+        };
+        const regulamento = getDefaultRegulamento(ano, draftEdition);
+        const metodologia = getDefaultMetodologia(ano, draftEdition);
         const shouldReplace = !form.elements.regulamento.value.trim()
           || confirm("Substituir o regulamento e a metodologia atuais pelo modelo oficial?");
         if (!shouldReplace) return;
@@ -1893,6 +2010,7 @@ async function init(context = {}) {
       if (button.dataset.tab) return loadTab(button.dataset.tab);
       if (button.dataset.dashboardTab) return loadTab(button.dataset.dashboardTab);
       if (button.id === "new-edition" || button.hasAttribute("data-new-edition")) return editionForm();
+      if (button.dataset.cloneEdition) return editionForm(null, button.dataset.cloneEdition);
       if (button.dataset.editEdition) return editionForm(button.dataset.editEdition);
       if (button.dataset.deleteEdition && isHistoricalEdition(button.dataset.deleteEdition)) return toast("Esta edição tem histórico oficial e não pode ser excluída.", "error");
       if (button.dataset.deleteEdition && confirm("Excluir esta edição? Categorias e indicados vinculados também serão removidos.")) {
@@ -1920,8 +2038,27 @@ async function init(context = {}) {
         state.indicados = [];
         return loadNominees();
       }
-      if (button.hasAttribute("data-refresh-categories")) return loadCategories();
-      if (button.hasAttribute("data-refresh-indications")) return loadIndications();
+      if (button.hasAttribute("data-refresh-dashboard")) { invalidateAdminData(); return loadDashboardV2(); }
+      if (button.hasAttribute("data-refresh-categories")) { invalidateAdminData(); return loadCategories(); }
+      if (button.hasAttribute("data-refresh-indications")) { invalidateAdminData(); return loadIndications(); }
+      if (button.hasAttribute("data-export-indications")) {
+        if (!state.indicacoes.length) return toast("Nenhuma indicação carregada para exportar.", "error");
+        const edicao = state.edicoes.find(item => item.id === ($("#indication-edition-filter")?.value || state.edicoes[0]?.id));
+        downloadCsvFile(
+          `melhores-${edicao?.ano || "edicao"}-indicacoes.csv`,
+          ["categoria", "nome_indicado", "status", "justificativa", "nome_responsavel", "contato_responsavel", "criado_em"],
+          state.indicacoes.map(i => ({
+            categoria: i.melhores_categorias?.nome || "",
+            nome_indicado: i.nome_indicado || "",
+            status: i.status || "",
+            justificativa: i.justificativa || "",
+            nome_responsavel: i.nome_responsavel || "",
+            contato_responsavel: i.contato_responsavel || "",
+            criado_em: i.criado_em || ""
+          }))
+        );
+        return toast("CSV de indicações exportado.");
+      }
       if (button.dataset.convertIndication) return convertIndication(button.dataset.convertIndication);
       if (button.dataset.approveIndication) return updateIndicationStatus(button.dataset.approveIndication, "aprovada");
       if (button.dataset.rejectIndication) return updateIndicationStatus(button.dataset.rejectIndication, "rejeitada");
@@ -1933,8 +2070,8 @@ async function init(context = {}) {
         state.indicacoes = [];
         return loadIndications();
       }
-      if (button.hasAttribute("data-refresh-nominees")) return loadNominees();
-      if (button.hasAttribute("data-refresh-votes")) return loadVotes();
+      if (button.hasAttribute("data-refresh-nominees")) { invalidateAdminData(); return loadNominees(); }
+      if (button.hasAttribute("data-refresh-votes")) { invalidateAdminData(); return loadVotes(); }
       if (button.hasAttribute("data-export-votes")) return exportVotesEvidence();
       if (button.hasAttribute("data-manual-cleanup-votes")) {
         const edicaoId = $("#votes-edition-filter")?.value || state.edicoes[0]?.id;
@@ -1951,10 +2088,54 @@ async function init(context = {}) {
         state.instagram = [];
         return loadInstagram();
       }
-      if (button.hasAttribute("data-refresh-instagram")) return loadInstagram();
-      if (button.hasAttribute("data-refresh-apuration")) return loadApuration();
-      if (button.hasAttribute("data-refresh-results")) return loadResults();
-      if (button.hasAttribute("data-refresh-app-display")) return loadAppDisplay();
+      if (button.hasAttribute("data-refresh-instagram")) { invalidateAdminData(); return loadInstagram(); }
+      if (button.hasAttribute("data-refresh-apuration")) { invalidateAdminData(); return loadApuration(); }
+      if (button.hasAttribute("data-export-apuration")) {
+        if (!state.apuracao.length) return toast("Nenhuma apuração carregada para exportar.", "error");
+        const edicao = state.edicoes.find(item => item.id === ($("#apuration-edition-filter")?.value || state.edicoes[0]?.id));
+        downloadCsvFile(
+          `melhores-${edicao?.ano || "edicao"}-apuracao.csv`,
+          ["categoria", "colocacao", "indicado", "votos_site_app", "votos_web", "votos_app", "percentual_site_app", "votos_instagram", "percentual_instagram", "pontuacao_final", "empate"],
+          state.apuracao.map(r => ({
+            categoria: r.categoria_nome || "",
+            colocacao: r.colocacao,
+            indicado: r.indicado_nome || "",
+            votos_site_app: r.votos_site ?? 0,
+            votos_web: r.votos_web ?? "",
+            votos_app: r.votos_app ?? "",
+            percentual_site_app: r.percentual_site ?? 0,
+            votos_instagram: r.votos_instagram ?? 0,
+            percentual_instagram: r.percentual_instagram ?? 0,
+            pontuacao_final: r.pontuacao_final ?? 0,
+            empate: r.empate ? "sim" : "nao"
+          }))
+        );
+        return toast("CSV de apuração exportado.");
+      }
+      if (button.hasAttribute("data-refresh-results")) { invalidateAdminData(); return loadResults(); }
+      if (button.hasAttribute("data-export-results")) {
+        if (!state.resultados.length) return toast("Nenhum resultado carregado para exportar.", "error");
+        const edicao = state.edicoes.find(item => item.id === ($("#results-edition-filter")?.value || state.edicoes[0]?.id));
+        downloadCsvFile(
+          `melhores-${edicao?.ano || "edicao"}-resultados.csv`,
+          ["categoria", "colocacao", "indicado", "vencedor", "selo", "votos_site_app", "percentual_site_app", "votos_instagram", "percentual_instagram", "pontuacao_final", "publicado_em"],
+          state.resultados.map(r => ({
+            categoria: r.melhores_categorias?.nome || "",
+            colocacao: r.colocacao,
+            indicado: r.melhores_indicados?.nome || "",
+            vencedor: r.vencedor ? "sim" : "nao",
+            selo: r.selo || "",
+            votos_site_app: r.votos_site ?? 0,
+            percentual_site_app: r.percentual_site ?? 0,
+            votos_instagram: r.votos_instagram ?? 0,
+            percentual_instagram: r.percentual_instagram ?? 0,
+            pontuacao_final: r.pontuacao_final ?? 0,
+            publicado_em: r.publicado_em || ""
+          }))
+        );
+        return toast("CSV de resultados exportado.");
+      }
+      if (button.hasAttribute("data-refresh-app-display")) { invalidateAdminData(); return loadAppDisplay(); }
       if (button.hasAttribute("data-new-app-campaign")) return appCampaignForm();
       if (button.dataset.editAppCampaign) return appCampaignForm(button.dataset.editAppCampaign);
       if (button.dataset.newAppWinner) return appWinnerForm(null, button.dataset.newAppWinner);
@@ -1989,9 +2170,34 @@ async function init(context = {}) {
         state.appCampanhas = [];
         return loadAppDisplay();
       }
-      if (button.hasAttribute("data-refresh-audience")) return loadAudience();
+      if (button.hasAttribute("data-refresh-audience")) { invalidateAdminData(); return loadAudience(); }
+      if (button.hasAttribute("data-export-audience")) {
+        const current = state.audiencia?.data;
+        if (!current) return toast("Carregue a audiência antes de exportar.", "error");
+        const rows = [
+          { secao: "resumo", item: "Visualizações de página", valor: current.pageViews },
+          { secao: "resumo", item: "Sessões únicas", valor: current.uniqueSessions },
+          { secao: "resumo", item: "Views do módulo", valor: current.moduleViews },
+          { secao: "resumo", item: "Impressões de indicados", valor: current.cardImpressions },
+          { secao: "resumo", item: "Eventos no aplicativo", valor: current.appEvents },
+          { secao: "resumo", item: "Inícios de voto", valor: current.voteStart },
+          { secao: "resumo", item: "Votos concluídos (evento)", valor: current.voteComplete },
+          { secao: "resumo", item: "Abandonos de voto", valor: current.voteAbandon },
+          { secao: "resumo", item: "Erros de voto", valor: current.voteError },
+          { secao: "resumo", item: "Taxa de conclusão (%)", valor: current.completionRate },
+          { secao: "resumo", item: "Compartilhamentos", valor: current.shares },
+          { secao: "resumo", item: "Cliques em CTAs", valor: current.ctas },
+          { secao: "resumo", item: "Indicações enviadas", valor: current.indications },
+          ...current.pages.map(p => ({ secao: "pagina", item: p.pagina, valor: p.visualizacoes || p.total })),
+          ...current.daily.map(d => ({ secao: "dia", item: d.dia, valor: d.pageViews || d.total })),
+          ...current.byOrigin.map(o => ({ secao: "origem", item: o.label, valor: o.total })),
+          ...current.byDevice.map(d => ({ secao: "dispositivo", item: d.label, valor: d.total }))
+        ];
+        downloadCsvFile(`melhores-audiencia-${new Date().toISOString().slice(0, 10)}.csv`, ["secao", "item", "valor"], rows);
+        return toast("CSV de audiência exportado.");
+      }
       if (button.hasAttribute("data-open-audience")) return loadAudience();
-      if (button.hasAttribute("data-refresh-audit")) return loadAudit();
+      if (button.hasAttribute("data-refresh-audit")) { invalidateAdminData(); return loadAudit(); }
       if (button.hasAttribute("data-schedule-results")) {
         const edicaoId = $("#apuration-edition-filter")?.value;
         const edition = state.edicoes.find(item => item.id === edicaoId);
@@ -2021,6 +2227,7 @@ async function init(context = {}) {
         if (!confirm("Publicar resultado oficial agora? Esta ação cria um snapshot histórico da edição.")) return;
         const total = await publicarResultado(edicaoId, methodology);
         toast(`${total || 0} resultado(s) publicado(s).`);
+        state.edicoes = [];
         state.resultados = [];
         return loadResults();
       }
@@ -2048,7 +2255,7 @@ async function init(context = {}) {
     if (event.target.id === "apuration-edition-filter") loadApuration();
     if (event.target.id === "results-edition-filter") loadResults();
     if (event.target.id === "app-campaign-filter") loadAppDisplay();
-    if (event.target.id === "audience-edition-filter" || event.target.id === "audience-period-filter") loadAudience();
+    if (event.target.id === "audience-edition-filter" || event.target.id === "audience-period-filter" || event.target.id === "audience-start-date" || event.target.id === "audience-end-date") loadAudience();
     if (event.target.id === "audit-edition-filter") loadAudit();
   });
 
@@ -2078,6 +2285,7 @@ export function unmount() {
   moduleContext.setPrimaryAction?.(null);
   mounted = false;
   runId += 1;
+  clearViewHandlers();
   cleanupHandlers.splice(0).forEach(clean => {
     try { clean(); } catch (error) { console.warn("Falha ao desmontar Melhores:", error); }
   });

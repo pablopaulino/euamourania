@@ -9,13 +9,17 @@ let tokenCache={token:null,expiresAt:0};
 const reportCache=new Map();
 
 function bearer(req){return String(req.headers.authorization||"").replace(/^Bearer\s+/i,"")}
-async function canReadInsights(req){
+async function canReadInsights(req, allowMelhores = false){
   const token=bearer(req);if(!token)return false;
-  const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/tem_permissao_admin`,{
-    method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,...jsonHeaders},
-    body:JSON.stringify({p_modulo:"insights",p_acao:"ler"})
-  });
-  return response.ok&&await response.json()===true;
+  const check=async modulo=>{
+    const response=await fetch(`${SUPABASE_URL}/rest/v1/rpc/tem_permissao_admin`,{
+      method:"POST",headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,...jsonHeaders},
+      body:JSON.stringify({p_modulo:modulo,p_acao:"ler"})
+    });
+    return response.ok&&await response.json()===true;
+  };
+  if(await check("insights"))return true;
+  return allowMelhores?check("melhores"):false;
 }
 function credentials(){
   const raw=process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
@@ -63,15 +67,18 @@ function reportRows(report){
     ...metrics.map((name,index)=>[name,Number(row.metricValues?.[index]?.value||0)])
   ]));
 }
-async function analyticsReport(startDate,endDate,token){
+async function analyticsReport(startDate,endDate,token,prefix=""){
   if(!/^\d+$/.test(PROPERTY_ID))throw Object.assign(new Error("GA4_PROPERTY_ID não configurada."),{status:503});
   const dateRanges=[{startDate,endDate}],metricOrder=name=>[{metric:{metricName:name},desc:true}];
+  const dimensionFilter=prefix?{filter:{fieldName:"pagePath",stringFilter:{matchType:"BEGINS_WITH",value:prefix}}}:undefined;
+  const pageLimit=prefix?"50":"10";
+  const withFilter=req=>dimensionFilter?{...req,dimensionFilter}:req;
   const body={requests:[
-    {dateRanges,metrics:["activeUsers","sessions","screenPageViews","eventCount"].map(name=>({name}))},
-    {dateRanges,dimensions:[{name:"date"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:[{dimension:{dimensionName:"date"}}],limit:"400"},
-    {dateRanges,dimensions:[{name:"pagePath"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:metricOrder("screenPageViews"),limit:"10"},
-    {dateRanges,dimensions:[{name:"sessionDefaultChannelGroup"}],metrics:[{name:"sessions"},{name:"activeUsers"}],orderBys:metricOrder("sessions"),limit:"10"},
-    {dateRanges,dimensions:[{name:"deviceCategory"}],metrics:[{name:"activeUsers"}],orderBys:metricOrder("activeUsers"),limit:"10"}
+    withFilter({dateRanges,metrics:["activeUsers","sessions","screenPageViews","eventCount"].map(name=>({name}))}),
+    withFilter({dateRanges,dimensions:[{name:"date"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:[{dimension:{dimensionName:"date"}}],limit:"400"}),
+    withFilter({dateRanges,dimensions:[{name:"pagePath"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:metricOrder("screenPageViews"),limit:pageLimit}),
+    withFilter({dateRanges,dimensions:[{name:"sessionDefaultChannelGroup"}],metrics:[{name:"sessions"},{name:"activeUsers"}],orderBys:metricOrder("sessions"),limit:"10"}),
+    withFilter({dateRanges,dimensions:[{name:"deviceCategory"}],metrics:[{name:"activeUsers"}],orderBys:metricOrder("activeUsers"),limit:"10"})
   ]};
   const data=await googleFetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY_ID}:batchRunReports`,{method:"POST",body,token});
   const reports=data.reports||[],summary=reportRows(reports[0]||{})[0]||{};
@@ -109,21 +116,25 @@ function validDate(value){return/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN
 
 module.exports=async(req,res)=>{
   if(req.method!=="GET")return res.status(405).json({error:"Método não permitido"});
-  if(!await canReadInsights(req))return res.status(403).json({error:"Permissão de audiência necessária."});
+  const rawPrefix=String(req.query.prefix||"").trim();
+  const prefix=/^\/[a-z0-9/_-]{1,80}$/i.test(rawPrefix)?rawPrefix:"";
+  const isMelhoresPrefix=prefix==="/melhores-de-urania"||prefix.startsWith("/melhores-de-urania/");
+  if(!await canReadInsights(req,isMelhoresPrefix))return res.status(403).json({error:"Permissão de audiência necessária."});
   const startDate=String(req.query.start||""),endDate=String(req.query.end||"");
   if(!validDate(startDate)||!validDate(endDate)||startDate>endDate)return res.status(400).json({error:"Período inválido."});
   if((new Date(endDate)-new Date(startDate))/864e5>366)return res.status(400).json({error:"O período máximo é de 367 dias."});
-  const cacheKey=`${startDate}:${endDate}`,cached=reportCache.get(cacheKey);
+  const cacheKey=`${startDate}:${endDate}:${prefix}`,cached=reportCache.get(cacheKey);
   if(cached&&cached.expiresAt>Date.now())return res.status(200).json(cached.data);
   try{
     const token=await googleToken();
     const results=await Promise.allSettled([
-      analyticsReport(startDate,endDate,token),
-      searchConsoleReport(startDate,endDate,token)
+      analyticsReport(startDate,endDate,token,prefix),
+      prefix?Promise.resolve(null):searchConsoleReport(startDate,endDate,token)
     ]);
     const data={
       ga4:results[0].status==="fulfilled"?results[0].value:{error:results[0].reason.message},
       searchConsole:results[1].status==="fulfilled"?results[1].value:{error:results[1].reason.message},
+      prefix:prefix||null,
       generatedAt:new Date().toISOString()
     };
     reportCache.set(cacheKey,{data,expiresAt:Date.now()+10*60*1000});
