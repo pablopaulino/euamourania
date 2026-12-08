@@ -1,6 +1,7 @@
 import { callPublicRpc, fetchPublicRows } from "../services/publicDataService.js";
 
 const once = new Set();
+let currentPageResource = null;
 const SESSION_KEY = "euamourania_audience_session";
 const SOURCE_KEY = "euamourania_audience_source";
 const DEDUPE_KEY = "euamourania_audience_events";
@@ -52,6 +53,9 @@ function recentlyRecorded(key, tipo) {
 }
 function record(tipo, data = {}) {
   const recursoId = safeUuid(data.recursoId);
+  if (recursoId && data.recursoTipo && tipo.endsWith("_view")) {
+    currentPageResource = { recursoTipo: data.recursoTipo, recursoId };
+  }
   const key = `${tipo}:${recursoId || data.destino || data.metadados?.termo || location.pathname}`;
   if (once.has(key) || recentlyRecorded(key, tipo)) return;
   once.add(key);
@@ -242,3 +246,95 @@ window.addEventListener("guia:renderizado", event => {
 window.addEventListener("iniciativa:renderizada", event => {
   const id = event.detail?.id; if (id) record("iniciativa_view", { recursoTipo: "iniciativa", recursoId: id });
 }, { once: true });
+
+(() => {
+  let activeMs = 0;
+  let visibleSince = document.visibilityState === "hidden" ? null : Date.now();
+  let maxScrollPct = 0;
+  let scrollFrame = 0;
+  let engagementSent = false;
+
+  function detectPageKind() {
+    const p = location.pathname;
+    if (p === "/" || p === "/index.html") return "home";
+    if (p.startsWith("/noticias/") || p.endsWith("/news-details.html") || p.startsWith("/preview/noticias/materia")) return "noticia";
+    if (p.startsWith("/guia")) return "guia";
+    if (p.startsWith("/turismo")) return "turismo";
+    if (p.startsWith("/eventos")) return "evento";
+    if (p.startsWith("/iniciativas")) return "iniciativa";
+    if (p.startsWith("/melhores-de-urania")) return "melhores";
+    if (p.startsWith("/app")) return "app";
+    return "outros";
+  }
+
+  function measureScroll() {
+    scrollFrame = 0;
+    try {
+      const articleBody = document.querySelector(".article-copy");
+      let pct = 0;
+      if (articleBody && articleBody.offsetHeight > 80) {
+        const rect = articleBody.getBoundingClientRect();
+        const start = window.scrollY + rect.top;
+        const total = Math.max(articleBody.offsetHeight, 1);
+        const reached = (window.scrollY + window.innerHeight) - start;
+        pct = Math.round(Math.min(100, Math.max(0, (reached / total) * 100)));
+      } else {
+        const docHeight = Math.max(document.documentElement.scrollHeight || 0, document.body?.scrollHeight || 0, 1);
+        pct = Math.round(Math.min(100, Math.max(0, ((window.scrollY + window.innerHeight) / docHeight) * 100)));
+      }
+      if (pct > maxScrollPct) maxScrollPct = pct;
+    } catch {}
+  }
+
+  function scheduleScrollMeasure() {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(measureScroll);
+  }
+
+  function flushEngagement() {
+    if (engagementSent) return;
+    const now = Date.now();
+    if (visibleSince !== null) {
+      activeMs += Math.max(0, now - visibleSince);
+      visibleSince = null;
+    }
+    measureScroll();
+    const duracaoSeg = Math.min(1800, Math.round(activeMs / 1000));
+    if (duracaoSeg < 2) return;
+    engagementSent = true;
+    const tipoPagina = detectPageKind();
+    const recurso = currentPageResource || (
+      tipoPagina === "noticia" ? { recursoTipo: "noticia", recursoId: readInitialJson("initial-news-data")?.id || document.querySelector("[data-noticia-id]")?.dataset.noticiaId }
+      : tipoPagina === "guia" ? { recursoTipo: "guia", recursoId: readInitialJson("initial-guide-data")?.id || document.querySelector(".business-page[data-guide-id]")?.dataset.guideId }
+      : tipoPagina === "turismo" ? { recursoTipo: "turismo", recursoId: readInitialJson("initial-tourism-data")?.id || document.querySelector(".tourism-place[data-tourism-id]")?.dataset.tourismId }
+      : null
+    );
+    callPublicRpc("registrar_evento_site", {
+      p_tipo: "page_engagement",
+      p_pagina: location.pathname,
+      p_recurso_tipo: recurso?.recursoTipo || null,
+      p_recurso_id: safeUuid(recurso?.recursoId),
+      p_destino: null,
+      p_sessao_hash: sessionId(),
+      p_origem: source(),
+      p_dispositivo: device(),
+      p_metadados: {
+        duracao_seg: duracaoSeg,
+        scroll_pct: maxScrollPct,
+        leitura_qualificada: duracaoSeg >= 15 && maxScrollPct >= 60,
+        tipo_pagina: tipoPagina
+      }
+    }, { timeout: 4000, keepalive: true }).catch(() => {});
+  }
+
+  window.addEventListener("scroll", scheduleScrollMeasure, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      flushEngagement();
+    } else if (!engagementSent) {
+      visibleSince = Date.now();
+    }
+  });
+  window.addEventListener("pagehide", flushEngagement);
+  measureScroll();
+})();

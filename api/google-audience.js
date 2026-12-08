@@ -74,9 +74,9 @@ async function analyticsReport(startDate,endDate,token,prefix=""){
   const pageLimit=prefix?"50":"10";
   const withFilter=req=>dimensionFilter?{...req,dimensionFilter}:req;
   const body={requests:[
-    withFilter({dateRanges,metrics:["activeUsers","sessions","screenPageViews","eventCount"].map(name=>({name}))}),
+    withFilter({dateRanges,metrics:["activeUsers","sessions","screenPageViews","eventCount","averageSessionDuration","engagementRate"].map(name=>({name}))}),
     withFilter({dateRanges,dimensions:[{name:"date"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:[{dimension:{dimensionName:"date"}}],limit:"400"}),
-    withFilter({dateRanges,dimensions:[{name:"pagePath"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:metricOrder("screenPageViews"),limit:pageLimit}),
+    withFilter({dateRanges,dimensions:[{name:"pagePath"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"},{name:"userEngagementDuration"}],orderBys:metricOrder("screenPageViews"),limit:pageLimit}),
     withFilter({dateRanges,dimensions:[{name:"sessionDefaultChannelGroup"}],metrics:[{name:"sessions"},{name:"activeUsers"}],orderBys:metricOrder("sessions"),limit:"10"}),
     withFilter({dateRanges,dimensions:[{name:"deviceCategory"}],metrics:[{name:"activeUsers"}],orderBys:metricOrder("activeUsers"),limit:"10"})
   ]};

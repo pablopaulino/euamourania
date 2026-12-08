@@ -70,4 +70,18 @@ assert.ok(adminJs.includes('db.rpc("obter_resumo_dashboard_audiencia"'), "admin.
 const cmsJs = read("admin/cms-v2.js");
 assert.ok(cmsJs.includes(",visualizacoes") && cmsJs.includes("site + app"), "cms-v2.js deve exibir leituras (site + app) na lista de notícias.");
 
-console.log("Auditoria e correções de audiência Site + App validadas com sucesso.");
+// 5. Evolução Profissional — Tempo ativo, profundidade de leitura, GA4, categorias, horários de pico, comercial e metas
+assert.ok(analytics.includes('"page_engagement"') && analytics.includes("duracao_seg") && analytics.includes("scroll_pct") && analytics.includes("leitura_qualificada"), "analytics-page.js deve enviar page_engagement com tempo ativo, rolagem e leitura qualificada.");
+const gaApi = read("api/google-audience.js");
+assert.ok(gaApi.includes("averageSessionDuration") && gaApi.includes("engagementRate") && gaApi.includes("userEngagementDuration"), "api/google-audience.js deve incluir duração média e taxa de engajamento do GA4.");
+
+const proSql = read("supabase/migrations/20261208150000_audiencia_pro_engajamento_metas.sql");
+assert.ok(proSql.includes("'engajamento'") && proSql.includes("'categorias_noticias'") && proSql.includes("'horarios_pico'") && proSql.includes("'comercial'"), "Migration pro deve retornar engajamento, categorias_noticias, horarios_pico e comercial.");
+assert.ok(proSql.includes("create or replace function public.obter_progresso_metas_audiencia") && proSql.includes("create or replace function public.salvar_metas_audiencia"), "Migration pro deve criar as RPCs de metas mensais.");
+assert.ok(proSql.includes("'previous'") && proSql.includes("'daily'"), "obter_audiencia_app deve retornar período anterior e série diária.");
+
+assert.ok(editorial.includes("obter_progresso_metas_audiencia") && editorial.includes("salvar_metas_audiencia"), "editorial-audience.js deve integrar metas mensais.");
+assert.ok(editorial.includes("data-chart-mode") && editorial.includes("audience-news-search") && editorial.includes("audience-company-search"), "editorial-audience.js deve oferecer seletor de canal no gráfico e busca em notícias/empresas.");
+assert.ok(editorial.includes("Horários e dias de pico") && editorial.includes("Funil /divulgue") && editorial.includes("Tempo médio sessão"), "editorial-audience.js deve exibir horários de pico, funil comercial e duração GA4.");
+
+console.log("Auditoria e evolução profissional de audiência Site + App validadas com sucesso.");
