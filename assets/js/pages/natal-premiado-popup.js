@@ -17,8 +17,14 @@ function ensureStyles() {
   }
 }
 
+function isSuppressedOnPage() {
+  if (document.body?.dataset?.disableNatalPopup === 'true') return true;
+  const path = typeof location !== 'undefined' ? String(location.pathname || '') : '';
+  return /^\/(?:preview\/)?links(?:\/index\.html|\/)?$/i.test(path);
+}
+
 function showNatalPopup() {
-  if (alreadyShown() || Date.now() < START || Date.now() >= END || document.getElementById('natal-premiado-popup')) return;
+  if (isSuppressedOnPage() || alreadyShown() || Date.now() < START || Date.now() >= END || document.getElementById('natal-premiado-popup')) return;
   const dialog = document.createElement('dialog');
   if (typeof dialog.showModal !== 'function') return;
   dialog.id = 'natal-premiado-popup';
@@ -42,7 +48,7 @@ function waitForOtherPopup(attempt = 0) {
   showNatalPopup();
 }
 
-if (!alreadyShown() && Date.now() >= START && Date.now() < END) {
+if (!isSuppressedOnPage() && !alreadyShown() && Date.now() >= START && Date.now() < END) {
   ensureStyles();
   if (document.readyState === 'complete') setTimeout(waitForOtherPopup, 1800);
   else window.addEventListener('load', () => setTimeout(waitForOtherPopup, 1800), { once: true });
