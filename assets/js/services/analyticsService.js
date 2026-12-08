@@ -1,9 +1,50 @@
 import { getSupabase } from "./supabaseClient.js";
 
-export async function registrarEventoSite(tipo,{pagina=location.pathname,recursoTipo=null,recursoId=null,destino=null,sessaoHash=null,origem=null,dispositivo=null,metadados={}}={}){
+const SESSION_KEY = "euamourania_audience_session";
+const SOURCE_KEY = "euamourania_audience_source";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function defaultSessionId() {
+  try {
+    let id = sessionStorage.getItem(SESSION_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem(SESSION_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+function defaultSource() {
+  try {
+    const stored = sessionStorage.getItem(SOURCE_KEY);
+    if (stored) return stored;
+    const utm = new URLSearchParams(location.search).get("utm_source");
+    const ref = document.referrer ? new URL(document.referrer) : null;
+    const value = (utm || (!ref || ref.origin === location.origin ? "Direto" : ref.hostname)).slice(0, 160);
+    sessionStorage.setItem(SOURCE_KEY, value);
+    return value;
+  } catch {
+    return "Direto";
+  }
+}
+
+function defaultDevice() {
+  try {
+    const width = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+    return width < 768 ? "mobile" : width < 1100 ? "tablet" : "desktop";
+  } catch {
+    return null;
+  }
+}
+
+export async function registrarEventoSite(tipo,{pagina=typeof location!=="undefined"?location.pathname:"/",recursoTipo=null,recursoId=null,destino=null,sessaoHash=null,origem=null,dispositivo=null,metadados={}}={}){
+  const safeId = UUID_RE.test(String(recursoId || "").trim()) ? String(recursoId).trim() : null;
   const {error}=await getSupabase().rpc("registrar_evento_site",{
-    p_tipo:tipo,p_pagina:pagina,p_recurso_tipo:recursoTipo,p_recurso_id:recursoId,p_destino:destino,
-    p_sessao_hash:sessaoHash,p_origem:origem,p_dispositivo:dispositivo,p_metadados:metadados
+    p_tipo:tipo,p_pagina:pagina,p_recurso_tipo:recursoTipo,p_recurso_id:safeId,p_destino:destino,
+    p_sessao_hash:sessaoHash||defaultSessionId(),p_origem:origem||defaultSource(),p_dispositivo:dispositivo||defaultDevice(),p_metadados:metadados
   });
   if(error) console.warn("Insight não registrado:",error.message);
 }
@@ -40,6 +81,10 @@ export async function obterAudienciaAvancada(inicio,fim){
     p_inicio:inicio,p_fim:fim
   });
   if(error) throw error;
+  const result=data||{};
+  if (result.resumo && result.resumo.cliques_conteudo !== undefined) {
+    return result;
+  }
   const inicioIso=`${inicio}T00:00:00-03:00`;
   const fimDate=new Date(`${fim}T00:00:00-03:00`);
   fimDate.setDate(fimDate.getDate()+1);
@@ -47,7 +92,6 @@ export async function obterAudienciaAvancada(inicio,fim){
     .select("tipo,recurso_tipo,recurso_id")
     .in("tipo",["guia_click","turismo_click","evento_click","link_click"])
     .gte("criado_em",inicioIso).lt("criado_em",fimDate.toISOString()));
-  const result=data||{};
   const grouped=new Map((result.recursos||[]).map(item=>[
     `${item.tipo}:${item.id}`,
     {...item,total:Number(item.total||0)}

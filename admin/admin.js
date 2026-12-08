@@ -524,8 +524,7 @@ function dashboard() {
   const data = {};
   const ready = new Set();
   const failed = new Set();
-  const bands = new Map();
-  const boundaries = [0, 14, 28, 60];
+  const audienceByPeriod = new Map();
   let period = 7;
   let scheduledPaint = false;
 
@@ -567,45 +566,23 @@ function dashboard() {
     return value.length === 10 ? value : dateKey.format(new Date(value));
   }
 
-  function addEvents(events) {
-    for (const e of events || []) {
-      const d = buckets.get(dayForValue(e.criado_em));
-      if (!d) continue;
-      if (e.tipo === "page_view" || e.tipo === "app_screen_view") {
-        d.views++;
-        if (e.sessao_hash) d.sessions.add(e.sessao_hash);
-        const isApp = ["ios", "android"].includes(e.dispositivo) || e.tipo === "app_screen_view" || e.origem === "app" || /^\/app(?:\/|$)/.test(e.pagina || "");
-        const channel = isApp ? 0 : e.dispositivo === "mobile" ? 1 : e.dispositivo === "desktop" ? 2 : 3;
-        d.channels[channel]++;
-        const source = e.origem || "Não informada";
-        d.sources.set(source, (d.sources.get(source) || 0) + 1);
-        if (e.pagina) {
-          const path = e.pagina.split("?")[0].replace(/\/index\.html$/, "/").replace(/\/$/, "") || "/";
-          d.pages.set(path, (d.pages.get(path) || 0) + 1);
-        }
-      } else if (e.tipo === "empresa_whatsapp_click") {
-        d.clicks++;
-      } else if (["whatsapp_click", "external_click"].includes(e.tipo) && (["guia", "guia_comercial", "empresa"].includes(e.recurso_tipo) || /^\/guia(?:\/|\.html)/.test(e.pagina || ""))) {
-        d.clicks++;
-      }
-    }
-  }
-
   function loadAudience() {
-    for (let i = 1; i < boundaries.length && boundaries[i - 1] < period * 2; i++) {
-      if (bands.has(i)) continue;
-      bands.set(i, undefined);
-      const start = day(1 - boundaries[i]);
-      const end = day(-boundaries[i - 1]);
-      rows("analytics_eventos", "criado_em,tipo,pagina,recurso_tipo,origem,dispositivo,sessao_hash", "id",
-        q => q.gte("dia", start).lte("dia", end).lte("criado_em", iso)
-          .in("tipo", ["page_view", "app_screen_view", "whatsapp_click", "external_click", "empresa_whatsapp_click"]))
-        .then(events => {
-          addEvents(events);
-          bands.set(i, events !== null);
-          schedulePaint();
-        });
-    }
+    if (audienceByPeriod.has(period)) return;
+    const requestedPeriod = period;
+    audienceByPeriod.set(requestedPeriod, undefined);
+    const start = day(1 - requestedPeriod);
+    const end = today;
+    db.rpc("obter_resumo_dashboard_audiencia", { p_inicio: start, p_fim: end })
+      .then(({ data: summary, error }) => {
+        if (error || !summary) throw error || new Error("Audiência indisponível");
+        audienceByPeriod.set(requestedPeriod, summary);
+        schedulePaint();
+      })
+      .catch(error => {
+        console.warn("Dashboard audiência:", error?.message || error);
+        audienceByPeriod.set(requestedPeriod, null);
+        schedulePaint();
+      });
   }
 
   loadAudience();
@@ -689,15 +666,21 @@ function dashboard() {
   function paint() {
     const frame = document.createElement("div");
     const { plans, guide, push, sends, coupons, weekly, scheduled, drafts, stale, review, published, recentNews, scheduledNews, approvals, lost, business, eventSubs, recentCollaborators, campaigns, expiring, nextEvents, future, eventosPrincipais, eventosEdicoes, tourism, activities, edition, votes, ballots, nominees, users } = data;
-    const required = boundaries.slice(1, boundaries.indexOf(period * 2) + 1).map((_, index) => bands.get(index + 1));
-    const waitingAudience = required.includes(undefined);
-    const events = required.every(value => value === true);
+    const audienceSummary = audienceByPeriod.get(period);
+    const waitingAudience = audienceSummary === undefined;
+    const events = Boolean(audienceSummary);
     const n = value => (value == null ? "—" : Number(value).toLocaleString("pt-BR"));
     const esc = escapeHtml;
 
-    const days = audienceDays.map(d => ({ ...d }));
+    const days = audienceDays.map(d => ({ ...d, views: 0, clicks: 0 }));
     const buckets = new Map(days.map(d => [d.key, d]));
     const bucket = value => buckets.get(dayForValue(value));
+    for (const item of audienceSummary?.daily || []) {
+      const d = buckets.get(item.dia);
+      if (!d) continue;
+      d.views = Number(item.views || 0);
+      d.clicks = Number(item.clicks || 0);
+    }
 
     for (const send of sends || []) {
       const d = bucket(send.enviado_em);
@@ -762,6 +745,13 @@ function dashboard() {
 
     function formatPageTitle(path) {
       if (path === "/" || path === "") return "Página Inicial (Home)";
+      if (path.startsWith("app:")) {
+        const screen = path.slice(4);
+        const labels = { home: "Início", inicio: "Início", guia: "Guia Comercial", guia_comercial: "Guia Comercial", turismo: "Turismo", noticias: "Notícias", eventos: "Agenda", melhores: "Melhores de Urânia", buscar: "Busca", telefones: "Telefones Úteis", perfil: "Perfil", mais: "Menu Mais" };
+        return `App Viva · ${labels[screen] || screen}`;
+      }
+      if (path === "/app") return "Página do App Viva Urânia";
+      if (path.includes("/iniciativas")) return "Iniciativas Comunitárias";
       if (path.includes("/guia")) return "Guia Comercial & Empresas";
       if (path.includes("/turismo")) return "Turismo & Atrativos";
       if (path.includes("/news") || path.includes("/noticia")) return "Portal de Notícias";
@@ -1216,14 +1206,17 @@ function dashboard() {
         `;
       }
 
-      const views = sum(current, "views");
-      const clicks = sum(current, "clicks");
-      const visitors = new Set(current.flatMap(d => [...d.sessions])).size;
+      const curSummary = audienceSummary?.current || {};
+      const views = Number(curSummary.views ?? sum(current, "views"));
+      const siteViews = Number(curSummary.site_views || 0);
+      const appViews = Number(curSummary.app_views || 0);
+      const clicks = Number(curSummary.clicks ?? sum(current, "clicks"));
+      const visitors = Number(curSummary.sessions || 0);
 
       // Atualiza os 5 KPIs do topo
       frame.querySelector(".cock-kpis").innerHTML = [
-        kpi("Audiência Geral", events ? views : null, `${n(events ? visitors : null)} sessões únicas`, "views", "blue"),
-        kpi("Impacto Comercial", events ? clicks : null, "Cliques no WhatsApp e links", "clicks", "green"),
+        kpi("Audiência Geral", events ? views : null, `${n(events ? visitors : null)} sessões · ${n(events ? siteViews : null)} site · ${n(events ? appViews : null)} app`, "views", "blue"),
+        kpi("Impacto Comercial", events ? clicks : null, "Cliques no WhatsApp, telefone e links", "clicks", "green"),
         kpi("Parceiros Viva", activePlans.length, `${n(guide?.length)} empresas no Guia`, "partners", "purple"),
         kpi("Comunidade & App", push?.length, `${n(coupons)} vantagens · ${n(sends ? sum(current, "reach") : null)} alcance`, "devices", "orange"),
         kpi("Atenção & Moderação", completeInbox ? attention : null, attention > 0 ? "Itens aguardando ação" : "Tudo resolvido", "requests", "orange", attention > 0)
@@ -1232,14 +1225,8 @@ function dashboard() {
       // Atualiza Gráfico de Linha SVG Principal
       frame.querySelector(".cock-plot").innerHTML = events ? audienceChart(current) : '<div class="cock-empty-chart">Dados de audiência indisponíveis.</div>';
 
-      // Agrega Top 5 Páginas do período
-      const pageAgg = new Map();
-      for (const d of current) {
-        for (const [p, count] of d.pages) {
-          pageAgg.set(p, (pageAgg.get(p) || 0) + count);
-        }
-      }
-      const topPages = [...pageAgg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+      // Top 5 Páginas/Conteúdos do período (Site + App)
+      const topPages = (curSummary.pages || []).slice(0, 5).map(item => [item.path, Number(item.total || 0)]);
 
       frame.querySelector(".cock-top-pages").innerHTML =
         topPages.length > 0
@@ -1260,10 +1247,11 @@ function dashboard() {
       // Agrega Canais & Dispositivos
       const channelLabels = ["App Viva Urânia", "Web Mobile", "Web Desktop", "Outros"];
       const channelClasses = ["app", "mobile", "desktop", "other"];
+      const channelCounts = Array.isArray(curSummary.channels) ? curSummary.channels : [0, 0, 0, 0];
 
       frame.querySelector(".cock-distribution").innerHTML = channelLabels
         .map((label, i) => {
-          const total = current.reduce((s, d) => s + d.channels[i], 0);
+          const total = Number(channelCounts[i] || 0);
           const share = views > 0 ? Math.round((total * 100) / views) : 0;
           return `
             <div class="cock-channel-item">

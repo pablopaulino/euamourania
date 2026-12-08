@@ -264,9 +264,13 @@ function configureNewsletter() {
   return true;
 }
 
+const analyticsReady = Promise.allSettled([
+  import("/assets/js/pages/analytics-page.js"),
+  import("/assets/js/pages/google-analytics-page.js")
+]);
 render().then(() => watchGuideRecognitions(root)).then(() => Promise.allSettled([
-  import("/assets/js/pages/site-config-page.js"), import("/assets/js/pages/analytics-page.js"),
-  import("/assets/js/pages/newsletter-public.js"), import("/assets/js/pages/google-analytics-page.js"),
+  analyticsReady, import("/assets/js/pages/site-config-page.js"),
+  import("/assets/js/pages/newsletter-public.js"),
   import("/assets/js/pages/smart-app-banner.js"), import("/assets/js/pages/error-monitor.js")
 ])).then(() => {
   if (configureNewsletter()) return;

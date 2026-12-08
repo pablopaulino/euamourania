@@ -2,6 +2,13 @@ let loaded=false;
 function hasConsent(){
   try{return localStorage.getItem("cookieConsent")==="accepted"}catch{return false}
 }
+function hasConsentChoice(){
+  try{return localStorage.getItem("cookieConsentVersion")==="2"&&Boolean(localStorage.getItem("cookieConsent"))}catch{return false}
+}
+function ensureConsentBanner(){
+  if(typeof document==="undefined"||hasConsentChoice()||document.getElementById("cookie-banner"))return;
+  import("./cookie-consent.js").catch(()=>{});
+}
 async function loadGoogleAnalytics(){
   if(loaded||!hasConsent())return;
   try{
@@ -22,4 +29,5 @@ async function loadGoogleAnalytics(){
   }
 }
 window.addEventListener("cookie-consent:accepted",loadGoogleAnalytics);
+ensureConsentBanner();
 loadGoogleAnalytics();

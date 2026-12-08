@@ -8,7 +8,7 @@ const app=document.getElementById("app-content");
 const pageTitle=document.getElementById("page-title");
 const esc=(value="")=>String(value??"").replace(/[&<>'"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[char]));
 const fmtDate=value=>value?new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(value)):"—";
-const isoDate=date=>date.toISOString().slice(0,10);
+const isoDate=date=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);
 
 let audienceData=null;
 let audienceRequest=0;
@@ -274,7 +274,7 @@ async function consolidatedNewsAudience(startString,endString){
  return{total:ranking.reduce((sum,item)=>sum+Number(item.total||0),0),ranking};
 }
 async function resourceNames(resources=[]){
- const config={noticia:["noticias","titulo"],guia:["guia_comercial","nome"],evento:["eventos","titulo"],evento_principal:["eventos_principais","nome"],evento_edicao:["eventos_edicoes","titulo"],turismo:["turismo","nome"],link:["links","titulo"]};
+ const config={noticia:["noticias","titulo"],guia:["guia_comercial","nome"],evento:["eventos","titulo"],evento_principal:["eventos_principais","nome"],evento_edicao:["eventos_edicoes","titulo"],turismo:["turismo","nome"],iniciativa:["iniciativas_comunitarias","titulo"],link:["links","titulo"]};
  const map=new Map();
  await Promise.all(Object.entries(config).map(async([type,[table,label]])=>{
   const ids=[...new Set(resources.filter(item=>item.tipo===type).map(item=>item.id).filter(Boolean))];
@@ -403,7 +403,9 @@ async function appAudience(startString,endString){
  if(!temPermissao(admin,"insights","ler")){
   return{available:false,error:"Seu perfil nao possui permissao para consultar audiência."};
  }
- const startIso=`${startString}T00:00:00.000Z`,endIso=`${endString}T23:59:59.999Z`;
+ const startIso=`${startString}T00:00:00-03:00`,endNextDate=new Date(`${endString}T00:00:00-03:00`);
+ endNextDate.setDate(endNextDate.getDate()+1);
+ const endIso=endNextDate.toISOString();
  try{
   const [audienceResult,ativos,ativosPeriodo,android,ios,tokens,notifications,failures]=await Promise.all([
    db.rpc("obter_audiencia_app",{p_inicio:startString,p_fim:endString}),
@@ -411,9 +413,9 @@ async function appAudience(startString,endString){
    safeCountRows("app_push_tokens",query=>query.eq("ativo",true).gte("visto_em",startIso)),
    safeCountRows("app_push_tokens",query=>query.eq("ativo",true).eq("plataforma","android")),
    safeCountRows("app_push_tokens",query=>query.eq("ativo",true).eq("plataforma","ios")),
-   safeListRows("app_push_tokens","plataforma,app_version,locale,ativo,visto_em,criado_em",query=>query.eq("ativo",true).order("visto_em",{ascending:false}).limit(600)),
-   temPermissao(admin,"notificacoes","ler")?safeListRows("app_notificacoes","titulo,status,plataforma,total_destinatarios,total_aceitos,total_erros,cliques,enviado_em,criado_em",query=>query.gte("criado_em",startIso).lte("criado_em",endIso).order("criado_em",{ascending:false}).limit(80)):Promise.resolve([]),
-   temPermissao(admin,"notificacoes","ler")?safeCountRows("app_push_falhas",query=>query.gte("criado_em",startIso).lte("criado_em",endIso)):Promise.resolve(0)
+   safeListRows("app_push_tokens","plataforma,app_version,locale,ativo,visto_em,criado_em",query=>query.eq("ativo",true).order("visto_em",{ascending:false}).limit(1000)),
+   temPermissao(admin,"notificacoes","ler")?safeListRows("app_notificacoes","titulo,status,plataforma,total_destinatarios,total_aceitos,total_erros,cliques,enviado_em,criado_em",query=>query.gte("criado_em",startIso).lt("criado_em",endIso).order("criado_em",{ascending:false}).limit(80)):Promise.resolve([]),
+   temPermissao(admin,"notificacoes","ler")?safeCountRows("app_push_falhas",query=>query.gte("criado_em",startIso).lt("criado_em",endIso)):Promise.resolve(0)
   ]);
   if(audienceResult.error)throw audienceResult.error;
   const audience=audienceResult.data||{},summary=audience.summary||{};
@@ -435,8 +437,8 @@ async function appAudience(startString,endString){
    accountsTotal:Number(summary.accountsTotal||0),accountsCreated:Number(summary.accountsCreated||0),activeSignedAccounts:Number(summary.activeSignedAccounts||0),
    activeVisitors:Number(summary.activeDevices||0),sessions:Number(summary.sessions||0),opens:Number(summary.opens||0),views:Number(summary.views||0),commercialActions:Number(summary.commercialActions||0),
    favorites:Number(summary.favorites||0),favoriteRemovals:Number(summary.favoriteRemovals||0),searchCount:Number(summary.searches||0),zeroSearchCount:zeroSearches.reduce((sum,item)=>sum+item.total,0),notificationOpens:Number(summary.notificationOpens||0),
-   shareCount:Number(summary.shares||0),aiQuestions:Number(summary.aiQuestions||0),aiItineraries:Number(summary.aiItineraries||0),itinerarySaves:Number(summary.itinerarySaves||0),usefulPhoneActions:0,
-   viewsByType:(audience.viewsByType||[]).filter(item=>Number(item.total||0)>0),topSearches:searches,zeroSearches,screens:audience.screens||[],shareTypes:[],usefulContacts:[],companies:audience.companies||[],
+   shareCount:Number(summary.shares||0),aiQuestions:Number(summary.aiQuestions||0),aiItineraries:Number(summary.aiItineraries||0),itinerarySaves:Number(summary.itinerarySaves||0),usefulPhoneActions:Number(summary.usefulPhoneActions||0),
+   viewsByType:(audience.viewsByType||[]).filter(item=>Number(item.total||0)>0),topNews:audience.topNews||[],topSearches:searches,zeroSearches,screens:audience.screens||[],shareTypes:audience.shareTypes||[],usefulContacts:audience.usefulContacts||[],companies:audience.companies||[],
    versions:[...versions.entries()].map(([label,total])=>({label,total})).sort((a,b)=>b.total-a.total),
    locales:[...locales.entries()].map(([label,total])=>({label,total})).sort((a,b)=>b.total-a.total),
    notifications,sent,accepted,recipients,errors,clicks,failures};
@@ -487,6 +489,7 @@ function appPanels(data){
    <div class="app-company-performance"><h3>Empresas: desempenho no período</h3><div class="table-wrap"><table class="cms-table"><thead><tr><th>#</th><th>Empresa</th><th>Impressões</th><th>Perfis</th><th>WhatsApp</th><th>Ligações</th><th>Rotas</th></tr></thead><tbody>${companyPerformanceRows(data.companies||[])}</tbody></table></div></div>
    <div><h3>Telas mais abertas</h3>${appRank(data.screens)}</div>
    <div><h3>Visualizações por módulo</h3>${appRank(data.viewsByType)}</div>
+   <div><h3>Notícias lidas no app</h3>${appRank(data.topNews)}</div>
    <div><h3>Buscas do app</h3>${appRank(data.topSearches)}</div>
    <div><h3>Buscas sem resultado</h3>${appRank(data.zeroSearches)}</div>
    <div><h3>Compartilhamentos</h3>${appRank(data.shareTypes)}</div>
@@ -519,19 +522,24 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
   const periodDays=Math.max(1,Math.round((end-start)/864e5)+1);
   const previousEnd=new Date(start.getTime()-864e5),previousStart=new Date(previousEnd.getTime()-(periodDays-1)*864e5);
   const previousStartString=isoDate(previousStart),previousEndString=isoDate(previousEnd);
-  const [data,ads,google,appStats,newsStats,previousNewsStats]=await Promise.all([
+  const [data,ads,google,appStats]=await Promise.all([
    obterAudienciaAvancada(startString,endString),
    db.from("publicidade_resumo").select("nome,impressoes,cliques,ctr").order("impressoes",{ascending:false}).limit(8),
    googleAudience(startString,endString),
-   appAudience(startString,endString),
-   consolidatedNewsAudience(startString,endString),
-   consolidatedNewsAudience(previousStartString,previousEndString)
+   appAudience(startString,endString)
   ]);
-  data.recursos=await resourceNames(await mergeNewsPageViews(data.recursos||[],data.paginas||[]));
+  const hasServerNews=Boolean(data?.noticias_consolidado);
+  let newsStats=hasServerNews
+   ? {total:Number(data.noticias_consolidado.total||0),site:Number(data.noticias_consolidado.site||0),app:Number(data.noticias_consolidado.app||0),ranking:data.noticias_consolidado.ranking||[]}
+   : await consolidatedNewsAudience(startString,endString);
+  let previousNews=hasServerNews
+   ? Number(data.anterior?.noticias||0)
+   : Number((await consolidatedNewsAudience(previousStartString,previousEndString)).total||0);
+  data.recursos=await resourceNames(hasServerNews?(data.recursos||[]):(await mergeNewsPageViews(data.recursos||[],data.paginas||[])));
   data.resumo={...(data.resumo||{}),noticias:newsStats.total};
   if (ticket !== audienceRequest) return;
   audienceData={...data,app:appStats,noticias_consolidadas:newsStats};
-  const summary=data.resumo||{},previous=data.anterior||{},previousNews=Number(previousNewsStats.total||0);
+  const summary=data.resumo||{},previous=data.anterior||{};
   const previousUsefulClicks=Number(previous.whatsapp||0)+Number(previous.externos||0)+Number(previous.cliques_conteudo||0);
   const isCustomRange=Boolean(customStart&&customEnd);
   const metrics=[
@@ -542,15 +550,16 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
    ["Links externos",summary.externos||0,variation(summary.externos||0,previous.externos||0)],
    ["Cliques em conteúdos",summary.cliques_conteudo||0,variation(summary.cliques_conteudo||0,previous.cliques_conteudo||0)]
   ];
-  const content=[...(newsStats.ranking||[]),...(data.recursos||[]).filter(item=>item.tipo!=="noticia")].filter(item=>["noticia","guia","evento","evento_principal","evento_edicao","turismo","link"].includes(item.tipo)).sort((a,b)=>Number(b.total||0)-Number(a.total||0)).slice(0,12);
+  const content=[...(newsStats.ranking||[]),...(data.recursos||[]).filter(item=>item.tipo!=="noticia")].filter(item=>["noticia","guia","evento","evento_principal","evento_edicao","turismo","iniciativa","link"].includes(item.tipo)).sort((a,b)=>Number(b.total||0)-Number(a.total||0)).slice(0,12);
   const series=completeDailySeries(startString,endString,data.serie),usefulClicks=Number(summary.whatsapp||0)+Number(summary.externos||0)+Number(summary.cliques_conteudo||0);
+  const newsChannelNote=hasServerNews?`Site: ${fmt(newsStats.site||0)} · App: ${fmt(newsStats.app||0)}`:"Leituras consolidadas por URL e ID da matéria";
   const strategicMetrics=[
-   ["Visualizações",summary.visualizacoes||0,variation(summary.visualizacoes||0,previous.visualizacoes||0),"Volume total de páginas vistas"],
-   ["Visitantes",summary.visitantes||0,variation(summary.visitantes||0,previous.visitantes||0),"Sessões identificadas sem dados pessoais"],
-   ["Notícias lidas",summary.noticias||0,variation(summary.noticias||0,previousNews),"Leituras consolidadas por URL e ID da matéria"],
+   ["Visualizações",summary.visualizacoes||0,variation(summary.visualizacoes||0,previous.visualizacoes||0),"Páginas vistas no site (Home e internas)"],
+   ["Visitantes",summary.visitantes||0,variation(summary.visitantes||0,previous.visitantes||0),"Sessões únicas no site sem dados pessoais"],
+   ["Notícias lidas",summary.noticias||0,variation(summary.noticias||0,previousNews),newsChannelNote],
    ["Ações úteis",usefulClicks,variation(usefulClicks,previousUsefulClicks),"WhatsApp, links externos e cliques em conteúdos"]
   ];
-   const news=(newsStats.ranking||[]).slice(0,8),localServices=content.filter(item=>item.tipo!=="noticia").slice(0,8),contentTotal=content.reduce((sum,item)=>sum+Number(item.total||0),0);
+   const news=(newsStats.ranking||[]).slice(0,8).map(item=>({...item,nomeExibicao:item.app?`${item.nome} (${fmt(item.site||0)} site · ${fmt(item.app)} app)`:item.nome})),localServices=content.filter(item=>item.tipo!=="noticia").slice(0,8),contentTotal=content.reduce((sum,item)=>sum+Number(item.total||0),0);
    const adsRows=ads.data||[],adsImpressions=adsRows.reduce((sum,item)=>sum+Number(item.impressoes||0),0),adsClicks=adsRows.reduce((sum,item)=>sum+Number(item.cliques||0),0);
    const adsCtr=adsImpressions?`${((adsClicks/adsImpressions)*100).toFixed(1).replace(".",",")}%`:"0%";
    const savedTab=sessionStorage.getItem("audience-tab")||"overview",activeTab=["overview","content","acquisition","app","google","ads"].includes(savedTab)?savedTab:"overview";
@@ -583,7 +592,7 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
     </div>`)}
     ${tabPanel("content",`<div class="audience-split-grid">
      <section class="panel wide"><header class="panel-header"><div><h2>Desempenho por conteúdo</h2><p>Ranking consolidado entre notícias, guia, turismo, eventos e links.</p></div></header>${audienceTable(["#","Conteúdo","Tipo","Interações","Participação",""],contentRows(content,contentTotal,12),"Sem conteúdos no período.")}</section>
-     <section class="panel"><header class="panel-header"><div><h2>Notícias lidas</h2><p>Consolidado por URL e ID da matéria.</p></div></header>${audienceTable(["#","Matéria","Interações"],simpleRows(news,"nome","total",8),"Sem notícias no período.")}</section>
+     <section class="panel"><header class="panel-header"><div><h2>Notícias lidas</h2><p>Consolidado Site + App (sem limite de linhas).</p></div></header>${audienceTable(["#","Matéria","Leituras"],simpleRows(news,"nomeExibicao","total",8),"Sem notícias no período.")}</section>
      <section class="panel"><header class="panel-header"><div><h2>Guia, turismo e eventos</h2><p>Interações locais fora das notícias.</p></div></header>${audienceTable(["#","Conteúdo","Interações"],simpleRows(localServices,"nome","total",8),"Sem interações locais no período.")}</section>
     </div>`)}
     ${tabPanel("acquisition",`<div class="audience-split-grid">

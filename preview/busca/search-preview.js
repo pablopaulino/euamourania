@@ -65,7 +65,8 @@ async function runSearch(query, updateUrl = true) {
     results.innerHTML = '<div class="search-empty"><h3>Comece pela cidade.</h3><p>Digite pelo menos duas letras para encontrar tudo o que o Eu Amo Urânia reúne.</p></div>';
     loadMore.hidden = true; input.focus(); return;
   }
-  if (updateUrl) history.replaceState({}, "", `/preview/busca/?q=${encodeURIComponent(currentQuery)}`);
+  const searchBase = location.pathname.startsWith("/preview/") ? "/preview/busca/" : "/buscar.html";
+  if (updateUrl) history.replaceState({}, "", `${searchBase}?q=${encodeURIComponent(currentQuery)}`);
   title.innerHTML = `Resultados para <span>“${esc(currentQuery)}”</span>`;
   intro.textContent = "Pesquisando notícias, empresas, lugares, eventos e páginas da plataforma.";
   document.title = `${currentQuery} — Busca | Eu Amo Urânia`;

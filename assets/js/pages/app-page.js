@@ -280,6 +280,7 @@ function setupRevealMotion() {
 }
 
 async function init() {
+  Promise.allSettled([import("./analytics-page.js"), import("./google-analytics-page.js")]);
   const platform = detectPlatform();
   document.documentElement.dataset.appPlatform = platform;
   safeTrack("app_page_view", { plataforma_detectada: platform });

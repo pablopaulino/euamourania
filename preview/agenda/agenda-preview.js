@@ -118,6 +118,7 @@ function render(events,principals,editions,{skipCurrent=false,skipArchive=false}
   }
   status.hidden=true;
   document.dispatchEvent(new CustomEvent("agenda:renderizada"));
+  document.dispatchEvent(new CustomEvent("eventos:renderizado"));
 }
 
 const header=document.querySelector(".site-header"),menu=document.getElementById("menu-principal"),menuButton=header?.querySelector(".menu-toggle"),searchTrigger=header?.querySelector(".search-trigger"),headerSearchInput=document.getElementById("header-search-input");
@@ -132,6 +133,7 @@ getAppDownloadConfig().then(app=>document.querySelectorAll("[data-app-download]"
 function configureNewsletter(){const signup=document.querySelector(".newsletter-signup");if(!signup)return;const title=signup.querySelector("h2"),description=signup.querySelector(".newsletter-box > div > p:last-child"),name=signup.querySelector('input[name="nome"]');if(title)title.textContent="Urânia direto no seu e-mail.";if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";if(name){name.placeholder="Seu nome";name.required=true;}}
 
 async function init(){
+  const analyticsReady=Promise.allSettled([import("/assets/js/pages/analytics-page.js"),import("/assets/js/pages/google-analytics-page.js")]);
   const skipCurrent=currentList?.dataset.serverRendered==="true",skipArchive=archiveList?.dataset.serverRendered==="true";
   if(!publicSupabaseConfigured()&&!skipCurrent){status.textContent="Configure o Supabase para carregar a Agenda.";return;}
   const [events,principals,editions]=await Promise.all([
@@ -140,7 +142,7 @@ async function init(){
     skipArchive?[]:safeRows("eventos_edicoes",{select:"*",order:"ano.desc,data_inicio.desc"})
   ]);
   render(events,principals,editions,{skipCurrent,skipArchive});
-  await Promise.allSettled([import("/assets/js/pages/site-config-page.js"),import("/assets/js/pages/analytics-page.js"),import("/assets/js/pages/newsletter-public.js"),import("/assets/js/pages/google-analytics-page.js"),import("/assets/js/pages/smart-app-banner.js"),import("/assets/js/pages/error-monitor.js")]);
+  await Promise.allSettled([analyticsReady,import("/assets/js/pages/site-config-page.js"),import("/assets/js/pages/newsletter-public.js"),import("/assets/js/pages/smart-app-banner.js"),import("/assets/js/pages/error-monitor.js")]);
   configureNewsletter();
 }
 

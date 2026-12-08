@@ -225,21 +225,27 @@ async function generateMonthlyDraft(token, body = {}) {
   const targets = ["tudo"];
 
   const [events, publishedNews, newCompanies, recipients] = await Promise.all([
-    rest(`analytics_eventos?${query({ select: "tipo,recurso_tipo,recurso_id,pagina,criado_em", criado_em: `gte.${startIso}` })}&criado_em=lte.${encodeURIComponent(endIso)}&limit=5000`, { token }).catch(() => []),
+    (async () => { const all = []; for (let offset = 0; offset < 10000; offset += 1000) { const chunk = await rest(`analytics_eventos?${query({ select: "tipo,origem,recurso_tipo,recurso_id,pagina,criado_em", tipo: "in.(noticia_view,page_view,guia_view,empresa_view)", criado_em: `gte.${startIso}`, order: "id.asc", limit: "1000", offset: String(offset) })}&criado_em=lte.${encodeURIComponent(endIso)}`, { token }).catch(() => null); if (!Array.isArray(chunk) || !chunk.length) break; all.push(...chunk); if (chunk.length < 1000) break; } return all; })(),
     rest(`noticias?${query({ select: "id,titulo,slug,resumo,imagem_url,categoria_nome,publicado_em,visualizacoes", status: "eq.publicado", publicado_em: `gte.${startIso}` })}&publicado_em=lte.${encodeURIComponent(endIso)}&order=publicado_em.desc&limit=12`, { token }).catch(() => []),
     rest(`guia_comercial?${query({ select: "id,nome,slug,descricao,imagem_url,categoria_nome,criado_em,visualizacoes", status: "eq.publicado", criado_em: `gte.${startIso}` })}&criado_em=lte.${encodeURIComponent(endIso)}&order=criado_em.desc&limit=10`, { token }).catch(() => []),
     activeRecipients(token, targets)
   ]);
 
-  const newsCounts = countBy(events, event => event.tipo === "noticia_view" || event.recurso_tipo === "noticia");
+  const newsSiteCounts = countBy(events, event => event.origem !== "app" && event.tipo === "noticia_view");
+  const newsAppCounts = countBy(events, event => event.origem === "app" && event.tipo === "noticia_view");
+  const newsCounts = new Map(newsSiteCounts);
+  for (const [id, total] of newsAppCounts) newsCounts.set(id, (newsCounts.get(id) || 0) + total);
   const newsSlugCounts = countNewsSlugsByPath(events);
-  const companyCounts = countBy(events, event => event.tipo === "guia_view" || event.recurso_tipo === "guia" || event.recurso_tipo === "empresa");
+  const companyCounts = countBy(events, event => event.tipo === "guia_view" || event.tipo === "empresa_view" || event.recurso_tipo === "guia" || event.recurso_tipo === "empresa");
 
   let newsDetails = await fetchByIds("noticias", [...newsCounts.keys()], "id,titulo,slug,resumo,imagem_url,categoria_nome,publicado_em,visualizacoes", token).catch(() => []);
-  if (!newsDetails.length && newsSlugCounts.size) {
-    newsDetails = await fetchNewsBySlugs([...newsSlugCounts.keys()], token).catch(() => []);
-    for (const item of newsDetails) {
-      if (newsSlugCounts.has(item.slug)) newsCounts.set(item.id, newsSlugCounts.get(item.slug));
+  if (newsSlugCounts.size) {
+    const bySlugDetails = await fetchNewsBySlugs([...newsSlugCounts.keys()], token).catch(() => []);
+    const existingIds = new Set(newsDetails.map(item => item.id));
+    for (const item of bySlugDetails) {
+      const siteTotal = Math.max(newsSiteCounts.get(item.id) || 0, newsSlugCounts.get(item.slug) || 0);
+      newsCounts.set(item.id, siteTotal + (newsAppCounts.get(item.id) || 0));
+      if (!existingIds.has(item.id)) { newsDetails.push(item); existingIds.add(item.id); }
     }
   }
   if (!newsDetails.length) newsDetails = publishedNews || [];

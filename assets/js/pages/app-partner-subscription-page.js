@@ -155,6 +155,7 @@ updateHeader();
 
 const initialPlan = new URLSearchParams(window.location.search).get("periodo");
 selectPlan(plans[initialPlan] ? initialPlan : "monthly", false);
+Promise.allSettled([import("./analytics-page.js"), import("./google-analytics-page.js")]);
 track("app_parceria_acesso");
 
 async function refreshOfferAvailability() {

@@ -200,7 +200,7 @@ async function renderAds() {
       dots.innerHTML = smallCampaigns.length > 1 ? smallCampaigns.map((_, index) => `<button type="button" aria-label="Ver campanha ${index + 1}" aria-current="${index === 0}"></button>`).join("") : "";
       [...dots.children].forEach((dot, index) => dot.addEventListener("click", () => showCampaign(index)));
       showCampaign(0, false);
-      if (smallCampaigns.length > 1) window.setInterval(() => showCampaign(activeIndex + 1), 5000);
+      if (smallCampaigns.length > 1) window.setInterval(() => { if (!document.hidden) showCampaign(activeIndex + 1); }, 5000);
       root.hidden = false;
     }
     if (largeCampaigns.length) {
@@ -227,7 +227,7 @@ async function renderAds() {
       dots.innerHTML = largeCampaigns.length > 1 ? largeCampaigns.map((_, index) => `<button type="button" aria-label="Ver campanha ${index + 1}" aria-current="${index === activeIndex}"></button>`).join("") : "";
       [...dots.children].forEach((dot, index) => dot.addEventListener("click", () => showCampaign(index)));
       showCampaign(activeIndex, false);
-      if (largeCampaigns.length > 1) window.setInterval(() => showCampaign(activeIndex + 1), 5000);
+      if (largeCampaigns.length > 1) window.setInterval(() => { if (!document.hidden) showCampaign(activeIndex + 1); }, 5000);
       root.hidden = false;
     }
   } catch (error) { console.warn("Publicidade da prévia:", error.message); }
@@ -247,6 +247,12 @@ async function renderAwards() {
 }
 
 async function init() {
+  Promise.allSettled([
+    import("/assets/js/pages/analytics-page.js"),
+    import("/assets/js/pages/google-analytics-page.js"),
+    import("/assets/js/pages/site-config-page.js"),
+    import("/assets/js/pages/error-monitor.js")
+  ]);
   import("/assets/js/pages/newsletter-public.js").then(() => {
     const signup = document.querySelector(".newsletter-signup");
     if (signup) {

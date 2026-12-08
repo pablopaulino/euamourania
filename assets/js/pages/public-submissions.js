@@ -267,6 +267,7 @@ async function handleSubmit(event) {
       throw new Error(data.message || "Não foi possível enviar agora. Tente novamente em instantes.");
     }
     recordSubmissionAttempt();
+    document.dispatchEvent(new CustomEvent("public-submission:success", { detail: { type, payload } }));
     form.reset();
     setResult("success", data.message || "Cadastro enviado para análise. A equipe vai revisar as informações antes da publicação.");
   } catch (error) {

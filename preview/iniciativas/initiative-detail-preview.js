@@ -95,6 +95,7 @@ function bindInteractions(title, summary, shareUrl) {
 }
 
 async function init() {
+  Promise.allSettled([import("/assets/js/pages/analytics-page.js"), import("/assets/js/pages/google-analytics-page.js")]);
   setupChrome();
   root?.addEventListener("error", imageFallback, true);
   const serverNode = root?.dataset.serverRendered === "true" ? root : root?.querySelector('[data-server-rendered="true"]');
@@ -104,7 +105,7 @@ async function init() {
     const summary = root.querySelector(".initiative-profile-copy > p")?.textContent?.trim() || "";
     const shareUrl = `https://euamourania.com.br/iniciativas/${encodeURIComponent(itemSlug)}`;
     bindInteractions(title, summary, shareUrl);
-    Promise.allSettled([import("/assets/js/pages/site-config-page.js"), import("/assets/js/pages/analytics-page.js"), import("/assets/js/pages/google-analytics-page.js"), import("/assets/js/pages/error-monitor.js")]);
+    Promise.allSettled([import("/assets/js/pages/site-config-page.js"), import("/assets/js/pages/error-monitor.js")]);
     return;
   }
   try {
@@ -121,6 +122,7 @@ async function init() {
 
     document.title = `${item.titulo} | Iniciativas de Urânia`;
     root.className = "";
+    root.dataset.initiativeId = item.id || "";
     root.innerHTML = `
       <div class="initiative-detail-breadcrumb initiative-shell"><a href="${initiativesUrl}">Iniciativas</a><span>/</span><span>${esc(item.titulo)}</span></div>
       <section class="initiative-profile initiative-shell">
@@ -140,12 +142,13 @@ async function init() {
       <section class="initiative-community-note"><div class="initiative-shell"><p>Quando a cidade se mobiliza, todo mundo fica mais perto.</p><a href="${initiativesUrl}">Ver todas as iniciativas <b>→</b></a></div></section>`;
 
     bindInteractions(item.titulo, summary, shareUrl);
+    window.dispatchEvent(new CustomEvent("iniciativa:renderizada", { detail: { id: item.id } }));
   } catch (error) {
     console.warn(error);
     root.className = "initiative-detail-loading";
     root.innerHTML = `<h1>Iniciativa não encontrada</h1><p><a href="${initiativesUrl}">Voltar para iniciativas</a></p>`;
   }
-  Promise.allSettled([import("/assets/js/pages/site-config-page.js"), import("/assets/js/pages/analytics-page.js"), import("/assets/js/pages/google-analytics-page.js"), import("/assets/js/pages/error-monitor.js")]);
+  Promise.allSettled([import("/assets/js/pages/site-config-page.js"), import("/assets/js/pages/error-monitor.js")]);
 }
 
 init();

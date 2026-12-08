@@ -638,7 +638,10 @@ async function init() {
       handleCategoryShare(event, edition);
       handleVote(event, edition, categories, nominees);
     });
-    window.addEventListener("popstate", () => renderCurrentVotingPage(edition, categories, nominees));
+    window.addEventListener("popstate", () => {
+      renderCurrentVotingPage(edition, categories, nominees);
+      registrarPageViewSpa(location.pathname, edition.id);
+    });
     const CLOSED_VOTING_STATUSES = new Set(["votacao_encerrada", "apuracao", "resultado_publicado", "arquivada"]);
     if (!CLOSED_VOTING_STATUSES.has(edition.status)) {
       let periodTimer = null;

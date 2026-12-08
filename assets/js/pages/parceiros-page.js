@@ -95,6 +95,7 @@ function render() {
 }
 
 async function init() {
+  Promise.allSettled([import("./analytics-page.js"), import("./google-analytics-page.js")]);
   track("app_parceiros_acesso");
   if (!publicSupabaseConfigured()) {
     status.textContent = "Parceiros indisponíveis no momento.";
