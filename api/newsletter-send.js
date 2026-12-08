@@ -332,7 +332,7 @@ async function sendNewsletter(req, res, token) {
   for (let i = 0; i < subscribers.length; i += 500) {
     const chunk = subscribers.slice(i, i + 500);
     const payload = {
-      sender: { name: brand.name, email: process.env.BREVO_SENDER_EMAIL || "euamourania@gmail.com" },
+      sender: { name: brand.name, email: process.env.BREVO_SENDER_EMAIL || "contato@euamourania.com.br" },
       subject: newsletter.assunto,
       htmlContent: template(newsletter, chunk[0], brand),
       messageVersions: chunk.map(subscriber => ({

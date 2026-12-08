@@ -15,7 +15,7 @@ const FALLBACKS = {
   app: { id: "app-viva-urania", titulo: "Viva Urânia", url: "/app" },
   group: { id: "whatsapp-grupo-noticias", titulo: "Grupo de notícias", url: "https://chat.whatsapp.com/H8uSnazUFAREgQZziiwmPf?s=cl&p=i&ilr=0" },
   channel: { id: "whatsapp-canal-noticias", titulo: "Canal de notícias", url: "https://whatsapp.com/channel/0029VapPdlLGpLHTXQELk210" },
-  contact: { id: "falar-com-equipe", titulo: "Falar com a equipe", url: "https://wa.me/555517976005583" },
+  contact: { id: "falar-com-equipe", titulo: "Falar com a equipe", url: "https://wa.me/5517976005583" },
   instagram: { id: "social-instagram", titulo: "Instagram", url: "https://instagram.com/euamourania" },
   tiktok: { id: "social-tiktok", titulo: "TikTok", url: "https://tiktok.com/@euamourania" },
   youtube: { id: "social-youtube", titulo: "YouTube", url: "https://www.youtube.com/@EuAmoUr%C3%A2nia" },
@@ -38,7 +38,11 @@ const icons = {
 
 const escapeHtml = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const safeUrl = value => /^(https?:\/\/|\/)/i.test(String(value || "")) ? escapeHtml(value) : "#";
+const normalizeWhatsAppUrl = value => String(value || "").replace(/^(https?:\/\/wa\.me\/)55(55\d{10,11})(?=$|[/?#])/i, "$1$2");
+const safeUrl = value => {
+  const clean = normalizeWhatsAppUrl(value);
+  return /^(https?:\/\/|\/)/i.test(clean) ? escapeHtml(clean) : "#";
+};
 const safeImageUrl = value => /^https?:\/\//i.test(String(value || "")) || /^\/?assets\//i.test(String(value || ""))
   ? responsiveImage(value, { width: 320, height: 320, quality: 74 })
   : "";

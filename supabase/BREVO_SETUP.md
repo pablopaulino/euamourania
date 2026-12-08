@@ -4,7 +4,7 @@
 2. Na Brevo, valide o remetente que será usado nos e-mails.
 3. Na Vercel, abra o projeto > Settings > Environment Variables.
 4. Cadastre `BREVO_API_KEY` com a chave da API v3 da Brevo para Production, Preview e Development.
-5. Cadastre opcionalmente `BREVO_SENDER_EMAIL` com o e-mail remetente verificado. Sem essa variável, será usado `euamourania@gmail.com`.
+5. Cadastre opcionalmente `BREVO_SENDER_EMAIL` com o e-mail remetente verificado. Sem essa variável, será usado `contato@euamourania.com.br`.
 6. Faça um novo deploy para as variáveis entrarem em vigor.
 
 Nunca coloque a chave Brevo em HTML, JavaScript público, Supabase ou GitHub. A função `/api/newsletter-send` só aceita uma sessão de administrador autorizada.
