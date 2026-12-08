@@ -7,6 +7,7 @@ const socialSection = document.querySelector(".links-social");
 const socialDock = document.getElementById("social-dock");
 const CACHE_KEY = "euamourania:links-hub:v4";
 const TIME_ZONE = "America/Sao_Paulo";
+const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=br.com.euamourania.app";
 
 const FALLBACKS = {
   site: { id: "site-principal", titulo: "Nosso site", url: "/" },
@@ -113,14 +114,14 @@ function renderHub(links, latestNews) {
   const dateInfo = formatNewsDate(current.publicado_em);
 
   hub.innerHTML = `
-    <a class="hub-card hub-app" href="${safeUrl(items.app.url)}" data-link-id="${escapeHtml(items.app.id)}" ${externalAttributes(items.app.url)} style="--delay:40ms">
+    <a class="hub-card hub-app" href="${safeUrl(GOOGLE_PLAY_URL)}" data-link-id="${escapeHtml(items.app.id)}" ${externalAttributes(GOOGLE_PLAY_URL)} style="--delay:40ms">
       <div class="hub-app-head">
         <span class="hub-app-logo"><img src="/assets/viva-origem-colorido.svg" alt="" width="64" height="64"></span>
-        <span class="hub-store-badge">${icons.playStore}<span>Google Play · Android</span></span>
+        <span class="hub-store-badge">${icons.playStore}<span>Grátis para Android</span></span>
       </div>
       <div class="hub-app-body">
         <span class="hub-app-copy"><span class="hub-kicker">Viva Urânia</span><h2>O app da cidade</h2><p>Guia, turismo, eventos, notícias e serviços de Urânia.</p></span>
-        <span class="hub-app-action">Ver o app <span aria-hidden="true">→</span></span>
+        <span class="hub-app-action">Baixar na Google Play <span aria-hidden="true">→</span></span>
       </div>
     </a>
     ${accessCard(items.news, "news", "Notícias", "Matérias de Urânia", 80)}
