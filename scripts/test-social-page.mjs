@@ -11,8 +11,18 @@ globalThis.fetch = async url => {
   const address = new URL(url);
   const table = address.pathname.split('/').at(-1);
   const data = {
-    melhores_edicoes: [{ id: 'award-id', nome: 'Melhores de Urânia 2026', ano: 2026, descricao: 'Edição oficial', imagem_capa_url: 'https://example.com/award.jpg' }],
-    melhores_categorias: [{ nome: 'Melhor Academia', descricao: 'Categoria oficial', imagem_url: 'https://example.com/category.jpg' }],
+    melhores_edicoes: [{ id: 'award-id', nome: 'Melhores de Urânia 2026', ano: 2026, status: 'resultado_publicado', descricao: 'Edição oficial', imagem_capa_url: 'https://example.com/award.jpg' }],
+    melhores_categorias: [{ id: 'cat-1', nome: 'Melhor Academia', slug: 'melhor-academia', descricao: 'Categoria oficial', imagem_url: 'https://example.com/category.jpg' }],
+    melhores_listar_resultados_publicos: [{
+      indicado_id: 'indicado-1',
+      edicao_id: 'award-id',
+      categoria_id: 'cat-1',
+      colocacao: 1,
+      vencedor: true,
+      publicado: true,
+      melhores_indicados: { id: 'indicado-1', nome: 'Academia Alpha', descricao_curta: 'Vencedora oficial', imagem_url: 'https://example.com/winner.jpg' },
+      melhores_categorias: { id: 'cat-1', nome: 'Melhor Academia', slug: 'melhor-academia' }
+    }],
     eventos: [{ titulo: 'Feira Livre Noturna', descricao: 'Evento na cidade', imagem_url: 'https://example.com/event.jpg' }],
     eventos_principais: [{ id: 'event-id', nome: 'Festa do Peão', descricao_curta: 'Tradição local', imagem_capa_url: 'https://example.com/main.jpg' }],
     eventos_edicoes: [{ titulo: 'Festa do Peão 2026', subtitulo: 'Edição 2026', banner_url: 'https://example.com/edition.jpg' }]
@@ -68,7 +78,7 @@ try {
   }
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   for (const route of vercel.rewrites.filter(item => item.source.startsWith(awardBase))) {
-    const pathname = route.source.replace(':ano', '2026').replace(':categoria', 'melhor-academia').replace(':indicado', 'indicado-1');
+    const pathname = route.source.replace(':ano', '2026').replace(':categoria', 'melhor-academia').replace(':indicado', 'academia-alpha-melhor-academia');
     const query = awardSocialQuery(pathname);
     assert.ok(query, `${pathname}: rota pública ausente no helper`);
     assert.match(route.destination, new RegExp(`mode=${query.mode}(?:&|$)`));
@@ -78,7 +88,28 @@ try {
     if (pathname.endsWith('/')) {
       const page = await render(query);
       assert.equal(page.tag('og:url')[0], awardOrigin + pathname);
+      if (query.mode === 'award-winner') {
+        assert.equal(page.tag('og:image')[0], 'https://example.com/winner.jpg');
+      }
     }
+  }
+  {
+    let redirectStatus, redirectLocation;
+    await handler({ query: { tipo: 'social', mode: 'award-winner', ano: '2026', slug: 'indicado-1' } }, {
+      setHeader(name, value) { if (name.toLowerCase() === 'location') redirectLocation = value; },
+      status(code) { redirectStatus = code; return { send() {} }; }
+    });
+    assert.equal(redirectStatus, 308);
+    assert.equal(redirectLocation, `${awardOrigin}/melhores-de-urania/2026/vencedores/academia-alpha-melhor-academia/`);
+  }
+  {
+    let missingStatus, missingHtml;
+    await handler({ query: { tipo: 'social', mode: 'award-winner', ano: '2026', slug: 'vencedor-inexistente' } }, {
+      setHeader() {},
+      status(code) { missingStatus = code; return { send(value) { missingHtml = value; } }; }
+    });
+    assert.equal(missingStatus, 404);
+    assert.match(missingHtml, /name="robots" content="noindex,follow"/);
   }
   for (const route of ['/melhores-de-urania/:ano/', '/eventos/agenda/:slug', '/eventos/:slug/:ano']) {
     assert.ok(vercel.rewrites.some(item => item.source === route && item.destination.startsWith('/api/noticia?tipo=social&')),
