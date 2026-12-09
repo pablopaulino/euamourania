@@ -6,7 +6,7 @@ import { exigirAdministrador, sair, temPermissao } from "./auth.js";
 import { getSupabase } from "../assets/js/services/supabaseClient.js";
 import { listarTabela, salvarRegistro, excluirRegistro } from "../assets/js/services/baseService.js";
 import { gerarSlug } from "../assets/js/utils.js";
-import { eventDateInput, normalizeEventDates } from "../assets/js/eventDateTime.js";
+import { eventDateInput, eventDateToIso, normalizeEventDates } from "../assets/js/eventDateTime.js";
 import { adminPathForView, adminViewFromLocation, normalizeLegacyAdminRoute } from "./admin-routes.js";
 import { summarizeBusinessQuality } from "./business-quality.js";
 import { ADMIN_MODULE_LIST, adminModulesForNavigation, getAdminModule, renderAdminModuleIcon } from "./admin-modules.js";
@@ -222,7 +222,7 @@ function databaseTable(table) {
 
 const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[char]));
 const inputValue = (value, type) => type === "datetime-local" && value
-  ? (["eventos", "eventos_edicoes"].includes(currentResourceTable) ? eventDateInput(value) : new Date(value).toISOString().slice(0,16))
+  ? (["eventos", "eventos_edicoes", "sugestoes_momento"].includes(currentResourceTable) ? eventDateInput(value) : new Date(value).toISOString().slice(0,16))
   : value ?? "";
 const validSiteReference = value => !value || /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|\.{1,2}\/|#)/i.test(value) || (/^[\w.-]+(?:\/[\w\-./%~:+?#[\]@!$&'()*+,;=]*)?$/u.test(value) && !/^javascript:/i.test(value));
 const listValue = value => Array.isArray(value) ?value.map(item => item?.url || item?.nome || item?.titulo || item).filter(Boolean).join("\n") : "";
@@ -1673,12 +1673,35 @@ function setupHomeSuggestionSchedule(container) {
   const fields = ["dia_semana", "hora_inicio", "hora_fim", "recorrencia_ate"]
     .map(name => form.elements[name]?.closest("label"))
     .filter(Boolean);
-  const apply = () => fields.forEach(field => { field.hidden = recurrence.value !== "semanal"; });
+  const apply = () => fields.forEach(field => {
+    field.hidden = recurrence.value !== "semanal";
+    field.querySelector("input, select").disabled = field.hidden;
+  });
+  form.elements.prioridade.placeholder = "0 a 9999";
+  form.elements.hora_inicio.step = form.elements.hora_fim.step = "1";
   recurrence.addEventListener("change", apply);
   apply();
 }
 
 const SIMPLE_EVENT_RECURRENCES = new Set(["semanal", "mensal", "anual"]);
+
+function normalizeHomeSuggestion(payload) {
+  payload.prioridade ??= 0;
+  if (!Number.isInteger(payload.prioridade) || payload.prioridade < 0 || payload.prioridade > 9999)
+    throw new Error("Informe uma prioridade inteira entre 0 e 9999.");
+  payload.inicio_em = eventDateToIso(payload.inicio_em);
+  payload.fim_em = eventDateToIso(payload.fim_em);
+  if (payload.inicio_em && payload.fim_em && payload.fim_em < payload.inicio_em)
+    throw new Error("O fim da sugestão precisa ser igual ou posterior ao início.");
+  if (payload.recorrencia_tipo !== "semanal") {
+    payload.dia_semana = payload.recorrencia_ate = null;
+    payload.hora_inicio = payload.hora_fim = null;
+  }
+  payload.hora_inicio ||= "00:00:00";
+  payload.hora_fim ||= "23:59:59";
+  if (payload.hora_fim.padEnd(8, ":00") <= payload.hora_inicio.padEnd(8, ":00"))
+    throw new Error("A hora final da repetição precisa ser posterior à hora inicial.");
+}
 
 function simpleEventIsRecurring(value) {
   return SIMPLE_EVENT_RECURRENCES.has(String(value || ""));
@@ -2035,6 +2058,7 @@ async function editForm(table,id) {
     try {
       Object.assign(payload, categories.categoryValues(event.currentTarget));
       normalizeEventDates(table, payload);
+      if (table === "sugestoes_momento") normalizeHomeSuggestion(payload);
       await salvarRegistro(databaseTable(table), payload);
       resourceDirty = false;
       if (currentView === table) await navigateToView(table, {replace:true});
