@@ -2,6 +2,7 @@
 import { obterAudienciaAvancada } from "../assets/js/services/analyticsService.js";
 import { exigirAdministrador, obterAcessoAtual, temPermissao } from "./auth.js";
 import { adminPathForView, adminViewFromLocation } from "./admin-routes.js";
+import { ICONS, renderInteractiveChart, renderChannelDonut, renderPlatformBar, bindChartInteractions } from "./audience-charts.js";
 
 const db=getSupabase();
 const app=document.getElementById("app-content");
@@ -302,9 +303,156 @@ function fmtDuration(seconds){
  const m=Math.floor(s/60),rem=s%60;
  return rem?`${m}m ${String(rem).padStart(2,"0")}s`:`${m}m`;
 }
+function fmtShortDay(iso=""){
+ const p=String(iso||"").split("-");
+ return p.length===3?`${p[2]}/${p[1]}`:String(iso||"");
+}
+function fmtFullDay(iso=""){
+ const p=String(iso||"").split("-");
+ return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:String(iso||"");
+}
+function getAudienceScope(){
+ const val=sessionStorage.getItem("audience-scope")||"all";
+ return["all","site","app"].includes(val)?val:"all";
+}
+function getChartType(key,fallback="area"){
+ const val=sessionStorage.getItem(`audience-chart-type-${key}`)||fallback;
+ return["area","line","bar"].includes(val)?val:fallback;
+}
+function getChartShowAvg(){
+ return sessionStorage.getItem("audience-chart-avg")!=="0";
+}
+function getChartShowValues(periodDays=30){
+ const raw=sessionStorage.getItem("audience-chart-values");
+ return raw===null?periodDays<=10:raw==="1";
+}
+function getAppMetric(){
+ const val=sessionStorage.getItem("audience-app-metric")||"views";
+ return["views","opens","actions"].includes(val)?val:"views";
+}
+function buildDailySeries(start,end,series=[]){
+ const map=new Map((series||[]).map(item=>[item.dia,{
+  site:Number(item.visualizacoes||0),
+  app:Number(item.app||0),
+  total:Number(item.total??(Number(item.visualizacoes||0)+Number(item.app||0)))
+ }]));
+ const result=[],cursor=new Date(`${start}T12:00:00Z`),last=new Date(`${end}T12:00:00Z`);
+ while(cursor<=last){
+  const dia=cursor.toISOString().slice(0,10),entry=map.get(dia)||{site:0,app:0,total:0};
+  result.push({dia,label:fmtShortDay(dia),fullLabel:fmtFullDay(dia),...entry});
+  cursor.setUTCDate(cursor.getUTCDate()+1);
+ }
+ return result;
+}
+function buildAppDailySeries(start,end,daily=[]){
+ const map=new Map((daily||[]).map(item=>[item.dia,{
+  views:Number(item.views||0),
+  opens:Number(item.opens||0),
+  actions:Number(item.actions||0)
+ }]));
+ const result=[],cursor=new Date(`${start}T12:00:00Z`),last=new Date(`${end}T12:00:00Z`);
+ while(cursor<=last){
+  const dia=cursor.toISOString().slice(0,10),entry=map.get(dia)||{views:0,opens:0,actions:0};
+  result.push({dia,label:fmtShortDay(dia),fullLabel:fmtFullDay(dia),...entry});
+  cursor.setUTCDate(cursor.getUTCDate()+1);
+ }
+ return result;
+}
 function chart(series=[],showValues=false){
  const max=Math.max(1,...series.map(item=>Number(item.visualizacoes||0)));
  return`<div class="audience-chart ${showValues?"show-values":""}" aria-label="Visualizações por dia">${series.map(item=>`<div class="audience-bar-wrap"><button type="button" class="audience-column" data-chart-bar title="${esc(item.dia)}: ${item.visualizacoes} visualizações" aria-label="${esc(item.dia)}: ${item.visualizacoes} visualizações"><strong class="audience-bar-value">${Number(item.visualizacoes||0).toLocaleString("pt-BR")}</strong><span class="audience-bar" style="height:${Math.max(4,Math.round(item.visualizacoes/max*150))}px"></span></button><small>${esc(item.dia.slice(5))}</small></div>`).join("")||'<div class="empty-state">Sem visualizações no período.</div>'}</div>`;
+}
+function chartControlsHtml(chartId,activeType,{modes=null,activeMode="",metrics=null,activeMetric="",showAvg=true,showValues=false,types=["area","line","bar"],showOptions=true}={}){
+ const typeLabels={area:"Área",line:"Linha",bar:"Barras"};
+ const modeHtml=modes?`<div class="audience-chart-modes" role="group" aria-label="Série do gráfico">${modes.map(([m,l])=>`<button type="button" class="${activeMode===m?"active":""}" data-chart-mode="${m}">${esc(l)}</button>`).join("")}</div>`:"";
+ const metricHtml=metrics?`<div class="audience-chart-modes" role="group" aria-label="Métrica do aplicativo">${metrics.map(([m,l])=>`<button type="button" class="${activeMetric===m?"active":""}" data-app-metric="${m}">${esc(l)}</button>`).join("")}</div>`:"";
+ const typeHtml=`<div class="audience-chart-modes is-type" role="group" aria-label="Tipo de gráfico">${types.map(t=>`<button type="button" class="${activeType===t?"active":""}" data-chart-type="${esc(chartId)}:${t}" title="Exibir como ${typeLabels[t]}">${ICONS[t]||""}<span>${typeLabels[t]}</span></button>`).join("")}</div>`;
+ const optsHtml=showOptions?`<div class="audience-chart-toggles"><button type="button" class="audience-chip-toggle ${showAvg?"active":""}" data-chart-opt="avg" aria-pressed="${showAvg?"true":"false"}">Média</button><button type="button" class="audience-chip-toggle ${showValues?"active":""}" data-chart-opt="values" aria-pressed="${showValues?"true":"false"}">Valores</button></div>`:"";
+ return`<div class="audience-chart-controls">${modeHtml}${metricHtml}${typeHtml}${optsHtml}</div>`;
+}
+function renderMainChartBody(scope="all"){
+ if(!audienceData)return"";
+ const periodDays=audienceData.periodDays||30;
+ const type=getChartType("main","area");
+ const showAvg=getChartShowAvg();
+ const showValues=getChartShowValues(periodDays);
+ const fullSeries=audienceData.fullDailySeries||[];
+ if(scope==="site"){
+  return renderInteractiveChart({
+   id:"main",type,dual:false,primaryLabel:"Site euamourania.com.br",primaryColor:"#1e6b73",unit:"visualizações",
+   showAvg,showValues,ariaLabel:"Visualizações diárias no site",
+   points:fullSeries.map(d=>({label:d.label,fullLabel:d.fullLabel,primary:d.site,total:d.site}))
+  });
+ }
+ if(scope==="app"){
+  return renderAppChartBody("main");
+ }
+ const rawMode=sessionStorage.getItem("audience-chart-mode")||"compare";
+ const mode=["compare","total","site","app"].includes(rawMode)?rawMode:"compare";
+ if(mode==="compare"){
+  return renderInteractiveChart({
+   id:"main",type,dual:true,primaryLabel:"Site",secondaryLabel:"App Viva Urânia",primaryColor:"#1e6b73",secondaryColor:"#f26722",unit:"visualizações",
+   showAvg,showValues,ariaLabel:"Comparativo diário Site versus App",
+   points:fullSeries.map(d=>({label:d.label,fullLabel:d.fullLabel,primary:d.site,secondary:d.app,total:d.total}))
+  });
+ }
+ const meta={
+  total:{label:"Total (Site + App)",color:"#30494a",field:"total"},
+  site:{label:"Site",color:"#1e6b73",field:"site"},
+  app:{label:"App Viva Urânia",color:"#f26722",field:"app"}
+ }[mode];
+ return renderInteractiveChart({
+  id:"main",type,dual:false,primaryLabel:meta.label,primaryColor:meta.color,unit:"visualizações",
+  showAvg,showValues,ariaLabel:`Evolução diária — ${meta.label}`,
+  points:fullSeries.map(d=>({label:d.label,fullLabel:d.fullLabel,primary:d[meta.field],total:d[meta.field]}))
+ });
+}
+function renderAppChartBody(chartId="app"){
+ const appDaily=audienceData?.appDailySeries||[];
+ const metric=getAppMetric();
+ const type=getChartType(chartId==="main"?"main":"app","area");
+ const showAvg=getChartShowAvg();
+ const showValues=getChartShowValues(audienceData?.periodDays||30);
+ const cfg={
+  views:{label:"Conteúdos vistos no App",unit:"visualizações",color:"#f26722"},
+  opens:{label:"Aberturas do App",unit:"aberturas",color:"#d97706"},
+  actions:{label:"Ações comerciais no App",unit:"ações",color:"#1e6b73"}
+ }[metric];
+ return renderInteractiveChart({
+  id:chartId,type,dual:false,primaryLabel:cfg.label,primaryColor:cfg.color,unit:cfg.unit,
+  showAvg,showValues,ariaLabel:`Evolução diária no App — ${cfg.label}`,
+  points:appDaily.map(d=>({label:d.label,fullLabel:d.fullLabel,primary:d[metric],total:d[metric]})),
+  emptyText:"Sem atividade registrada no aplicativo neste período."
+ });
+}
+function renderGa4ChartBody(){
+ const gaDaily=audienceData?.gaDailySeries||[];
+ const type=getChartType("ga4","line");
+ const showAvg=getChartShowAvg();
+ const showValues=getChartShowValues(audienceData?.periodDays||30);
+ return renderInteractiveChart({
+  id:"ga4",type,dual:false,primaryLabel:"Google Analytics 4",primaryColor:"#2563eb",unit:"visualizações",
+  showAvg,showValues,compact:true,ariaLabel:"Visualizações diárias registradas pelo GA4",
+  points:gaDaily.map(d=>({label:d.label,fullLabel:d.fullLabel,primary:d.visualizacoes,total:d.visualizacoes})),
+  emptyText:"O GA4 ainda não possui série diária no período."
+ });
+}
+function renderPeakChartBody(horariosPico,scope="all"){
+ const horas=horariosPico?.horas||[];
+ const type=getChartType("peak","bar");
+ const field=scope==="site"?"site":scope==="app"?"app":"total";
+ const color=scope==="app"?"#f26722":scope==="site"?"#1e6b73":"#30494a";
+ const label=scope==="app"?"App Viva Urânia":scope==="site"?"Site":"Site + App";
+ return renderInteractiveChart({
+  id:"peak",type,dual:false,primaryLabel:label,primaryColor:color,unit:"visualizações",
+  showAvg:true,showValues:false,compact:true,ariaLabel:`Acessos por hora do dia (${label})`,
+  points:horas.map(h=>({
+   label:`${String(h.hora).padStart(2,"0")}h`,
+   fullLabel:`${String(h.hora).padStart(2,"0")}h00 – ${String(h.hora).padStart(2,"0")}h59`,
+   primary:Number(h[field]||0),
+   total:Number(h[field]||0)
+  }))
+ });
 }
 async function googleAudience(start,end){
  const {data:{session}}=await db.auth.getSession();
@@ -318,12 +466,13 @@ async function googleAudience(start,end){
 }
 const percent=value=>`${(Number(value||0)*100).toFixed(1).replace(".",",")}%`;
 function googlePanels(google){
- if(google?.error)return`<section class="panel wide google-status error"><h2>Google Analytics e Search Console</h2><p>${esc(google.error)}</p></section>`;
+ if(google?.error)return`<section class="panel wide google-status error"><h2>Google Analytics 4 e Search Console</h2><p>${esc(google.error)}</p></section>`;
  const ga=google?.ga4||{},search=google?.searchConsole||{},summary=ga.summary||{},searchSummary=search.summary||{};
  const gaError=ga.error?`<div class="integration-warning"><strong>Google Analytics:</strong> ${esc(ga.error)}</div>`:"";
  const searchError=search.error?`<div class="integration-warning"><strong>Search Console:</strong> ${esc(search.error)}</div>`:"";
- const daily=(ga.daily||[]).map(item=>({dia:item.date,visualizacoes:item.screenPageViews||0}));
- return`<section class="panel wide google-status"><div class="google-heading"><div><p class="eyebrow">Dados Google</p><h2>Google Analytics 4 e Search Console</h2></div><span>Atualização com cache de 10 minutos</span></div>${gaError}${searchError}
+ const hasDaily=(ga.daily||[]).length>0;
+ const gaType=getChartType("ga4","line");
+ return`<section class="panel wide google-status"><div class="google-heading"><div><h2>Google Analytics 4 e Search Console</h2><p>Dados externos do site coletados diretamente das APIs oficiais do Google.</p></div><span>Atualização com cache de 10 minutos</span></div>${gaError}${searchError}
   <div class="google-metrics">
    <article><span>Usuários ativos</span><strong>${Number(summary.activeUsers||0).toLocaleString("pt-BR")}</strong></article>
    <article><span>Sessões</span><strong>${Number(summary.sessions||0).toLocaleString("pt-BR")}</strong></article>
@@ -334,7 +483,7 @@ function googlePanels(google){
    <article><span>Impressões no Google</span><strong>${Number(searchSummary.impressions||0).toLocaleString("pt-BR")}</strong></article>
    <article><span>CTR da pesquisa</span><strong>${percent(searchSummary.ctr)}</strong></article>
   </div>
-  ${daily.length?`<div class="google-chart"><h3>Visualizações registradas pelo GA4</h3>${chart(daily)}</div>`:""}
+  ${hasDaily?`<div class="google-chart"><div class="audience-subchart-head"><h3>Visualizações registradas pelo GA4</h3>${chartControlsHtml("ga4",gaType,{showOptions:false})}</div><div id="audience-ga4-chart">${renderGa4ChartBody()}</div></div>`:""}
  </section>
  <section class="panel"><header class="panel-header"><h2>Páginas no GA4</h2></header>${(ga.pages||[]).map((item,index)=>{const views=Number(item.screenPageViews||0);const avgSec=views>0&&Number(item.userEngagementDuration||0)>0?Number(item.userEngagementDuration)/views:0;return`<div class="rank-item"><span>${index+1}</span><div><strong>${esc(item.pagePath)}</strong>${avgSec?`<small>Tempo médio ${fmtDuration(avgSec)}</small>`:""}</div><small>${views.toLocaleString("pt-BR")}</small></div>`;}).join("")||'<div class="empty-state">O GA4 ainda não possui dados.</div>'}</section>
  <section class="panel"><header class="panel-header"><h2>Canais de aquisição</h2></header>${(ga.channels||[]).map((item,index)=>`<div class="rank-item"><span>${index+1}</span><strong>${esc(item.sessionDefaultChannelGroup||"Não identificado")}</strong><small>${Number(item.sessions||0).toLocaleString("pt-BR")} sessões</small></div>`).join("")||'<div class="empty-state">Sem dados de aquisição.</div>'}</section>
@@ -459,13 +608,19 @@ async function appAudience(startString,endString){
 function appRank(rows=[],limit=5){
  return rows.slice(0,limit).map((item,index)=>`<div class="audience-rank-row"><span>${index+1}</span><div><strong>${esc(item.label)}</strong></div><small>${fmt(item.total)}</small></div>`).join("")||'<div class="empty-state">Sem dados do app.</div>';
 }
-function companyPerformanceRows(rows=[]){
- return rows.map((item,index)=>`<tr>
-  <td><span class="audience-position">${index+1}</span></td>
-  <td><strong class="audience-ellipsis">${esc(item.nome||"Empresa")}</strong></td>
-  <td>${fmt(item.impressoes)}</td><td>${fmt(item.visualizacoes)}</td>
-  <td>${fmt(item.whatsapp)}</td><td>${fmt(item.ligacoes)}</td><td>${fmt(item.rotas)}</td>
- </tr>`).join("")||'<tr><td colspan="7"><div class="empty-state">Sem interações de empresas no período.</div></td></tr>';
+function companyPerformanceRows(rows=[],query=""){
+ const q=query.trim().toLowerCase();
+ const filtered=(rows||[]).filter(item=>!q||String(item.nome||"").toLowerCase().includes(q));
+ return filtered.map((item,index)=>{
+  const actions=Number(item.acoes??(Number(item.whatsapp||0)+Number(item.ligacoes||0)+Number(item.rotas||0)));
+  return`<tr>
+   <td><span class="audience-position">${index+1}</span></td>
+   <td><strong class="audience-ellipsis" title="${esc(item.nome||"Empresa")}">${esc(item.nome||"Empresa")}</strong></td>
+   <td>${fmt(item.impressoes)}</td><td>${fmt(item.visualizacoes)}</td>
+   <td>${fmt(item.whatsapp)}</td><td>${fmt(item.ligacoes)}</td><td>${fmt(item.rotas)}</td>
+   <td><strong>${fmt(actions)}</strong></td>
+  </tr>`;
+ }).join("")||'<tr><td colspan="8"><div class="empty-state compact">Sem interações de empresas no período.</div></td></tr>';
 }
 function appStatusLabel(status){
  return({rascunho:"Rascunho",enviando:"Enviando",enviado:"Enviado",falhou:"Falhou",cancelado:"Cancelado"})[status]||status||"Sem status";
@@ -477,13 +632,14 @@ function appTrendBadge(cur,prev){
 }
 function appPanels(data){
  if(!data?.available){
-  return`<section class="panel wide app-audience-panel unavailable"><header class="panel-header"><div><p class="eyebrow">Viva Urânia</p><h2>Audiência do app</h2><p>Os dados do aplicativo ficam separados dos eventos do site.</p></div></header><div class="empty-state">${esc(data?.error||"Dados do app indisponíveis no momento.")}</div></section>`;
+  return`<section class="panel wide app-audience-panel unavailable"><header class="panel-header"><div><h2>Audiência do aplicativo Viva Urânia</h2><p>Os dados do aplicativo ficam separados dos eventos do site.</p></div></header><div class="empty-state">${esc(data?.error||"Dados do app indisponíveis no momento.")}</div></section>`;
  }
  const delivery=data.recipients?Math.round((data.accepted/data.recipients)*100):0;
  const pushCtr=data.accepted?`${((data.clicks/data.accepted)*100).toFixed(1).replace(".",",")}%`:"—";
  const prev=data.previous||{};
- const appSeries=data.startString&&data.endString?completeDailySeries(data.startString,data.endString,(data.daily||[]).map(item=>({dia:item.dia,visualizacoes:item.views||0}))):[];
- return`<section class="panel wide app-audience-panel"><header class="panel-header"><div><p class="eyebrow">Viva Urânia</p><h2>Audiência do app</h2><p>Instalações, atividade real, tendência vs. período anterior e desempenho das notificações.</p></div><span class="audience-source-pill">Fonte: analytics_eventos + push</span></header>
+ const appType=getChartType("app","area");
+ const appMetric=getAppMetric();
+ return`<section class="panel wide app-audience-panel"><header class="panel-header"><div><h2>Audiência do aplicativo Viva Urânia</h2><p>Instalações, atividade real, tendência vs. período anterior e desempenho das notificações.</p></div><span class="audience-source-pill">Fonte: App Viva Urânia + Push</span></header>
   <div class="app-audience-grid">
    <article><span>Contas criadas</span><strong>${fmt(data.accountsTotal)}</strong><small>${fmt(data.accountsCreated)} nova(s) ${appTrendBadge(data.accountsCreated,prev.accountsCreated)}</small></article>
    <article><span>Contas ativas</span><strong>${fmt(data.activeSignedAccounts)}</strong><small>No período ${appTrendBadge(data.activeSignedAccounts,prev.activeSignedAccounts)}</small></article>
@@ -502,9 +658,15 @@ function appPanels(data){
    <article><span>Push enviados</span><strong>${fmt(data.sent)}</strong><small>${fmt(data.accepted)} aceitos · ${delivery}% entrega</small></article>
    <article><span>Cliques em push</span><strong>${fmt(data.clicks)}</strong><small>CTR ${pushCtr}</small></article>
   </div>
-  ${appSeries.length?`<div class="google-chart"><h3>Visualizações diárias no App Viva Urânia</h3>${chart(appSeries,appSeries.length<=10)}</div>`:""}
+  <div class="google-chart">
+   <div class="audience-subchart-head">
+    <h3>Evolução diária no App Viva Urânia</h3>
+    ${chartControlsHtml("app",appType,{metrics:[["views","Conteúdos"],["opens","Aberturas"],["actions","Ações úteis"]],activeMetric:appMetric,showAvg:getChartShowAvg(),showValues:getChartShowValues(audienceData?.periodDays||30)})}
+   </div>
+   <div id="audience-app-chart">${renderAppChartBody("app")}</div>
+  </div>
   <div class="app-audience-columns">
-   <div class="app-company-performance"><h3>Empresas: desempenho no período</h3><div class="table-wrap"><table class="cms-table"><thead><tr><th>#</th><th>Empresa</th><th>Impressões</th><th>Perfis</th><th>WhatsApp</th><th>Ligações</th><th>Rotas</th></tr></thead><tbody>${companyPerformanceRows(data.companies||[])}</tbody></table></div></div>
+   <div class="app-company-performance"><h3>Empresas: desempenho no período</h3><div class="table-wrap"><table class="cms-table"><thead><tr><th>#</th><th>Empresa</th><th>Impressões</th><th>Perfis</th><th>WhatsApp</th><th>Ligações</th><th>Rotas</th><th>Ações</th></tr></thead><tbody>${companyPerformanceRows(data.companies||[])}</tbody></table></div></div>
    <div><h3>Telas mais abertas</h3>${appRank(data.screens)}</div>
    <div><h3>Visualizações por módulo</h3>${appRank(data.viewsByType)}</div>
    <div><h3>Notícias lidas no app</h3>${appRank(data.topNews)}</div>
@@ -513,7 +675,7 @@ function appPanels(data){
    <div><h3>Compartilhamentos</h3>${appRank(data.shareTypes)}</div>
    <div><h3>Telefones úteis acionados</h3>${appRank(data.usefulContacts)}</div>
    <div><h3>Versões do app</h3>${appRank(data.versions)}</div>
-   <div><h3>Campanhas recentes</h3>${data.notifications.slice(0,5).map((item,index)=>`<div class="audience-rank-row"><span>${index+1}</span><div><strong>${esc(item.titulo)}</strong><small>${esc(appStatusLabel(item.status))} · ${esc(item.plataforma)} · ${fmt(item.cliques||0)} clique(s)</small></div><small>${fmt(item.total_aceitos||0)} aceitos</small></div>`).join("")||'<div class="empty-state">Sem push no periodo.</div>'}</div>
+   <div><h3>Campanhas recentes</h3>${data.notifications.slice(0,5).map((item,index)=>`<div class="audience-rank-row"><span>${index+1}</span><div><strong>${esc(item.titulo)}</strong><small>${esc(appStatusLabel(item.status))} · ${esc(item.plataforma)} · ${fmt(item.cliques||0)} clique(s)</small></div><small>${fmt(item.total_aceitos||0)} aceitos</small></div>`).join("")||'<div class="empty-state">Sem push no período.</div>'}</div>
   </div>
  </section>`;
 }
@@ -548,52 +710,90 @@ function goalsPanel(goals){
  </form>`:"";
  return`<section class="panel wide audience-goals-panel">
   <div class="audience-goals-head">
-   <div><p class="eyebrow">Metas do mês · ${esc(goals.mes||"")}</p><h2>Ritmo e metas mensais</h2><p>Dia ${decorridos} de ${diasMes} — acompanhe o realizado e a projeção de fechamento no ritmo atual.</p></div>
+   <div><h2>Ritmo e metas mensais (${esc(goals.mes||"")})</h2><p>Dia ${decorridos} de ${diasMes} — acompanhe o realizado e a projeção de fechamento no ritmo atual.</p></div>
    ${editBtn}
   </div>
   <div class="audience-goals-grid">${cards}</div>
   ${formHtml}
  </section>`;
 }
-function peakHoursPanel(horariosPico){
+function peakHoursPanel(horariosPico,scope="all"){
  const horas=horariosPico?.horas||[],dias=horariosPico?.dias_semana||[];
  if(!horas.length&&!dias.length)return"";
- const maxH=Math.max(1,...horas.map(h=>Number(h.total||0)));
- const peakH=[...horas].sort((a,b)=>Number(b.total||0)-Number(a.total||0))[0];
- const peakD=[...dias].sort((a,b)=>Number(b.total||0)-Number(a.total||0))[0];
- const subtitle=peakH?.total?`Pico de acesso às ${String(peakH.hora).padStart(2,"0")}h (${fmt(peakH.total)} views)${peakD?.total?` · Melhor dia: ${peakD.label} (${fmt(peakD.total)})`:""}`:"Distribuição por hora (Brasília) e dia da semana somando Site + App.";
+ const field=scope==="site"?"site":scope==="app"?"app":"total";
+ const scopeLabel=scope==="site"?"no site":scope==="app"?"no app Viva Urânia":"somando Site + App";
+ const peakH=[...horas].sort((a,b)=>Number(b[field]||0)-Number(a[field]||0))[0];
+ const peakD=[...dias].sort((a,b)=>Number(b[field]||0)-Number(a[field]||0))[0];
+ const peakHVal=Number(peakH?.[field]||0),peakDVal=Number(peakD?.[field]||0);
+ const subtitle=peakHVal?`Pico ${scopeLabel} às ${String(peakH.hora).padStart(2,"0")}h (${fmt(peakHVal)} views)${peakDVal?` · Melhor dia: ${peakD.label} (${fmt(peakDVal)})`:""}`:`Distribuição por hora (Brasília) e dia da semana ${scopeLabel}.`;
+ const peakType=getChartType("peak","bar");
  return`<section class="panel wide">
-  <header class="panel-header"><div><p class="eyebrow">Melhor horário para publicar e enviar push</p><h2>Horários e dias de pico</h2><p>${esc(subtitle)}</p></div></header>
+  <header class="panel-header">
+   <div><h2>Horários e dias de pico</h2><p>${esc(subtitle)}</p></div>
+   ${chartControlsHtml("peak",peakType,{types:["bar","line"],showOptions:false})}
+  </header>
   <div class="audience-peak-grid">
-   <div>
-    <div class="audience-hour-chart" aria-label="Acessos por hora do dia">${horas.map(h=>{
-     const t=Number(h.total||0),pct=Math.max(3,Math.round((t/maxH)*100)),isPeak=peakH&&h.hora===peakH.hora&&t>0;
-     return`<div class="audience-hour-col ${isPeak?"is-peak":""}" title="${String(h.hora).padStart(2,"0")}h: ${fmt(t)} total (${fmt(h.site)} site · ${fmt(h.app)} app)"><i style="height:${pct}%"></i><small>${String(h.hora).padStart(2,"0")}h</small></div>`;
-    }).join("")}</div>
-   </div>
-   <div>${barRows(dias,"label","total",7)}</div>
+   <div id="audience-peak-chart">${renderPeakChartBody(horariosPico,scope)}</div>
+   <div>${barRows(dias.map(d=>({label:d.label,total:Number(d[field]||0)})),"label","total",7)}</div>
   </div>
  </section>`;
 }
-function newsTableRows(rows=[],query="",category=""){
+function scopedNewsList(scope="all"){
+ const raw=audienceData?.noticias_consolidadas?.ranking||[];
+ if(scope==="site"){
+  return raw.filter(item=>Number(item.site??item.total??0)>0)
+   .map(item=>({...item,total:Number(item.site??item.total??0)}))
+   .sort((a,b)=>b.total-a.total);
+ }
+ if(scope==="app"){
+  const fromConsolidated=raw.filter(item=>Number(item.app||0)>0)
+   .map(item=>({...item,total:Number(item.app||0)}))
+   .sort((a,b)=>b.total-a.total);
+  if(fromConsolidated.length)return fromConsolidated;
+  return(audienceData?.app?.topNews||[]).map(item=>({
+   tipo:"noticia",nome:item.label,categoria_nome:"App",total:Number(item.total||0),site:0,app:Number(item.total||0)
+  }));
+ }
+ return raw;
+}
+function newsTableRows(rows=[],query="",category="",scope="all"){
  const q=query.trim().toLowerCase();
  const filtered=(rows||[]).filter(item=>(!q||String(item.nome||"").toLowerCase().includes(q))&&(!category||String(item.categoria_nome||"Geral")===category));
  return filtered.slice(0,25).map((item,index)=>{
   const url=item.slug?`/noticias/${encodeURIComponent(item.slug)}`:null;
-  const split=item.app?`<span class="audience-subnote">${fmt(item.site||0)} site · ${fmt(item.app)} app</span>`:"";
-  const readTime=Number(item.tempo_medio_seg||0)>0?fmtDuration(item.tempo_medio_seg):"—";
-  const scroll=Number(item.scroll_medio_pct||0)>0?`${item.scroll_medio_pct}%`:"—";
+  const split=scope==="all"&&(item.app||item.site)?`<span class="audience-subnote">${fmt(item.site||0)} site · ${fmt(item.app||0)} app</span>`:"";
+  const readTime=scope!=="app"&&Number(item.tempo_medio_seg||0)>0?fmtDuration(item.tempo_medio_seg):"—";
+  const scroll=scope!=="app"&&Number(item.scroll_medio_pct||0)>0?`${item.scroll_medio_pct}%`:"—";
+  if(scope==="app"){
+   return`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis" title="${esc(item.nome||"Notícia")}">${esc(item.nome||"Notícia")}</strong></td><td><span class="audience-badge">${esc(item.categoria_nome||"Geral")}</span></td><td><strong>${fmt(item.total)}</strong></td><td>${url?`<a class="audience-open-link" href="${url}" target="_blank" rel="noopener">Abrir</a>`:"—"}</td></tr>`;
+  }
   return`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis" title="${esc(item.nome||"Notícia")}">${esc(item.nome||"Notícia")}</strong>${split}</td><td><span class="audience-badge">${esc(item.categoria_nome||"Geral")}</span></td><td>${fmt(item.total)}</td><td>${esc(readTime)}</td><td>${esc(scroll)}</td><td>${url?`<a class="audience-open-link" href="${url}" target="_blank" rel="noopener">Abrir</a>`:"—"}</td></tr>`;
  }).join("");
 }
-function categoryNewsRows(categories=[]){
- return(categories||[]).slice(0,12).map((item,index)=>`<tr><td><span class="audience-position">${index+1}</span></td><td><strong>${esc(item.categoria||"Geral")}</strong><span class="audience-subnote">${fmt(item.site||0)} site · ${fmt(item.app||0)} app</span></td><td>${fmt(item.materias)}</td><td>${fmt(item.leituras)}</td><td>${Number(item.media_por_materia||0).toLocaleString("pt-BR")}</td><td>${fmtDuration(item.tempo_medio_seg)}</td></tr>`).join("");
+function categoryNewsRows(categories=[],scope="all"){
+ const scoped=(categories||[]).map(item=>{
+  const leituras=scope==="site"?Number(item.site||0):scope==="app"?Number(item.app||0):Number(item.leituras||0);
+  const materias=Math.max(1,Number(item.materias||1));
+  return{...item,leituras,media_por_materia:Math.round((leituras/materias)*10)/10};
+ }).filter(item=>item.leituras>0).sort((a,b)=>b.leituras-a.leituras);
+ return scoped.slice(0,12).map((item,index)=>{
+  const split=scope==="all"?`<span class="audience-subnote">${fmt(item.site||0)} site · ${fmt(item.app||0)} app</span>`:"";
+  return`<tr><td><span class="audience-position">${index+1}</span></td><td><strong>${esc(item.categoria||"Geral")}</strong>${split}</td><td>${fmt(item.materias)}</td><td>${fmt(item.leituras)}</td><td>${Number(item.media_por_materia||0).toLocaleString("pt-BR")}</td><td>${scope==="app"?"—":fmtDuration(item.tempo_medio_seg)}</td></tr>`;
+ }).join("");
 }
-function commercialCompanyRows(companies=[],query=""){
+function commercialCompanyRows(companies=[],query="",scope="all"){
  const q=query.trim().toLowerCase();
- const filtered=(companies||[]).filter(item=>!q||String(item.nome||"").toLowerCase().includes(q));
+ const base=scope==="site"
+  ?(companies||[]).filter(item=>Number(item.visitas_site||0)>0||Number(item.cliques_site||0)>0).sort((a,b)=>(Number(b.cliques_site||0)-Number(a.cliques_site||0))||(Number(b.visitas_site||0)-Number(a.visitas_site||0)))
+  :(companies||[]);
+ const filtered=base.filter(item=>!q||String(item.nome||"").toLowerCase().includes(q));
  return filtered.slice(0,30).map((item,index)=>{
   const url=item.slug?`/guia/${encodeURIComponent(item.slug)}`:null;
+  if(scope==="site"){
+   const vs=Number(item.visitas_site||0),cs=Number(item.cliques_site||0);
+   const rate=vs>0?`${((cs/vs)*100).toFixed(1).replace(".",",")}%`:"0%";
+   return`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis" title="${esc(item.nome)}">${esc(item.nome)}</strong></td><td>${fmt(vs)}</td><td><strong>${fmt(cs)}</strong></td><td>${rate}</td><td>${url?`<a class="audience-open-link" href="${url}" target="_blank" rel="noopener">Abrir</a>`:"—"}</td></tr>`;
+  }
   const conv=Number(item.conversao_pct||0)>0?`${Number(item.conversao_pct).toFixed(1).replace(".",",")}%`:"0%";
   return`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis" title="${esc(item.nome)}">${esc(item.nome)}</strong><span class="audience-subnote">${fmt(item.visitas_site||0)} site · ${fmt(item.visitas_app||0)} app</span></td><td>${fmt(item.visitas)}</td><td>${fmt(item.whatsapp)}</td><td>${fmt(item.telefone)}</td><td>${fmt(item.rotas)}</td><td><strong>${fmt(item.acoes)}</strong></td><td>${conv}</td><td>${url?`<a class="audience-open-link" href="${url}" target="_blank" rel="noopener">Abrir</a>`:"—"}</td></tr>`;
  }).join("");
@@ -606,39 +806,302 @@ function funnelSteps(steps=[]){
   return`<div class="audience-funnel-step"><div><strong>${esc(label)}</strong><span>${fmt(num)}${rate}</span></div><i style="width:${pct}%"></i></div>`;
  }).join("")}</div>`;
 }
-function commercialPanels(comercial={}){
+function commercialPanels(comercial={},scope="all"){
  const empresas=comercial.empresas||[];
  const div=comercial.funil_divulgue||{},par=comercial.funil_parceiro||{};
+ const isSite=scope==="site";
+ const headers=isSite
+  ?["#","Empresa","Visitas no site","Cliques no site","Taxa",""]
+  :["#","Empresa","Visitas","WhatsApp","Telefone","Rotas","Ações","Conversão",""];
+ const title=isSite?"Empresas no Guia Comercial (Site)":"Empresas no Guia e no Viva Urânia";
+ const desc=isSite?"Visitas e cliques comerciais registrados exclusivamente nas páginas do site.":"Visitas, cliques comerciais (WhatsApp, telefone, rotas e links) e taxa de conversão por empresa somando Site e App.";
  return`<div class="audience-split-grid">
   <section class="panel wide">
-   <header class="panel-header"><div><p class="eyebrow">Desempenho unificado · Site + App</p><h2>Empresas no Guia e no Viva Urânia</h2><p>Visitas, cliques comerciais (WhatsApp, telefone, rotas e links) e taxa de conversão por empresa.</p></div></header>
+   <header class="panel-header"><div><h2>${title}</h2><p>${desc}</p></div></header>
    <div class="audience-table-tools"><input type="search" id="audience-company-search" placeholder="Filtrar empresa pelo nome…"></div>
-   <div id="audience-commercial-table" style="margin-top:.65rem">${audienceTable(["#","Empresa","Visitas","WhatsApp","Telefone","Rotas","Ações","Conversão",""],commercialCompanyRows(empresas),"Sem interações comerciais no período.")}</div>
+   <div id="audience-commercial-table" style="margin-top:.65rem">${audienceTable(headers,commercialCompanyRows(empresas,"",scope),"Sem interações comerciais no período.")}</div>
   </section>
   <section class="panel">
-   <header class="panel-header"><div><p class="eyebrow">Captação de anunciantes</p><h2>Funil /divulgue</h2></div></header>
+   <header class="panel-header"><div><h2>Funil /divulgue</h2><p>Captação de anunciantes no site.</p></div></header>
    ${funnelSteps([["Acessos à página",div.acessos||0],["Cliques em planos",div.cliques_plano||0],["Início do formulário",div.form_inicio||0],["Envios concluídos",div.form_enviado||div.form_submit||0],["Cliques em CTAs",div.cliques_cta||0]])}
   </section>
   <section class="panel">
-   <header class="panel-header"><div><p class="eyebrow">Plano Parceiro do Viva</p><h2>Funil /app/seja-parceiro</h2></div></header>
+   <header class="panel-header"><div><h2>Funil /app/seja-parceiro</h2><p>Captação de parceiros do Viva Urânia.</p></div></header>
    ${funnelSteps([["Acessos à oferta",par.acessos||0],["Cliques no WhatsApp comercial",par.cliques_whatsapp||0],["Acessos à vitrine de parceiros",par.acessos_lista||0],["Cliques em parceiros",par.cliques_parceiro||0]])}
   </section>
  </div>`;
 }
-function strategicInsights(summary={},previous={},series=[],content=[],searches=[],eng={},horariosPico={}){
- const views=Number(summary.visualizacoes||0)+Number(summary.visualizacoes_app||0),prevViews=Number(previous.visualizacoes||0)+Number(previous.visualizacoes_app||0);
- const useful=Number(summary.whatsapp||0)+Number(summary.externos||0)+Number(summary.cliques_conteudo||0)+Number(summary.acoes_app||0);
- const avg=Math.round(views/Math.max(series.length,1)),best=[...series].sort((a,b)=>Number(b.visualizacoes||0)-Number(a.visualizacoes||0))[0];
- const peakH=[...(horariosPico?.horas||[])].sort((a,b)=>Number(b.total||0)-Number(a.total||0))[0];
+function strategicInsights({scope="all",summary={},previous={},fullSeries=[],content=[],searches=[],eng={},horariosPico={},appStats={}}){
+ if(scope==="app"){
+  const prev=appStats.previous||{};
+  const views=Number(appStats.views||0),prevViews=Number(prev.views||0);
+  const opens=Number(appStats.opens||0),actions=Number(appStats.commercialActions||0);
+  const peakH=[...(horariosPico?.horas||[])].sort((a,b)=>Number(b.app||0)-Number(a.app||0))[0];
+  const delivery=appStats.recipients?Math.round((appStats.accepted/appStats.recipients)*100):0;
+  const items=[
+   views>=prevViews?["App em crescimento",`Os conteúdos vistos no Viva Urânia variaram ${variation(views,prevViews)} frente ao período anterior.`]:["Ritmo do aplicativo",`Os conteúdos vistos no Viva Urânia ficaram ${variation(views,prevViews)} versus o período anterior.`],
+   ["Aberturas e retenção",`${fmt(opens)} aberturas registradas em ${fmt(appStats.activeVisitors||0)} dispositivos ativos (${fmt(appStats.activeSignedAccounts||0)} contas logadas).`],
+   peakH?.app?["Melhor horário no App",`O pico de uso no app foi às ${String(peakH.hora).padStart(2,"0")}h (${fmt(peakH.app)} interações) — excelente janela para disparar push.`]:["Janela de push","Ainda não há volume suficiente por hora para definir o pico do aplicativo."],
+   actions?["Intenção comercial no App",`${fmt(actions)} cliques diretos em WhatsApp, telefone e rotas de empresas dentro do aplicativo.`]:["Vitrine de empresas","Sem cliques comerciais no app neste período — destaque empresas parceiras nas notificações."],
+   appStats.zeroSearchCount?["Demanda não atendida",`${fmt(appStats.zeroSearchCount)} buscas sem resultado no app (ex.: "${appStats.zeroSearches?.[0]?.label||""}") indicam conteúdos ou empresas para cadastrar.`]:["Buscas do App",appStats.topSearches?.[0]?`"${appStats.topSearches[0].label}" liderou as pesquisas dentro do aplicativo.`:"Sem buscas registradas no aplicativo no período."],
+   appStats.sent?["Notificações Push",`${fmt(appStats.sent)} campanha(s) enviada(s) com ${delivery}% de entrega e ${fmt(appStats.clicks||0)} clique(s).`]:["Push disponível",`${fmt(appStats.ativos||0)} aparelhos estão prontos para receber notificações push.`]
+  ];
+  return items.map(([title,text])=>`<article><strong>${esc(title)}</strong><p>${esc(text)}</p></article>`).join("");
+ }
+ const isSite=scope==="site";
+ const views=isSite?Number(summary.visualizacoes||0):Number(summary.visualizacoes||0)+Number(summary.visualizacoes_app||0);
+ const prevViews=isSite?Number(previous.visualizacoes||0):Number(previous.visualizacoes||0)+Number(previous.visualizacoes_app||0);
+ const usefulSite=Number(summary.whatsapp||0)+Number(summary.externos||0)+Number(summary.cliques_conteudo||0);
+ const useful=isSite?usefulSite:usefulSite+Number(summary.acoes_app||0);
+ const avg=Math.round(views/Math.max(fullSeries.length,1));
+ const field=isSite?"site":"total";
+ const best=[...fullSeries].sort((a,b)=>Number(b[field]||0)-Number(a[field]||0))[0];
+ const peakH=[...(horariosPico?.horas||[])].sort((a,b)=>Number(b[field]||0)-Number(a[field]||0))[0];
+ const channelText=isSite?"no site":"(Site + App)";
  const items=[
-  views>=prevViews?["Audiência em alta",`As visualizações totais (Site + App) variaram ${variation(views,prevViews)} em relação ao período anterior.`]:["Atenção ao alcance",`As visualizações totais (Site + App) ficaram ${variation(views,prevViews)} versus o período anterior.`],
-  ["Média diária",`${fmt(avg)} visualizações por dia (${fmt(summary.visualizacoes||0)} site · ${fmt(summary.visualizacoes_app||0)} app).`],
+  views>=prevViews?["Audiência em alta",`As visualizações ${channelText} variaram ${variation(views,prevViews)} em relação ao período anterior.`]:["Atenção ao alcance",`As visualizações ${channelText} ficaram ${variation(views,prevViews)} versus o período anterior.`],
+  ["Média diária",isSite?`${fmt(avg)} visualizações por dia no site euamourania.com.br.`:`${fmt(avg)} visualizações por dia (${fmt(summary.visualizacoes||0)} site · ${fmt(summary.visualizacoes_app||0)} app).`],
   Number(eng?.amostras||0)>0?["Qualidade da leitura",`Tempo médio ativo de ${fmtDuration(eng.tempo_medio_seg)} com ${eng.scroll_medio_pct||0}% de rolagem média e ${eng.taxa_leitura_qualificada_pct||0}% de leitura qualificada nas matérias.`]:["Tempo de leitura ativo","A medição de tempo ativo e profundidade de rolagem já está ativa e preenche conforme chegam novas visitas."],
-  peakH?.total?["Melhor horário",`O pico de audiência foi às ${String(peakH.hora).padStart(2,"0")}h (${fmt(peakH.total)} visualizações) — ótimo horário para publicar e disparar push.`]:best?.visualizacoes?["Melhor dia",`${best.dia.split("-").reverse().join("/")} concentrou ${fmt(best.visualizacoes)} visualizações.`]:["Sem pico definido","Ainda não há volume suficiente para identificar um melhor horário."],
-  useful?["Ações comerciais e úteis",`${fmt(useful)} cliques somando Site e App indicam intenção real do público.`]:["Oportunidade","Poucos cliques úteis; vale reforçar chamadas para WhatsApp, guia e links."],
+  Number(peakH?.[field]||0)>0?["Melhor horário",`O pico de audiência ${channelText} foi às ${String(peakH.hora).padStart(2,"0")}h (${fmt(peakH[field])} visualizações).`]:Number(best?.[field]||0)?["Melhor dia",`${best.fullLabel} concentrou ${fmt(best[field])} visualizações.`]:["Sem pico definido","Ainda não há volume suficiente para identificar um melhor horário."],
+  useful?["Ações comerciais e úteis",`${fmt(useful)} cliques ${channelText} indicam intenção real do público.`]:["Oportunidade","Poucos cliques úteis; vale reforçar chamadas para WhatsApp, guia e links."],
   searches?.length?["Busca interna",`"${searches[0].termo}" foi o termo mais pesquisado no portal.`]:content?.[0]?["Conteúdo líder",`${content[0].nome} puxou o ranking de conteúdos.`]:["Conteúdo líder","Ainda não há conteúdo destacado no período."]
  ];
  return items.map(([title,text])=>`<article><strong>${esc(title)}</strong><p>${esc(text)}</p></article>`).join("");
+}
+function scopeBarHtml(scope,siteViews,appViews){
+ const totalViews=Number(siteViews||0)+Number(appViews||0);
+ const items=[
+  ["all","Unificado (Site + App)","Tudo consolidado com comparativo",totalViews,"all"],
+  ["site","Somente Site","euamourania.com.br isolado",siteViews,"site"],
+  ["app","Somente App","Viva Urânia isolado",appViews,"app"]
+ ];
+ return`<div class="audience-scope-bar" id="audience-scope-bar" role="tablist" aria-label="Canal de visualização da audiência">
+  ${items.map(([id,title,sub,count,icon])=>`<button type="button" class="audience-scope-btn is-${id} ${scope===id?"active":""}" data-audience-scope="${id}" role="tab" aria-selected="${scope===id?"true":"false"}">
+   <span class="audience-scope-icon">${ICONS[icon]||""}</span>
+   <span class="audience-scope-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>
+   <span class="audience-scope-count">${fmt(count)}</span>
+  </button>`).join("")}
+ </div>`;
+}
+function renderAppScopePanels(data,appStats,periodLabel,activeTab,tabPanel){
+ const prev=appStats?.previous||{};
+ const appNews=scopedNewsList("app");
+ const appNewsCats=[...new Set(appNews.map(item=>item.categoria_nome||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+ const appType=getChartType("main","area");
+ const appMetric=getAppMetric();
+ const delivery=appStats.recipients?Math.round((appStats.accepted/appStats.recipients)*100):0;
+ const pushCtr=appStats.accepted?`${((appStats.clicks/appStats.accepted)*100).toFixed(1).replace(".",",")}%`:"—";
+ if(!appStats?.available){
+  return tabPanel("overview",`<section class="panel wide app-audience-panel unavailable"><header class="panel-header"><div><h2>App Viva Urânia</h2><p>Os dados do aplicativo ficam separados dos eventos do site.</p></div></header><div class="empty-state">${esc(appStats?.error||"Dados do aplicativo indisponíveis no momento.")}</div></section>`);
+ }
+ return`
+  ${tabPanel("overview",`
+   <section class="panel audience-chart-panel audience-chart-feature">
+    <header class="panel-header">
+     <div><h2>Evolução diária · App Viva Urânia</h2><p>${esc(periodLabel)} — alterne entre Conteúdos vistos, Aberturas e Ações úteis, no formato de Área, Linha ou Barras.</p></div>
+     ${chartControlsHtml("main",appType,{metrics:[["views","Conteúdos"],["opens","Aberturas"],["actions","Ações úteis"]],activeMetric:appMetric,showAvg:getChartShowAvg(),showValues:getChartShowValues(data.periodDays)})}
+    </header>
+    <div id="audience-main-chart">${renderAppChartBody("main")}</div>
+   </section>
+   ${peakHoursPanel(data.horarios_pico,"app")}
+   <div class="audience-overview-grid">
+    <section class="panel">
+     <header class="panel-header"><div><h2>Engajamento no aplicativo</h2><p>Interações exclusivas dos usuários dentro do Viva Urânia.</p></div></header>
+     <div class="app-audience-grid is-compact">
+      <article><span>Sessões</span><strong>${fmt(appStats.sessions)}</strong><small>No período ${appTrendBadge(appStats.sessions,prev.sessions)}</small></article>
+      <article><span>Favoritos salvos</span><strong>${fmt(appStats.favorites)}</strong><small>${fmt(appStats.favoriteRemovals)} removidos ${appTrendBadge(appStats.favorites,prev.favorites)}</small></article>
+      <article><span>Buscas no App</span><strong>${fmt(appStats.searchCount)}</strong><small>${fmt(appStats.zeroSearchCount)} sem resultado ${appTrendBadge(appStats.searchCount,prev.searches)}</small></article>
+      <article><span>Compartilhamentos</span><strong>${fmt(appStats.shareCount)}</strong><small>Por usuários ${appTrendBadge(appStats.shareCount,prev.shares)}</small></article>
+      <article><span>Guia Inteligente</span><strong>${fmt(appStats.aiQuestions)}</strong><small>${fmt(appStats.aiItineraries)} roteiro(s) ${appTrendBadge(appStats.aiQuestions,prev.aiQuestions)}</small></article>
+      <article><span>Telefones úteis</span><strong>${fmt(appStats.usefulPhoneActions)}</strong><small>Ligações/WhatsApp ${appTrendBadge(appStats.usefulPhoneActions,prev.usefulPhoneActions)}</small></article>
+     </div>
+    </section>
+    <section class="panel audience-intel-panel"><header class="panel-header"><div><h2>O que merece atenção</h2><p>Diagnóstico exclusivo do aplicativo.</p></div></header><div class="audience-insights">${strategicInsights({scope:"app",horariosPico:data.horarios_pico,appStats})}</div></section>
+   </div>
+  `)}
+  ${tabPanel("content",`<div class="audience-split-grid">
+   <section class="panel wide">
+    <header class="panel-header"><div><h2>Notícias lidas no App Viva Urânia</h2><p>Leituras registradas exclusivamente no aplicativo durante o período.</p></div></header>
+    <div class="audience-table-tools"><input type="search" id="audience-news-search" placeholder="Filtrar matéria por título…"><select id="audience-news-category"><option value="">Todas as categorias</option>${appNewsCats.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}</select></div>
+    <div id="audience-news-table" style="margin-top:.65rem">${audienceTable(["#","Matéria","Categoria","Leituras no App",""],newsTableRows(appNews,"","","app"),"Sem notícias lidas no app neste período.")}</div>
+   </section>
+   <section class="panel"><header class="panel-header"><h2>Visualizações por módulo</h2></header>${appRank(appStats.viewsByType,10)}</section>
+   <section class="panel"><header class="panel-header"><h2>Telas mais abertas</h2></header>${appRank(appStats.screens,10)}</section>
+   <section class="panel"><header class="panel-header"><h2>Buscas no App</h2></header>${appRank(appStats.topSearches,10)}</section>
+   <section class="panel"><header class="panel-header"><h2>Buscas sem resultado</h2></header>${appRank(appStats.zeroSearches,10)}</section>
+   <section class="panel"><header class="panel-header"><h2>Compartilhamentos</h2></header>${appRank(appStats.shareTypes,8)}</section>
+   <section class="panel"><header class="panel-header"><h2>Telefones úteis acionados</h2></header>${appRank(appStats.usefulContacts,8)}</section>
+  </div>`)}
+  ${tabPanel("commercial",`<div class="audience-split-grid">
+   <section class="panel wide">
+    <header class="panel-header"><div><h2>Empresas no App Viva Urânia</h2><p>Impressões em vitrines, visitas ao perfil e cliques em WhatsApp, ligações e rotas exclusivamente no aplicativo.</p></div></header>
+    <div class="audience-table-tools"><input type="search" id="audience-company-search" placeholder="Filtrar empresa pelo nome…"></div>
+    <div id="audience-commercial-table" style="margin-top:.65rem">${audienceTable(["#","Empresa","Impressões","Perfis","WhatsApp","Ligações","Rotas","Ações"],companyPerformanceRows(appStats.companies||[]),"Sem interações de empresas no app neste período.")}</div>
+   </section>
+  </div>`)}
+  ${tabPanel("push",`<div class="audience-split-grid">
+   <section class="panel wide">
+    <header class="panel-header"><div><h2>Contas, dispositivos e notificações Push</h2><p>Base instalada, distribuição Android/iPhone e desempenho das campanhas enviadas.</p></div></header>
+    <div class="audience-mini-kpis">
+     <article><span>Contas criadas (total)</span><strong>${fmt(appStats.accountsTotal)}</strong></article>
+     <article><span>Aparelhos c/ push</span><strong>${fmt(appStats.ativos)}</strong></article>
+     <article><span>Push enviados</span><strong>${fmt(appStats.sent)}</strong></article>
+     <article><span>Entrega / CTR</span><strong>${delivery}% · ${pushCtr}</strong></article>
+    </div>
+    <div style="margin-top:1rem">${renderPlatformBar(appStats.platforms?.android,appStats.platforms?.ios)}</div>
+   </section>
+   <section class="panel"><header class="panel-header"><h2>Versões do aplicativo</h2></header>${appRank(appStats.versions,10)}</section>
+   <section class="panel"><header class="panel-header"><h2>Campanhas push recentes</h2></header>${(appStats.notifications||[]).slice(0,8).map((item,index)=>`<div class="audience-rank-row"><span>${index+1}</span><div><strong>${esc(item.titulo)}</strong><small>${esc(appStatusLabel(item.status))} · ${esc(item.plataforma)} · ${fmt(item.cliques||0)} clique(s)</small></div><small>${fmt(item.total_aceitos||0)} aceitos</small></div>`).join("")||'<div class="empty-state compact">Sem push enviado no período.</div>'}</section>
+  </div>`)}
+ `;
+}
+function renderAudienceView(){
+ if(!audienceData)return;
+ const data=audienceData;
+ const scope=getAudienceScope();
+ const summary=data.resumo||{},previous=data.anterior||{},eng=data.engajamento||{},engPrev=eng.anterior||{};
+ const appStats=data.app||{},appPrev=appStats.previous||{};
+ const newsStats=data.noticias_consolidadas||{total:0,site:0,app:0,ranking:[]};
+ const siteViews=Number(summary.visualizacoes||0),appViews=Number(summary.visualizacoes_app||0);
+ const prevSiteViews=Number(previous.visualizacoes||0),prevAppViews=Number(previous.visualizacoes_app||0);
+ const totalViews=siteViews+appViews,prevTotalViews=prevSiteViews+prevAppViews;
+ const siteSessions=Number(summary.visitantes||0),appSessions=Number(summary.visitantes_app||0);
+ const totalSessions=siteSessions+appSessions,prevTotalSessions=Number(previous.visitantes||0)+Number(previous.visitantes_app||0);
+ const usefulClicksSite=Number(summary.whatsapp||0)+Number(summary.externos||0)+Number(summary.cliques_conteudo||0);
+ const prevUsefulSite=Number(previous.whatsapp||0)+Number(previous.externos||0)+Number(previous.cliques_conteudo||0);
+ const usefulClicksTotal=usefulClicksSite+Number(summary.acoes_app||0);
+ const previousUsefulClicks=prevUsefulSite+Number(previous.acoes_app||0);
+ const hasEng=Number(eng.amostras||0)>0;
+ const previousNewsTotal=Number(data.previousNewsTotal||0);
+ const previousNewsSite=Number(previous.noticias_site??previousNewsTotal);
+ const isCustomRange=Boolean(data.customStart&&data.customEnd);
+ const periodLabel=isCustomRange?`${data.startString.split("-").reverse().join("/")} a ${data.endString.split("-").reverse().join("/")}`:`Últimos ${data.periodDays} dias`;
+
+ const scopedNews=scopedNewsList(scope);
+ const scopedResources=(data.recursos||[]).filter(item=>item.tipo!=="noticia").map(item=>{
+  if(scope==="site"){const v=Number(item.site??item.total??0);return{...item,total:v};}
+  if(scope==="app"){const v=Number(item.app||0);return{...item,total:v};}
+  return item;
+ }).filter(item=>Number(item.total||0)>0);
+ const content=[...scopedNews,...scopedResources]
+  .filter(item=>["noticia","guia","evento","evento_principal","evento_edicao","turismo","iniciativa","link"].includes(item.tipo))
+  .sort((a,b)=>Number(b.total||0)-Number(a.total||0)).slice(0,12);
+ const localServices=content.filter(item=>item.tipo!=="noticia").slice(0,8);
+ const contentTotal=content.reduce((sum,item)=>sum+Number(item.total||0),0);
+ const newsCategories=[...new Set(scopedNews.map(item=>item.categoria_nome||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+
+ let strategicMetrics=[];
+ if(scope==="site"){
+  strategicMetrics=[
+   ["Visualizações no site",siteViews,variation(siteViews,prevSiteViews),"Páginas vistas em euamourania.com.br"],
+   ["Sessões no site",siteSessions,variation(siteSessions,Number(previous.visitantes||0)),"Visitantes ativos no site no período"],
+   ["Notícias lidas no site",Number(newsStats.site||0),variation(Number(newsStats.site||0),previousNewsSite),"Leituras exclusivas no portal web"],
+   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Coletando…",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Acumula conforme chegam novas visitas"],
+   ["Ações úteis no site",usefulClicksSite,variation(usefulClicksSite,prevUsefulSite),`WhatsApp: ${fmt(summary.whatsapp||0)} · Links: ${fmt(summary.externos||0)}`],
+   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Coletando…",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
+  ];
+ }else if(scope==="app"){
+  strategicMetrics=[
+   ["Aberturas do app",Number(appStats.opens||0),variation(Number(appStats.opens||0),Number(appPrev.opens||0)),`Sessões: ${fmt(appStats.sessions||0)} no período`],
+   ["Conteúdos vistos no app",Number(appStats.views||0),variation(Number(appStats.views||0),Number(appPrev.views||0)),"Empresas, notícias, turismo e eventos"],
+   ["Dispositivos ativos",Number(appStats.activeVisitors||0),variation(Number(appStats.activeVisitors||0),Number(appPrev.activeDevices||0)),`${fmt(appStats.ativos||0)} aparelhos com push ativo`],
+   ["Notícias lidas no app",Number(newsStats.app||0),variation(Number(newsStats.app||0),Number(previous.noticias_app||0)),"Leituras feitas dentro do Viva Urânia"],
+   ["Ações comerciais no app",Number(appStats.commercialActions||0),variation(Number(appStats.commercialActions||0),Number(appPrev.commercialActions||0)),"WhatsApp, ligações e rotas no guia"],
+   ["Contas ativas",Number(appStats.activeSignedAccounts||0),variation(Number(appStats.activeSignedAccounts||0),Number(appPrev.activeSignedAccounts||0)),`${fmt(appStats.accountsCreated||0)} nova(s) · ${fmt(appStats.accountsTotal||0)} total`]
+  ];
+ }else{
+  const newsChannelNote=data.hasServerNews?`Site: ${fmt(newsStats.site||0)} · App: ${fmt(newsStats.app||0)}`:"Leituras consolidadas por URL e ID da matéria";
+  strategicMetrics=[
+   ["Visualizações (Site + App)",totalViews,variation(totalViews,prevTotalViews),`Site: ${fmt(siteViews)} · App: ${fmt(appViews)}`],
+   ["Sessões totais",totalSessions,variation(totalSessions,prevTotalSessions),`Site: ${fmt(siteSessions)} · App: ${fmt(appSessions)}`],
+   ["Notícias lidas",summary.noticias||0,variation(summary.noticias||0,previousNewsTotal),newsChannelNote],
+   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Coletando…",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Acumula a cada visita"],
+   ["Ações úteis (Site + App)",usefulClicksTotal,variation(usefulClicksTotal,previousUsefulClicks),`Site: ${fmt(usefulClicksSite)} · App: ${fmt(summary.acoes_app||0)}`],
+   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Coletando…",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
+  ];
+ }
+
+ const tabsByScope={
+  all:[["overview","Visão geral"],["content","Conteúdo"],["commercial","Comercial"],["acquisition","Aquisição"],["app","Viva Urânia"],["google","Google"],["ads","Publicidade"]],
+  site:[["overview","Visão geral"],["content","Conteúdo"],["commercial","Comercial"],["acquisition","Aquisição"],["google","Google"],["ads","Publicidade"]],
+  app:[["overview","Visão geral"],["content","Conteúdo e telas"],["commercial","Empresas"],["push","Push e dispositivos"]]
+ };
+ const availableTabs=tabsByScope[scope];
+ const validIds=availableTabs.map(([id])=>id);
+ const savedTab=sessionStorage.getItem(`audience-tab-${scope}`)||sessionStorage.getItem("audience-tab")||"overview";
+ const activeTab=validIds.includes(savedTab)?savedTab:"overview";
+ const tabButton=(id,label)=>`<button type="button" class="${activeTab===id?"active":""}" data-audience-tab-button="${id}" role="tab" aria-selected="${activeTab===id?"true":"false"}">${label}</button>`;
+ const tabPanel=(id,html)=>`<section class="audience-tab-panel ${activeTab===id?"active":""}" data-audience-tab="${id}" role="tabpanel">${html}</section>`;
+
+ const adsRows=data.adsRows||[],adsImpressions=adsRows.reduce((sum,item)=>sum+Number(item.impressoes||0),0),adsClicks=adsRows.reduce((sum,item)=>sum+Number(item.cliques||0),0);
+ const adsCtr=adsImpressions?`${((adsClicks/adsImpressions)*100).toFixed(1).replace(".",",")}%`:"0%";
+ const mainType=getChartType("main","area");
+ const rawMode=sessionStorage.getItem("audience-chart-mode")||"compare";
+ const activeChartMode=["compare","total","site","app"].includes(rawMode)?rawMode:"compare";
+
+ const subtitleByScope={
+  all:"Visão consolidada do portal e do aplicativo Viva Urânia — alterne abaixo para isolar apenas o Site ou apenas o App.",
+  site:"Exibindo exclusivamente os dados do site euamourania.com.br (sem somar eventos do aplicativo).",
+  app:"Exibindo exclusivamente os dados do aplicativo Viva Urânia (aberturas, telas, empresas, buscas e push)."
+ };
+
+ const panelsHtml=scope==="app"
+  ?renderAppScopePanels(data,appStats,periodLabel,activeTab,tabPanel)
+  :`
+   ${tabPanel("overview",`${scope==="all"?goalsPanel(data.goals):""}
+   <section class="panel audience-chart-panel audience-chart-feature">
+    <header class="panel-header">
+     <div><h2>${scope==="site"?"Evolução diária · Somente Site":"Evolução diária"}</h2><p>${esc(periodLabel)} — ${scope==="site"?"movimento exclusivo do site em Área, Linha ou Barras.":"compare Site vs App lado a lado ou escolha o formato de Área, Linha ou Barras."}</p></div>
+     ${chartControlsHtml("main",mainType,{
+      modes:scope==="all"?[["compare","Site vs App"],["total","Total"],["site","Site"],["app","App"]]:null,
+      activeMode:activeChartMode,
+      showAvg:getChartShowAvg(),
+      showValues:getChartShowValues(data.periodDays)
+     })}
+    </header>
+    <div id="audience-main-chart">${renderMainChartBody(scope)}</div>
+   </section>
+   ${scope==="all"?`<section class="panel audience-split-panel">
+    <header class="panel-header"><div><h2>Participação por canal · Site vs App</h2><p>Veja exatamente quanto vem do site e quanto vem do aplicativo Viva Urânia — clique em um canal para isolá-lo.</p></div></header>
+    ${renderChannelDonut({siteViews,appViews,siteSessions,appSessions,siteNews:newsStats.site||0,appNews:newsStats.app||0,siteActions:usefulClicksSite,appActions:Number(summary.acoes_app||0)})}
+   </section>`:""}
+   <div class="audience-overview-grid">
+    <section class="panel audience-ranking-panel"><header class="panel-header"><div><h2>${scope==="site"?"Ranking estratégico (Site)":"Ranking estratégico"}</h2><p>${scope==="site"?"Conteúdos, empresas, turismo e eventos com maior movimento no site.":"Conteúdos, empresas, turismo e eventos com maior movimento no período."}</p></div></header>${audienceTable(["#","Conteúdo","Tipo","Interações","Participação",""],contentRows(content,contentTotal,8),"Sem conteúdos com interação no período.")}</section>
+    <section class="panel audience-intel-panel"><header class="panel-header"><div><h2>O que merece atenção</h2><p>${scope==="site"?"Leitura rápida exclusiva do site.":"Leitura rápida consolidada."}</p></div></header><div class="audience-insights">${strategicInsights({scope,summary,previous,fullSeries:data.fullDailySeries||[],content,searches:data.buscas||[],eng,horariosPico:data.horarios_pico})}</div></section>
+   </div>`)}
+   ${tabPanel("content",`<div class="audience-split-grid">
+    <section class="panel wide"><header class="panel-header"><div><h2>${scope==="site"?"Notícias lidas no site":"Notícias lidas (Site + App)"}</h2><p>${scope==="site"?"Leituras no site, tempo médio ativo e profundidade de rolagem por matéria.":"Leituras consolidadas, tempo médio ativo e profundidade de rolagem por matéria."}</p></div></header><div class="audience-table-tools"><input type="search" id="audience-news-search" placeholder="Filtrar matéria por título…"><select id="audience-news-category"><option value="">Todas as categorias</option>${newsCategories.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}</select></div><div id="audience-news-table" style="margin-top:.65rem">${audienceTable(["#","Matéria","Categoria","Leituras","Tempo médio","Leitura %",""],newsTableRows(scopedNews,"","",scope),"Sem notícias no período.")}</div></section>
+    <section class="panel"><header class="panel-header"><div><h2>Desempenho por categoria editorial</h2><p>Total e média de leituras por matéria em cada editoria${scope==="site"?" (somente site)":""}.</p></div></header>${audienceTable(["#","Categoria","Matérias","Leituras","Média/mat.","Tempo"],categoryNewsRows(data.categorias_noticias||[],scope),"Sem categorias no período.")}</section>
+    <section class="panel"><header class="panel-header"><div><h2>Guia, turismo, eventos e iniciativas</h2><p>Interações locais fora das notícias${scope==="site"?" (somente site)":" (Site + App)"}.</p></div></header>${audienceTable(["#","Conteúdo","Interações"],simpleRows(localServices,"nome","total",10),"Sem interações locais no período.")}</section>
+   </div>`)}
+   ${tabPanel("commercial",commercialPanels(data.comercial||{},scope))}
+   ${tabPanel("acquisition",`<div class="audience-split-grid">
+    ${peakHoursPanel(data.horarios_pico,scope)}
+    <section class="panel"><header class="panel-header"><h2>Páginas mais acessadas (Site)</h2></header>${audienceTable(["#","Página","Acessos"],simpleRows(data.paginas,"pagina","total",12),"Sem páginas no período.")}</section>
+    <section class="panel"><header class="panel-header"><h2>Origem dos acessos (Site)</h2></header>${barRows(data.origens,"origem","total",8)}</section>
+    <section class="panel"><header class="panel-header"><h2>Dispositivos (Site)</h2></header>${barRows(data.dispositivos,"dispositivo","total",6)}</section>
+    <section class="panel"><header class="panel-header"><h2>Buscas internas (Site)</h2></header>${audienceTable(["#","Termo pesquisado","Buscas"],simpleRows(data.buscas,"termo","total",10),"Sem buscas no período.")}</section>
+   </div>`)}
+   ${scope==="all"?tabPanel("app",`<div class="audience-split-grid app-tab">${appPanels(appStats)}</div>`):""}
+   ${tabPanel("google",`<div class="audience-split-grid google-tab">${googlePanels(data.google)}</div>`)}
+   ${tabPanel("ads",`<div class="audience-mini-kpis"><article><span>Impressões</span><strong>${fmt(adsImpressions)}</strong></article><article><span>Cliques</span><strong>${fmt(adsClicks)}</strong></article><article><span>CTR médio</span><strong>${adsCtr}</strong></article><article><span>Campanhas</span><strong>${fmt(adsRows.length)}</strong></article></div><section class="panel"><header class="panel-header"><div><h2>Campanhas publicitárias</h2><p>Desempenho dos anúncios internos do site no período.</p></div></header>${audienceTable(["#","Campanha","Impressões","Cliques","CTR"],adsRows.slice(0,12).map((item,index)=>`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis">${esc(item.nome||"Campanha")}</strong></td><td>${fmt(item.impressoes)}</td><td>${fmt(item.cliques)}</td><td>${item.ctr||0}%</td></tr>`),"Sem campanhas no período.")}</section>`)}
+  `;
+
+ app.innerHTML=`<section class="audience-page-head">
+  <div><h2>Central de audiência</h2><p>${esc(subtitleByScope[scope])}</p></div>
+  <div class="audience-filters">
+   <label><span>Período</span><select id="audience-period"><option value="7" ${!isCustomRange&&data.periodDays===7?"selected":""}>7 dias</option><option value="30" ${!isCustomRange&&data.periodDays===30?"selected":""}>30 dias</option><option value="90" ${!isCustomRange&&data.periodDays===90?"selected":""}>90 dias</option><option value="custom" ${isCustomRange?"selected":""}>Personalizado</option></select></label>
+   <label data-custom-date ${isCustomRange?"":"hidden"}><span>Início</span><input id="audience-start" type="date" value="${esc(data.startString)}"></label>
+   <label data-custom-date ${isCustomRange?"":"hidden"}><span>Fim</span><input id="audience-end" type="date" value="${esc(data.endString)}"></label>
+   <div class="audience-filter-actions"><button class="admin-button secondary" id="audience-apply">Aplicar</button><button class="admin-button secondary" id="audience-export">Exportar CSV</button></div>
+  </div>
+ </section>
+ ${scopeBarHtml(scope,siteViews,appViews)}
+ <div class="audience-kpi-grid is-scope-${scope}">${strategicMetrics.map(metricKpi).join("")}</div>
+ <nav class="audience-tabs" role="tablist" aria-label="Seções da audiência">
+  ${availableTabs.map(([id,label])=>tabButton(id,label)).join("")}
+ </nav>
+ <div class="audience-tab-panels">${panelsHtml}</div>`;
 }
 async function renderAudience(days=30,customStart=null,customEnd=null){
  const ticket = ++audienceRequest;
@@ -661,92 +1124,28 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
   let newsStats=hasServerNews
    ? {total:Number(data.noticias_consolidado.total||0),site:Number(data.noticias_consolidado.site||0),app:Number(data.noticias_consolidado.app||0),ranking:data.noticias_consolidado.ranking||[]}
    : await consolidatedNewsAudience(startString,endString);
-  let previousNews=hasServerNews
+  let previousNewsTotal=hasServerNews
    ? Number(data.anterior?.noticias||0)
    : Number((await consolidatedNewsAudience(previousStartString,previousEndString)).total||0);
   data.recursos=await resourceNames(hasServerNews?(data.recursos||[]):(await mergeNewsPageViews(data.recursos||[],data.paginas||[])));
   data.resumo={...(data.resumo||{}),noticias:newsStats.total};
   if (ticket !== audienceRequest) return;
-  audienceData={...data,app:appStats,noticias_consolidadas:newsStats,goals:goalsRes,startString,endString,periodDays,customStart,customEnd};
-  const summary=data.resumo||{},previous=data.anterior||{},eng=data.engajamento||{},engPrev=eng.anterior||{};
-  const totalViews=Number(summary.visualizacoes||0)+Number(summary.visualizacoes_app||0);
-  const prevTotalViews=Number(previous.visualizacoes||0)+Number(previous.visualizacoes_app||0);
-  const totalSessions=Number(summary.visitantes||0)+Number(summary.visitantes_app||0);
-  const prevTotalSessions=Number(previous.visitantes||0)+Number(previous.visitantes_app||0);
-  const usefulClicksSite=Number(summary.whatsapp||0)+Number(summary.externos||0)+Number(summary.cliques_conteudo||0);
-  const usefulClicksTotal=usefulClicksSite+Number(summary.acoes_app||0);
-  const previousUsefulClicks=Number(previous.whatsapp||0)+Number(previous.externos||0)+Number(previous.cliques_conteudo||0)+Number(previous.acoes_app||0);
-  const isCustomRange=Boolean(customStart&&customEnd);
-  const content=[...(newsStats.ranking||[]),...(data.recursos||[]).filter(item=>item.tipo!=="noticia")].filter(item=>["noticia","guia","evento","evento_principal","evento_edicao","turismo","iniciativa","link"].includes(item.tipo)).sort((a,b)=>Number(b.total||0)-Number(a.total||0)).slice(0,12);
-  const chartMode=sessionStorage.getItem("audience-chart-mode")||"total";
+  const fullDailySeries=buildDailySeries(startString,endString,data.serie);
+  const appDailySeries=buildAppDailySeries(startString,endString,appStats?.daily||[]);
+  const gaDailySeries=(google?.ga4?.daily||[]).map(item=>({
+   dia:item.date,label:fmtShortDay(item.date),fullLabel:fmtFullDay(item.date),visualizacoes:Number(item.screenPageViews||0)
+  }));
   const seriesByMode={
    total:completeDailySeries(startString,endString,data.serie,"total"),
    site:completeDailySeries(startString,endString,data.serie,"visualizacoes"),
    app:completeDailySeries(startString,endString,data.serie,"app")
   };
-  const activeSeries=seriesByMode[chartMode]||seriesByMode.total;
-  audienceData.seriesByMode=seriesByMode;
-  const newsChannelNote=hasServerNews?`Site: ${fmt(newsStats.site||0)} · App: ${fmt(newsStats.app||0)}`:"Leituras consolidadas por URL e ID da matéria";
-  const hasEng=Number(eng.amostras||0)>0;
-  const strategicMetrics=[
-   ["Visualizações (Site + App)",totalViews,variation(totalViews,prevTotalViews),`Site: ${fmt(summary.visualizacoes||0)} · App: ${fmt(summary.visualizacoes_app||0)}`],
-   ["Sessões totais",totalSessions,variation(totalSessions,prevTotalSessions),`Site: ${fmt(summary.visitantes||0)} · App: ${fmt(summary.visitantes_app||0)}`],
-   ["Notícias lidas",summary.noticias||0,variation(summary.noticias||0,previousNews),newsChannelNote],
-   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Coletando…",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem média ${eng.scroll_medio_pct||0}%`:"Acumula a cada visita a partir de hoje"],
-   ["Ações úteis (Site + App)",usefulClicksTotal,variation(usefulClicksTotal,previousUsefulClicks),`Site: ${fmt(usefulClicksSite)} · App: ${fmt(summary.acoes_app||0)}`],
-   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Coletando…",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
-  ];
-   const newsCategories=[...new Set((newsStats.ranking||[]).map(item=>item.categoria_nome||"Geral"))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
-   const localServices=content.filter(item=>item.tipo!=="noticia").slice(0,8),contentTotal=content.reduce((sum,item)=>sum+Number(item.total||0),0);
-   const adsRows=ads.data||[],adsImpressions=adsRows.reduce((sum,item)=>sum+Number(item.impressoes||0),0),adsClicks=adsRows.reduce((sum,item)=>sum+Number(item.cliques||0),0);
-   const adsCtr=adsImpressions?`${((adsClicks/adsImpressions)*100).toFixed(1).replace(".",",")}%`:"0%";
-   const savedTab=sessionStorage.getItem("audience-tab")||"overview",activeTab=["overview","content","commercial","acquisition","app","google","ads"].includes(savedTab)?savedTab:"overview";
-   const tabButton=(id,label)=>`<button type="button" class="${activeTab===id?"active":""}" data-audience-tab-button="${id}" role="tab" aria-selected="${activeTab===id?"true":"false"}">${label}</button>`;
-   const tabPanel=(id,html)=>`<section class="audience-tab-panel ${activeTab===id?"active":""}" data-audience-tab="${id}" role="tabpanel">${html}</section>`;
-   const periodLabel=isCustomRange?`${startString.split("-").reverse().join("/")} a ${endString.split("-").reverse().join("/")}`:`Últimos ${periodDays} dias`;
-   app.innerHTML=`<section class="audience-page-head">
-    <div><h2>Central de audiência</h2><p>Inteligência unificada de audiência, leitura, aquisição e conversão comercial no site e no aplicativo Viva Urânia.</p></div>
-    <div class="audience-filters">
-     <label><span>Período</span><select id="audience-period"><option value="7" ${!isCustomRange&&days===7?"selected":""}>7 dias</option><option value="30" ${!isCustomRange&&days===30?"selected":""}>30 dias</option><option value="90" ${!isCustomRange&&days===90?"selected":""}>90 dias</option><option value="custom" ${isCustomRange?"selected":""}>Personalizado</option></select></label>
-     <label data-custom-date ${isCustomRange?"":"hidden"}><span>Início</span><input id="audience-start" type="date" value="${isoDate(start)}"></label>
-     <label data-custom-date ${isCustomRange?"":"hidden"}><span>Fim</span><input id="audience-end" type="date" value="${isoDate(end)}"></label>
-     <div class="audience-filter-actions"><button class="admin-button secondary" id="audience-apply">Aplicar</button><button class="admin-button secondary" id="audience-export">Exportar CSV</button></div>
-    </div>
-   </section>
-   <div class="audience-kpi-grid">${strategicMetrics.map(metricKpi).join("")}</div>
-   <nav class="audience-tabs" role="tablist" aria-label="Seções da audiência">
-    ${tabButton("overview","Visão geral")}
-    ${tabButton("content","Conteúdo")}
-    ${tabButton("commercial","Comercial")}
-    ${tabButton("acquisition","Aquisição")}
-    ${tabButton("app","Viva Urânia")}
-    ${tabButton("google","Google")}
-    ${tabButton("ads","Publicidade")}
-   </nav>
-   <div class="audience-tab-panels">
-    ${tabPanel("overview",`${goalsPanel(goalsRes)}
-    <section class="panel audience-chart-panel audience-chart-feature"><header class="panel-header"><div><p class="eyebrow">${esc(periodLabel)}</p><h2>Evolução diária</h2><p>Compare o ritmo diário consolidado (Site + App) ou isole cada canal.</p></div><div class="audience-chart-modes" role="group" aria-label="Canal do gráfico">${[["total","Total"],["site","Site"],["app","App"]].map(([m,l])=>`<button type="button" class="${chartMode===m?"active":""}" data-chart-mode="${m}">${l}</button>`).join("")}</div></header><div id="audience-main-chart">${chart(activeSeries,periodDays<=10)}</div></section>
-    <div class="audience-overview-grid">
-     <section class="panel audience-ranking-panel"><header class="panel-header"><div><h2>Ranking estratégico</h2><p>Conteúdos, empresas, turismo e eventos com maior movimento no período.</p></div></header>${audienceTable(["#","Conteúdo","Tipo","Interações","Participação",""],contentRows(content,contentTotal,8),"Sem conteúdos com interação no período.")}</section>
-     <section class="panel audience-intel-panel"><header class="panel-header"><div><p class="eyebrow">Leitura rápida</p><h2>O que merece atenção</h2></div></header><div class="audience-insights">${strategicInsights(summary,previous,seriesByMode.total,content,data.buscas||[],eng,data.horarios_pico)}</div></section>
-    </div>`)}
-    ${tabPanel("content",`<div class="audience-split-grid">
-     <section class="panel wide"><header class="panel-header"><div><h2>Notícias lidas (Site + App)</h2><p>Leituras consolidadas, tempo médio ativo e profundidade de rolagem por matéria.</p></div></header><div class="audience-table-tools"><input type="search" id="audience-news-search" placeholder="Filtrar matéria por título…"><select id="audience-news-category"><option value="">Todas as categorias</option>${newsCategories.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}</select></div><div id="audience-news-table" style="margin-top:.65rem">${audienceTable(["#","Matéria","Categoria","Leituras","Tempo médio","Leitura %",""],newsTableRows(newsStats.ranking||[]),"Sem notícias no período.")}</div></section>
-     <section class="panel"><header class="panel-header"><div><h2>Desempenho por categoria editorial</h2><p>Total e média de leituras por matéria em cada editoria.</p></div></header>${audienceTable(["#","Categoria","Matérias","Leituras","Média/mat.","Tempo"],categoryNewsRows(data.categorias_noticias||[]),"Sem categorias no período.")}</section>
-     <section class="panel"><header class="panel-header"><div><h2>Guia, turismo, eventos e iniciativas</h2><p>Interações locais fora das notícias (Site + App).</p></div></header>${audienceTable(["#","Conteúdo","Interações"],simpleRows(localServices,"nome","total",10),"Sem interações locais no período.")}</section>
-    </div>`)}
-    ${tabPanel("commercial",commercialPanels(data.comercial||{}))}
-    ${tabPanel("acquisition",`<div class="audience-split-grid">
-     ${peakHoursPanel(data.horarios_pico)}
-     <section class="panel"><header class="panel-header"><h2>Páginas mais acessadas</h2></header>${audienceTable(["#","Página","Acessos"],simpleRows(data.paginas,"pagina","total",12),"Sem páginas no período.")}</section>
-     <section class="panel"><header class="panel-header"><h2>Origem dos acessos</h2></header>${barRows(data.origens,"origem","total",8)}</section>
-     <section class="panel"><header class="panel-header"><h2>Dispositivos</h2></header>${barRows(data.dispositivos,"dispositivo","total",6)}</section>
-     <section class="panel"><header class="panel-header"><h2>Buscas internas</h2></header>${audienceTable(["#","Termo pesquisado","Buscas"],simpleRows(data.buscas,"termo","total",10),"Sem buscas no período.")}</section>
-    </div>`)}
-    ${tabPanel("app",`<div class="audience-split-grid app-tab">${appPanels(appStats)}</div>`)}
-    ${tabPanel("google",`<div class="audience-split-grid google-tab">${googlePanels(google)}</div>`)}
-    ${tabPanel("ads",`<div class="audience-mini-kpis"><article><span>Impressões</span><strong>${fmt(adsImpressions)}</strong></article><article><span>Cliques</span><strong>${fmt(adsClicks)}</strong></article><article><span>CTR médio</span><strong>${adsCtr}</strong></article><article><span>Campanhas</span><strong>${fmt(adsRows.length)}</strong></article></div><section class="panel"><header class="panel-header"><div><h2>Campanhas publicitárias</h2><p>Desempenho dos anúncios internos no período.</p></div></header>${audienceTable(["#","Campanha","Impressões","Cliques","CTR"],adsRows.slice(0,12).map((item,index)=>`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis">${esc(item.nome||"Campanha")}</strong></td><td>${fmt(item.impressoes)}</td><td>${fmt(item.cliques)}</td><td>${item.ctr||0}%</td></tr>`),"Sem campanhas no período.")}</section>`)}
-   </div>`;
+  audienceData={
+   ...data,app:appStats,google,adsRows:ads.data||[],noticias_consolidadas:newsStats,goals:goalsRes,
+   hasServerNews,previousNewsTotal,fullDailySeries,appDailySeries,gaDailySeries,seriesByMode,
+   startString,endString,periodDays,customStart,customEnd
+  };
+  renderAudienceView();
  }catch(error){
   app.innerHTML=`<div class="admin-card empty-state"><strong>Não foi possível carregar a audiência</strong><p>${esc(error.message)}</p><p>Confirme se a migração de fluxo editorial e audiência foi executada no Supabase.</p></div>`;
  }
@@ -829,15 +1228,80 @@ async function decorateDashboard(){
  }catch{}
 }
 
+function refreshChartsAfterToggle(){
+ const scope=getAudienceScope();
+ const mainBox=document.getElementById("audience-main-chart");
+ if(mainBox)mainBox.innerHTML=renderMainChartBody(scope);
+ const appBox=document.getElementById("audience-app-chart");
+ if(appBox)appBox.innerHTML=renderAppChartBody("app");
+ const gaBox=document.getElementById("audience-ga4-chart");
+ if(gaBox)gaBox.innerHTML=renderGa4ChartBody();
+}
+
 function onClick(event){
  const button=event.target.closest("button");if(!button)return;
+ if(button.dataset.audienceScope){
+  const nextScope=button.dataset.audienceScope;
+  if(["all","site","app"].includes(nextScope)){
+   sessionStorage.setItem("audience-scope",nextScope);
+   renderAudienceView();
+  }
+  return;
+ }
  if(button.dataset.chartMode){
   const mode=button.dataset.chartMode;
   sessionStorage.setItem("audience-chart-mode",mode);
   document.querySelectorAll("[data-chart-mode]").forEach(item=>item.classList.toggle("active",item===button));
-  const series=audienceData?.seriesByMode?.[mode]||[];
   const box=document.getElementById("audience-main-chart");
-  if(box)box.innerHTML=chart(series,(audienceData?.periodDays||30)<=10);
+  if(box)box.innerHTML=renderMainChartBody(getAudienceScope());
+  return;
+ }
+ if(button.dataset.appMetric){
+  const metric=button.dataset.appMetric;
+  sessionStorage.setItem("audience-app-metric",metric);
+  document.querySelectorAll("[data-app-metric]").forEach(item=>item.classList.toggle("active",item.dataset.appMetric===metric));
+  const scope=getAudienceScope();
+  if(scope==="app"){
+   const mainBox=document.getElementById("audience-main-chart");
+   if(mainBox)mainBox.innerHTML=renderAppChartBody("main");
+  }
+  const appBox=document.getElementById("audience-app-chart");
+  if(appBox)appBox.innerHTML=renderAppChartBody("app");
+  return;
+ }
+ if(button.dataset.chartType){
+  const [chartId,nextType]=button.dataset.chartType.split(":");
+  if(chartId&&nextType){
+   sessionStorage.setItem(`audience-chart-type-${chartId}`,nextType);
+   document.querySelectorAll(`[data-chart-type^="${chartId}:"]`).forEach(item=>item.classList.toggle("active",item===button));
+   if(chartId==="main"){
+    const box=document.getElementById("audience-main-chart");
+    if(box)box.innerHTML=renderMainChartBody(getAudienceScope());
+   }else if(chartId==="app"){
+    const box=document.getElementById("audience-app-chart");
+    if(box)box.innerHTML=renderAppChartBody("app");
+   }else if(chartId==="ga4"){
+    const box=document.getElementById("audience-ga4-chart");
+    if(box)box.innerHTML=renderGa4ChartBody();
+   }else if(chartId==="peak"){
+    const box=document.getElementById("audience-peak-chart");
+    if(box&&audienceData)box.innerHTML=renderPeakChartBody(audienceData.horarios_pico,getAudienceScope());
+   }
+  }
+  return;
+ }
+ if(button.dataset.chartOpt){
+  const opt=button.dataset.chartOpt;
+  if(opt==="avg"){
+   const next=!getChartShowAvg();
+   sessionStorage.setItem("audience-chart-avg",next?"1":"0");
+   document.querySelectorAll('[data-chart-opt="avg"]').forEach(item=>{item.classList.toggle("active",next);item.setAttribute("aria-pressed",next?"true":"false");});
+  }else if(opt==="values"){
+   const next=!getChartShowValues(audienceData?.periodDays||30);
+   sessionStorage.setItem("audience-chart-values",next?"1":"0");
+   document.querySelectorAll('[data-chart-opt="values"]').forEach(item=>{item.classList.toggle("active",next);item.setAttribute("aria-pressed",next?"true":"false");});
+  }
+  refreshChartsAfterToggle();
   return;
  }
  if(button.id==="audience-goals-toggle"){
@@ -845,18 +1309,20 @@ function onClick(event){
   if(form)form.hidden=!form.hidden;
   return;
  }
- if(button.hasAttribute("data-chart-bar")){
+ if(button.hasAttribute("data-chart-bar")&&!button.closest(".achart-box")){
   document.querySelectorAll("[data-chart-bar].active").forEach(item=>{if(item!==button)item.classList.remove("active")});
   button.classList.toggle("active");return;
  }
-  if(button.dataset.audienceTabButton){
-   const tab=button.dataset.audienceTabButton;
-   document.querySelectorAll("[data-audience-tab-button]").forEach(item=>{item.classList.toggle("active",item===button);item.setAttribute("aria-selected",item===button?"true":"false")});
-   document.querySelectorAll("[data-audience-tab]").forEach(item=>item.classList.toggle("active",item.dataset.audienceTab===tab));
-   sessionStorage.setItem("audience-tab",tab);
-   return;
-  }
-  if(button.dataset.approvalPreview){openPreview(button.dataset.approvalPreview);return}
+ if(button.dataset.audienceTabButton){
+  const tab=button.dataset.audienceTabButton;
+  const scope=getAudienceScope();
+  document.querySelectorAll("[data-audience-tab-button]").forEach(item=>{item.classList.toggle("active",item===button);item.setAttribute("aria-selected",item===button?"true":"false")});
+  document.querySelectorAll("[data-audience-tab]").forEach(item=>item.classList.toggle("active",item.dataset.audienceTab===tab));
+  sessionStorage.setItem("audience-tab",tab);
+  sessionStorage.setItem(`audience-tab-${scope}`,tab);
+  return;
+ }
+ if(button.dataset.approvalPreview){openPreview(button.dataset.approvalPreview);return}
  if(button.dataset.approvalReview){openReview(button.dataset.approvalReview);return}
  if(button.dataset.approvalComment){
   const item=(app._approvalRows||[]).find(row=>row.id===button.dataset.approvalComment);
@@ -876,11 +1342,35 @@ function onClick(event){
  if(button.id==="audience-export"){exportAudience();return}
 }
 
+function updateNewsTableFilter(){
+ const box=document.getElementById("audience-news-table");
+ if(!box||!audienceData)return;
+ const scope=getAudienceScope();
+ const q=document.getElementById("audience-news-search")?.value||"";
+ const cat=document.getElementById("audience-news-category")?.value||"";
+ const headers=scope==="app"
+  ?["#","Matéria","Categoria","Leituras no App",""]
+  :["#","Matéria","Categoria","Leituras","Tempo médio","Leitura %",""];
+ box.innerHTML=audienceTable(headers,newsTableRows(scopedNewsList(scope),q,cat,scope),"Nenhuma matéria encontrada com esse filtro.");
+}
+
+function updateCompanyTableFilter(query=""){
+ const box=document.getElementById("audience-commercial-table");
+ if(!box||!audienceData)return;
+ const scope=getAudienceScope();
+ if(scope==="app"){
+  box.innerHTML=audienceTable(["#","Empresa","Impressões","Perfis","WhatsApp","Ligações","Rotas","Ações"],companyPerformanceRows(audienceData.app?.companies||[],query),"Nenhuma empresa encontrada com esse filtro.");
+  return;
+ }
+ const headers=scope==="site"
+  ?["#","Empresa","Visitas no site","Cliques no site","Taxa",""]
+  :["#","Empresa","Visitas","WhatsApp","Telefone","Rotas","Ações","Conversão",""];
+ box.innerHTML=audienceTable(headers,commercialCompanyRows(audienceData.comercial?.empresas||[],query,scope),"Nenhuma empresa encontrada com esse filtro.");
+}
+
 function onChange(event){
  if(event.target.id==="audience-news-category"){
-  const q=document.getElementById("audience-news-search")?.value||"";
-  const box=document.getElementById("audience-news-table");
-  if(box&&audienceData)box.innerHTML=audienceTable(["#","Matéria","Categoria","Leituras","Tempo médio","Leitura %",""],newsTableRows(audienceData.noticias_consolidadas?.ranking||[],q,event.target.value),"Nenhuma matéria encontrada com esse filtro.");
+  updateNewsTableFilter();
   return;
  }
  if(event.target.id!=="audience-period")return;
@@ -890,14 +1380,11 @@ function onChange(event){
 
 function onInput(event){
  if(event.target.id==="audience-news-search"){
-  const cat=document.getElementById("audience-news-category")?.value||"";
-  const box=document.getElementById("audience-news-table");
-  if(box&&audienceData)box.innerHTML=audienceTable(["#","Matéria","Categoria","Leituras","Tempo médio","Leitura %",""],newsTableRows(audienceData.noticias_consolidadas?.ranking||[],event.target.value,cat),"Nenhuma matéria encontrada com esse filtro.");
+  updateNewsTableFilter();
   return;
  }
  if(event.target.id==="audience-company-search"){
-  const box=document.getElementById("audience-commercial-table");
-  if(box&&audienceData)box.innerHTML=audienceTable(["#","Empresa","Visitas","WhatsApp","Telefone","Rotas","Ações","Conversão",""],commercialCompanyRows(audienceData.comercial?.empresas||[],event.target.value),"Nenhuma empresa encontrada com esse filtro.");
+  updateCompanyTableFilter(event.target.value);
  }
 }
 
@@ -931,6 +1418,7 @@ export async function mount(container, {view}) {
   container.addEventListener("change", onChange, {signal: listeners.signal});
   container.addEventListener("input", onInput, {signal: listeners.signal});
   container.addEventListener("submit", onSubmit, {signal: listeners.signal});
+  bindChartInteractions(container, listeners.signal);
   await (view === "audiencia" ? renderAudience() : renderApprovals());
 }
 export function unmount() {

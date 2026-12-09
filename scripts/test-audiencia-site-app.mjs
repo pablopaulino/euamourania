@@ -84,4 +84,28 @@ assert.ok(editorial.includes("obter_progresso_metas_audiencia") && editorial.inc
 assert.ok(editorial.includes("data-chart-mode") && editorial.includes("audience-news-search") && editorial.includes("audience-company-search"), "editorial-audience.js deve oferecer seletor de canal no gráfico e busca em notícias/empresas.");
 assert.ok(editorial.includes("Horários e dias de pico") && editorial.includes("Funil /divulgue") && editorial.includes("Tempo médio sessão"), "editorial-audience.js deve exibir horários de pico, funil comercial e duração GA4.");
 
+// 6. Separação de Escopo (Unificado | Somente Site | Somente App) e Gráficos Interativos (Área | Linha | Barras)
+assert.ok(
+  editorial.includes("data-audience-scope") && editorial.includes("Somente Site") && editorial.includes("Somente App") && editorial.includes("Unificado (Site + App)"),
+  "editorial-audience.js deve oferecer seletor global entre Unificado, Somente Site e Somente App."
+);
+assert.ok(
+  editorial.includes("data-chart-type") && editorial.includes("data-app-metric") && editorial.includes("data-chart-opt"),
+  "editorial-audience.js deve permitir alternar tipo de gráfico (Área/Linha/Barras), métrica do App e opções (Média/Valores)."
+);
+const chartsMod = await import(new URL("../admin/audience-charts.js", import.meta.url));
+const samplePoints = [
+  { label: "01/12", fullLabel: "01/12/2026", primary: 42, secondary: 18, total: 60 },
+  { label: "02/12", fullLabel: "02/12/2026", primary: 68, secondary: 27, total: 95 },
+  { label: "03/12", fullLabel: "03/12/2026", primary: 55, secondary: 34, total: 89 }
+];
+const areaSvg = chartsMod.renderInteractiveChart({ id: "t1", type: "area", dual: true, points: samplePoints });
+assert.ok(areaSvg.includes("<svg") && areaSvg.includes("linearGradient") && areaSvg.includes("achart-line-secondary"), "Gráfico de área comparativo deve gerar SVG dual-series com gradiente.");
+const lineSvg = chartsMod.renderInteractiveChart({ id: "t2", type: "line", dual: false, points: samplePoints });
+assert.ok(lineSvg.includes("<svg") && !lineSvg.includes('class="achart-area"'), "Gráfico de linha deve renderizar traço SVG sem preenchimento de área.");
+const barHtml = chartsMod.renderInteractiveChart({ id: "t3", type: "bar", dual: true, points: samplePoints });
+assert.ok(barHtml.includes("data-chart-bar") && barHtml.includes("audience-bar-pair"), "Gráfico de barras comparativo deve renderizar barras pareadas com data-chart-bar.");
+const donutHtml = chartsMod.renderChannelDonut({ siteViews: 700, appViews: 300, siteSessions: 200, appSessions: 100, siteNews: 90, appNews: 30, siteActions: 25, appActions: 15 });
+assert.ok(donutHtml.includes("Site · 70%") && donutHtml.includes("App · 30%") && donutHtml.includes('data-audience-scope="site"'), "Donut de canal deve calcular proporção Site/App e oferecer atalho para isolar canal.");
+
 console.log("Auditoria e evolução profissional de audiência Site + App validadas com sucesso.");
