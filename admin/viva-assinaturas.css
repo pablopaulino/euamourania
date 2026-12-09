@@ -1,237 +1,28 @@
-#app-content[data-module="viva_assinaturas"] [hidden] { display: none !important; }
-#app-content[data-module="viva_assinaturas"] .viva-list-panel { min-width: 0; }
-#app-content[data-module="viva_assinaturas"] .viva-table-container { box-sizing: border-box; max-width: calc(100% - 48px); margin-top: 16px; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table { table-layout: fixed; width: 100%; min-width: 0; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th { min-width: 0 !important; width: auto !important; padding: 16px 12px; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table td { padding: 16px 12px; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:first-child { width: 32% !important; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:nth-child(2) { width: 10% !important; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:nth-child(3),
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:nth-child(4) { width: 13% !important; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:nth-child(5) { width: 19% !important; }
-#app-content[data-module="viva_assinaturas"] .viva-data-table th:last-child { width: 13% !important; }
-#app-content[data-module="viva_assinaturas"] .viva-company-cell { min-width: 0; gap: 10px; }
-#app-content[data-module="viva_assinaturas"] .viva-company-info { min-width: 0; }
-#app-content[data-module="viva_assinaturas"] .viva-company-title { white-space: normal; overflow-wrap: anywhere; }
-#app-content[data-module="viva_assinaturas"] .viva-company-avatar { position: relative; overflow: hidden; flex: 0 0 40px; width: 40px; height: 40px; }
-#app-content[data-module="viva_assinaturas"] .viva-company-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#app-content[data-module="viva_assinaturas"] .viva-status-pill { max-width: 100%; white-space: normal; }
-#app-content[data-module="viva_assinaturas"] .viva-btn-manage { max-width: 100%; padding: 8px 10px; }
-@media(max-width: 1100px) {
-  #app-content[data-module="viva_assinaturas"] .viva-data-table th,
-  #app-content[data-module="viva_assinaturas"] .viva-data-table td { padding: 14px 8px; }
-}
-@media(max-width: 760px) {
-  #app-content[data-module="viva_assinaturas"] .viva-table-container { max-width: calc(100% - 32px); }
-  #app-content[data-module="viva_assinaturas"] .viva-data-table { min-width: 720px; }
-}
-#app-content[data-module="viva_assinaturas"] .viva-subscriptions-wrapper { padding: 24px 28px 40px; }
-#app-content[data-module="viva_assinaturas"] .viva-header-content,
-#app-content[data-module="viva_assinaturas"] .viva-title-group > div,
-#app-content[data-module="viva_assinaturas"] .viva-list-header-info,
-#app-content[data-module="viva_assinaturas"] .viva-metric-body,
-#app-content[data-module="viva_assinaturas"] .viva-main-title,
-#app-content[data-module="viva_assinaturas"] .viva-panel-title,
-#app-content[data-module="viva_assinaturas"] .viva-subtitle,
-#app-content[data-module="viva_assinaturas"] .viva-panel-desc { text-align: left; }
-#app-content[data-module="viva_assinaturas"] .viva-title-group { justify-content: flex-start; }
-#app-content[data-module="viva_assinaturas"] .viva-main-title,
-#app-content[data-module="viva_assinaturas"] .viva-panel-title { margin-left: 0; margin-right: 0; }
-#app-content[data-module="viva_assinaturas"] .viva-table-container { margin: 16px 24px 24px; width: auto; border: 1px solid var(--viva-border); border-radius: 12px; }
-#app-content[data-module="viva_assinaturas"] .viva-list-header { padding: 24px; }
-#app-content[data-module="viva_assinaturas"] .viva-back-link { align-self: flex-start; }
-@media (max-width: 600px) {
-  #app-content[data-module="viva_assinaturas"] .viva-subscriptions-wrapper { padding: 16px 12px 28px; }
-  #app-content[data-module="viva_assinaturas"] .viva-table-container { margin: 16px; }
-  #app-content[data-module="viva_assinaturas"] .viva-list-header { padding: 20px 16px; }
-}
-/*
- * Módulo de Gestão de Assinaturas Viva Urânia
- * Padrão estético oficial do CMS / Painel Administrativo do Eu Amo Urânia
- */
+/* Módulo Assinaturas Viva — alinhado ao padrão visual de DESIGN.md e admin-components.css */
 
-#app-content[data-module="viva_assinaturas"],
-.viva-subscriptions-admin .viva-admin-content {
-  --viva-accent: var(--admin-accent, #f26722);
-  --viva-accent-hover: var(--admin-accent-strong, #e84a1a);
-  --viva-accent-soft: var(--admin-accent-soft, rgba(242, 103, 34, 0.12));
-  --viva-accent-gradient: var(--admin-accent, #f26722);
-  --viva-bg: var(--admin-bg, #f5f5f7);
-  --viva-surface: #ffffff;
-  --viva-surface-subtle: #f8fafc;
-  --viva-surface-hover: #f1f5f9;
-  --viva-border: var(--admin-border, rgba(17, 24, 39, 0.095));
-  --viva-divider: var(--admin-divider, rgba(17, 24, 39, 0.075));
-  --viva-text: var(--admin-text, #111827);
-  --viva-text-secondary: var(--admin-text-secondary, #4b5563);
-  --viva-text-muted: var(--admin-text-muted, #8a94a3);
-
-  --viva-success: #15803d;
-  --viva-success-bg: #eef8f1;
-  --viva-success-border: #e5e7eb;
-
-  --viva-warning: #b45309;
-  --viva-warning-bg: #fff7e9;
-  --viva-warning-border: #e5e7eb;
-
-  --viva-danger: #b91c1c;
-  --viva-danger-bg: #fff1f0;
-  --viva-danger-border: #e5e7eb;
-
-  --viva-pending: #c2410c;
-  --viva-pending-bg: #fff4eb;
-  --viva-pending-border: #e5e7eb;
-
-  --viva-neutral-bg: #f3f4f6;
-  --viva-neutral-text: #4b5563;
-  --viva-neutral-border: #e5e7eb;
-
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  color: var(--viva-text);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+#app-content[data-module="viva_assinaturas"] [hidden] {
+  display: none !important;
 }
 
 .viva-subscriptions-wrapper {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 8px 4px 50px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-/* ==========================================================================
-   TOPBAR / CABEÇALHO DA PÁGINA
-   ========================================================================== */
-.viva-page-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 6px;
-}
-
-.viva-header-content {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.viva-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--viva-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.viva-breadcrumb .current {
-  color: var(--viva-accent);
-}
-
-.viva-title-group {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.viva-title-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--viva-accent-soft);
-  color: var(--viva-accent);
   display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  margin-top: 4px;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
 }
 
-.viva-title-icon svg {
-  width: 26px;
-  height: 26px;
-}
-
-.viva-badge-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background: var(--viva-accent-soft);
-  color: var(--viva-accent);
-  margin-bottom: 6px;
-}
-
-.viva-main-title {
-  margin: 0 0 6px;
-  font-size: 26px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--viva-text);
-  line-height: 1.2;
-}
-
-.viva-subtitle {
-  margin: 0;
-  font-size: 14px;
-  color: var(--viva-text-secondary);
-  max-width: 680px;
-}
-
-.viva-header-actions {
+.viva-detail-topbar {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 12px;
 }
 
-.viva-btn-refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 11px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  background: var(--viva-surface);
-  border: 1px solid var(--viva-border);
-  color: var(--viva-text-secondary);
-  transition: all 0.18s ease;
-  box-shadow: var(--admin-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
+.viva-back-link {
+  align-self: flex-start;
 }
 
-.viva-btn-refresh:hover {
-  background: var(--viva-surface-hover);
-  color: var(--viva-text);
-  border-color: rgba(17, 24, 39, 0.16);
-}
-
-.viva-spin-icon {
-  width: 16px;
-  height: 16px;
-  transition: transform 0.4s ease;
-}
-
-.viva-btn-refresh.is-spinning .viva-spin-icon {
-  animation: viva-spin 0.7s linear infinite;
-}
-
-@keyframes viva-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* ==========================================================================
-   CARDS DE MÉTRICAS / KPIS
-   ========================================================================== */
+/* Indicadores */
 .viva-metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -239,1232 +30,641 @@
 }
 
 .viva-metric-card {
-  background: var(--viva-surface);
-  border: 1px solid var(--viva-border);
-  border-radius: 18px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  background: var(--admin-surface, #ffffff);
+  border: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
+  border-radius: var(--admin-radius, 14px);
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  position: relative;
-  overflow: hidden;
-}
-
-.viva-metric-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: transparent;
-  transition: background 0.2s ease;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .viva-metric-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(17, 24, 39, 0.16);
-  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+  border-color: var(--admin-action, #30494a);
+  background: var(--admin-bg-elevated, #fbfbfd);
 }
-
-.viva-metric-card::before { display: none; }
 
 .viva-metric-card.selected-filter {
-  background: #fdfefe;
-  border-color: var(--viva-accent);
-  box-shadow: 0 0 0 2px var(--viva-accent-soft), 0 8px 20px rgba(242, 103, 34, 0.1);
-}
-
-.viva-metric-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  border-color: var(--admin-action, #30494a);
+  background: var(--admin-inset, #edf2f1);
 }
 
 .viva-metric-label {
-  font-size: 13px;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: var(--viva-text-secondary);
-  line-height: 1.3;
-}
-
-.viva-metric-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.viva-metric-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
-.viva-metric-icon.icon-success {
-  background: var(--viva-success-bg);
-  color: var(--viva-text-secondary);
-}
-
-.viva-metric-icon.icon-warning {
-  background: var(--viva-warning-bg);
-  color: var(--viva-text-secondary);
-}
-
-.viva-metric-icon.icon-pending {
-  background: var(--viva-pending-bg);
-  color: var(--viva-text-secondary);
-}
-
-.viva-metric-icon.icon-neutral {
-  background: var(--viva-surface-subtle);
-  color: var(--viva-text-secondary);
-  border: 1px solid var(--viva-border);
-}
-
-.viva-metric-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--admin-text-secondary, #4b5563);
 }
 
 .viva-metric-value {
-  font-size: 32px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
-  color: var(--viva-text);
-  line-height: 1.1;
+  margin: 4px 0 2px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-metric-hint {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--viva-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--admin-text-muted, #606c79);
 }
 
-.viva-metric-hint.text-success { color: var(--viva-success); font-weight: 600; }
-.viva-metric-hint.text-warning { color: var(--viva-warning); font-weight: 600; }
-.viva-metric-hint.text-pending { color: var(--viva-pending); font-weight: 600; }
-
-/* ==========================================================================
-   PAINEL COMUM E LISTA DE EMPRESAS
-   ========================================================================== */
-.viva-admin-panel {
-  background: var(--viva-surface);
-  border: 1px solid var(--viva-border);
-  border-radius: 20px;
-  box-shadow: 0 4px 20px rgba(17, 24, 39, 0.04);
-  overflow: hidden;
-}
-
+/* Painel de listagem */
 .viva-list-panel {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 
 .viva-list-header {
-  padding: 22px 24px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
-  border-bottom: 1px solid var(--viva-divider);
-  background: var(--viva-surface);
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.viva-list-header-info {
+  min-width: 0;
 }
 
 .viva-panel-title {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--viva-text);
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-panel-desc {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--admin-text-secondary, #4b5563);
+}
+
+.viva-list-count {
   margin: 0;
-  font-size: 13px;
-  color: var(--viva-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-text-muted, #606c79);
 }
 
 .viva-filters-toolbar {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 230px;
   gap: 12px;
-  flex-shrink: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
 }
 
 .viva-search-box {
   position: relative;
-  min-width: 280px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .viva-search-icon {
   position: absolute;
   left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
   width: 16px;
   height: 16px;
-  color: var(--viva-text-muted);
+  color: var(--admin-text-muted, #606c79);
   pointer-events: none;
 }
 
-.viva-search-box input {
+#app-content[data-module="viva_assinaturas"] .viva-search-box input {
   width: 100%;
-  padding: 10px 34px 10px 38px;
-  font-size: 13px;
-  border: 1px solid #d5dbe2;
-  border-radius: 11px;
-  background: #ffffff;
-  color: var(--viva-text);
-  transition: all 0.16s ease;
-}
-
-.viva-search-box input:focus {
-  outline: none;
-  border-color: var(--viva-accent);
-  box-shadow: 0 0 0 3px var(--viva-accent-soft);
+  padding-left: 36px;
+  padding-right: 34px;
 }
 
 .viva-clear-search {
   position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
-  color: var(--viva-text-muted);
-  font-size: 13px;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
+  color: var(--admin-text-muted, #606c79);
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .viva-clear-search:hover {
-  color: var(--viva-text);
-  background: var(--viva-surface-hover);
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--admin-text-main, #111827);
 }
 
-.viva-select-box select {
-  padding: 10px 32px 10px 14px;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #d5dbe2;
-  border-radius: 11px;
-  background: #ffffff;
-  color: var(--viva-text);
-  cursor: pointer;
-  transition: all 0.16s ease;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
+.viva-filters-toolbar select {
+  width: 100%;
 }
 
-.viva-select-box select:focus {
-  outline: none;
-  border-color: var(--viva-accent);
-  box-shadow: 0 0 0 3px var(--viva-accent-soft);
-}
-
-/* ==========================================================================
-   TABELA DE DADOS
-   ========================================================================== */
+/* Tabela */
 .viva-table-container {
-  overflow-x: auto;
-  min-height: 240px;
+  min-width: 0;
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 
 .viva-data-table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 13px;
-}
-
-.viva-data-table thead th {
-  background: var(--viva-surface-subtle);
-  color: var(--viva-text-secondary);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--viva-border);
-  text-align: left;
-  white-space: nowrap;
+  min-width: 720px;
+  border-collapse: collapse;
 }
 
 .viva-data-table tbody tr {
-  transition: background 0.15s ease;
   cursor: pointer;
-  position: relative;
-}
-
-.viva-data-table tbody tr:hover {
-  background: #f8fafc;
 }
 
 .viva-data-table tbody tr.is-selected {
-  background: #fff8f3 !important;
+  background: var(--admin-inset, #edf2f1);
 }
 
-.viva-data-table tbody td {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--viva-divider);
-  color: var(--viva-text);
-  vertical-align: middle;
+.viva-col-action {
+  text-align: right;
 }
 
-.viva-data-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-/* Estilo da Célula de Empresa */
 .viva-company-cell {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 200px;
 }
 
 .viva-company-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--viva-neutral-bg);
-  color: var(--viva-text-secondary);
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 13px;
-  font-weight: 800;
-  flex-shrink: 0;
-  border: 1px solid var(--viva-border);
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: var(--admin-radius-sm, 8px);
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--admin-text-secondary, #4b5563);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
-.viva-data-table tbody tr.is-selected .viva-company-avatar {
-  background: var(--viva-accent-soft);
-  color: var(--viva-accent);
-  border-color: rgba(242, 103, 34, 0.2);
+.viva-company-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .viva-company-info {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .viva-company-title {
-  font-weight: 700;
-  color: var(--viva-text);
-  line-height: 1.3;
+  font-weight: 650;
+  color: var(--admin-text-main, #111827);
+  overflow-wrap: anywhere;
 }
 
 .viva-company-sub {
-  font-size: 11px;
-  color: var(--viva-text-muted);
+  font-size: 0.8rem;
+  color: var(--admin-text-muted, #606c79);
 }
 
-/* Badges e Status */
+.viva-period-cell,
+.viva-date-cell {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--admin-text-secondary, #4b5563);
+}
+
+.viva-date-cell.is-expiring {
+  color: #754d0e;
+  font-weight: 600;
+}
+
+.viva-date-cell.is-expired {
+  color: #a63a2c;
+  font-weight: 600;
+}
+
+/* Status pills — consistentes com .status-pill do painel */
 .viva-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 0.78rem;
+  font-weight: 600;
   white-space: nowrap;
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--admin-text-secondary, #4b5563);
+}
+
+.viva-status-pill.ativa {
+  background: #e4f4e9;
+  color: #11613a;
+}
+
+.viva-status-pill.vencendo,
+.viva-status-pill.pendente {
+  background: #fff4d8;
+  color: #754d0e;
+}
+
+.viva-status-pill.vencida,
+.viva-status-pill.cancelada {
+  background: #f8e9e7;
+  color: #a63a2c;
+}
+
+.viva-status-pill.pausada,
+.viva-status-pill.sem-plano {
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--admin-text-secondary, #4b5563);
 }
 
 .viva-status-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  display: inline-block;
+  background: currentColor;
+  flex: none;
 }
 
-.viva-status-pill.ativa {
-  background: var(--viva-success-bg);
-  color: var(--viva-success);
-  border: 1px solid var(--viva-success-border);
-}
-.viva-status-pill.ativa .viva-status-dot { background: var(--viva-success); }
-
-.viva-status-pill.vencendo {
-  background: var(--viva-warning-bg);
-  color: var(--viva-warning);
-  border: 1px solid var(--viva-warning-border);
-}
-.viva-status-pill.vencendo .viva-status-dot { background: var(--viva-warning); }
-
-.viva-status-pill.pendente {
-  background: var(--viva-pending-bg);
-  color: var(--viva-pending);
-  border: 1px solid var(--viva-pending-border);
-}
-.viva-status-pill.pendente .viva-status-dot { background: var(--viva-pending); }
-
-.viva-status-pill.vencida {
-  background: var(--viva-danger-bg);
-  color: var(--viva-danger);
-  border: 1px solid var(--viva-danger-border);
-}
-.viva-status-pill.vencida .viva-status-dot { background: var(--viva-danger); }
-
-.viva-status-pill.pausada,
-.viva-status-pill.cancelada {
-  background: #f1f5f9;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
-}
-.viva-status-pill.pausada .viva-status-dot,
-.viva-status-pill.cancelada .viva-status-dot { background: #94a3b8; }
-
-.viva-status-pill.sem-plano {
-  background: var(--viva-neutral-bg);
-  color: var(--viva-neutral-text);
-  border: 1px solid var(--viva-neutral-border);
-}
-.viva-status-pill.sem-plano .viva-status-dot { background: #9ca3af; }
-
-.viva-date-cell {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-
-.viva-date-cell.is-expiring {
-  color: var(--viva-warning);
-  font-weight: 700;
-}
-
-.viva-date-cell.is-expired {
-  color: var(--viva-danger);
-  font-weight: 700;
-}
-
-/* Ações na Tabela */
-.viva-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.viva-btn-manage {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  border: 1px solid var(--viva-border);
-  background: var(--viva-surface);
-  color: var(--viva-text);
-  transition: all 0.15s ease;
-}
-
-.viva-btn-manage:hover {
-  background: var(--viva-accent);
-  color: #ffffff;
-  border-color: var(--viva-accent);
-  box-shadow: 0 2px 8px rgba(242, 103, 34, 0.25);
-}
-
-.viva-data-table tbody tr.is-selected .viva-btn-manage {
-  background: var(--viva-accent);
-  color: #ffffff;
-  border-color: var(--viva-accent);
-}
-
-.viva-table-loading,
 .viva-table-empty {
+  padding: 32px 16px;
   text-align: center;
-  padding: 48px 24px !important;
-  color: var(--viva-text-secondary);
+  color: var(--admin-text-secondary, #4b5563);
 }
 
-.viva-loading-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  color: var(--viva-text-muted);
+.viva-table-empty strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--admin-text-main, #111827);
 }
 
-.viva-loading-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--viva-accent);
-  animation: viva-pulse 1s infinite alternate ease-in-out;
-}
-
-@keyframes viva-pulse {
-  from { opacity: 0.3; transform: scale(0.8); }
-  to { opacity: 1; transform: scale(1.3); }
-}
-
-.viva-table-footer {
-  padding: 14px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid var(--viva-divider);
-  background: var(--viva-surface-subtle);
-  font-size: 12px;
-}
-
-.viva-list-count {
-  margin: 0;
-  color: var(--viva-text-secondary);
-  font-weight: 600;
-}
-
-.viva-table-legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 11px;
-  color: var(--viva-text-muted);
-}
-
-.viva-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.viva-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.viva-dot.dot-ativa { background: var(--viva-success); }
-.viva-dot.dot-vencendo { background: var(--viva-warning); }
-.viva-dot.dot-vencida { background: var(--viva-danger); }
-
-/* ==========================================================================
-   GRID DO EDITOR & SIDEBAR
-   ========================================================================== */
+/* Layout do editor (detalhe da empresa) */
 .viva-admin-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr);
   gap: 24px;
   align-items: start;
 }
 
 .viva-editor-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
 }
 
-/* Banner da Empresa Selecionada */
 .viva-selected-bar {
-  padding: 20px 24px;
-  background: var(--viva-surface);
-  border-bottom: 1px solid var(--viva-border);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
 }
 
 .viva-selected-details {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.viva-selected-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--viva-accent-soft);
-  color: var(--viva-accent);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.viva-selected-icon svg {
-  width: 24px;
-  height: 24px;
-}
-
-.viva-selected-kicker {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--viva-accent);
-  display: block;
-  margin-bottom: 2px;
+  min-width: 0;
 }
 
 .viva-selected-name {
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--viva-text);
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-current-state {
-  margin: 0;
-  font-size: 13px;
-  color: var(--viva-text-secondary);
-  font-weight: 500;
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--admin-text-secondary, #4b5563);
+  font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   CAIXA DE RENOVAÇÃO RÁPIDA (DESTAQUE MÁXIMO)
-   ========================================================================== */
+/* Área auxiliar de renovação rápida — segue --admin-inset de DESIGN.md */
 .viva-quick-renew-panel {
-  padding: 20px 24px;
-  background: var(--viva-surface-subtle);
-  border-bottom: 1px solid var(--viva-border);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.viva-renew-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
+  border-radius: var(--admin-radius, 14px);
+  background: var(--admin-inset, #edf2f1);
 }
 
-.viva-renew-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--viva-accent);
-}
-
-.viva-renew-badge svg {
-  width: 14px;
-  height: 14px;
+.viva-renew-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-renew-hint {
-  font-size: 12px;
-  color: var(--viva-text-muted);
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--admin-text-secondary, #4b5563);
 }
 
 .viva-renew-actions {
   display: flex;
-  align-items: center;
-  gap: 14px;
   flex-wrap: wrap;
-}
-
-/* Botão Primário de Renovar +1 Mês */
-.viva-renew-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: var(--admin-action);
-  color: #ffffff;
-  border: none;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background-color .18s ease;
-  text-align: left;
-}
-
-.viva-renew-btn-primary:hover:not(:disabled) {
-  background: var(--admin-action-hover);
-}
-
-.viva-renew-btn-primary:active {
-  transform: translateY(0);
-}
-
-.viva-renew-btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.viva-renew-btn-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.22);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.viva-renew-btn-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.viva-renew-btn-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.viva-renew-btn-text strong {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.viva-renew-btn-text small {
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.9;
-}
-
-/* Chips e Botão Calcular */
-.viva-renew-chips {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-}
-
-.viva-chip-btn {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  border-radius: 11px;
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: var(--viva-text);
-  transition: all 0.16s ease;
-  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04);
 }
 
-.viva-chip-btn:hover {
-  border-color: var(--viva-accent);
-  color: var(--viva-accent);
-  background: #fffaf6;
-  transform: translateY(-1px);
-}
-
-.viva-chip-btn.secondary {
-  color: var(--viva-text-secondary);
-}
-
-.viva-chip-btn svg {
-  width: 15px;
-  height: 15px;
-}
-
-.viva-chip-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-}
-
-/* ==========================================================================
-   SEÇÕES DO FORMULÁRIO (PASSOS 01, 02, 03)
-   ========================================================================== */
+/* Seções do formulário */
 .viva-form-section {
-  padding: 24px;
-  border-bottom: 1px solid var(--viva-divider);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  gap: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
 }
 
 .viva-section-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.viva-step-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--viva-accent-soft);
-  color: var(--viva-accent);
   display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 800;
-  flex-shrink: 0;
-  margin-top: 2px;
+  gap: 2px;
 }
 
 .viva-section-title {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--viva-text);
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-section-desc {
   margin: 0;
-  font-size: 13px;
-  color: var(--viva-text-secondary);
-}
-
-.viva-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.viva-field-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--viva-text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.viva-required-mark {
-  color: var(--viva-accent);
-}
-
-.viva-field-control {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid #d5dbe2;
-  border-radius: 11px;
-  padding: 10px 14px;
-  background: #ffffff;
-  color: var(--viva-text);
-  font-size: 14px;
-  font-family: inherit;
-  transition: all 0.16s ease;
-}
-
-.viva-field-control:focus {
-  outline: none;
-  border-color: var(--viva-accent);
-  box-shadow: 0 0 0 3px var(--viva-accent-soft);
+  font-size: 0.85rem;
+  color: var(--admin-text-secondary, #4b5563);
 }
 
 .viva-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
-/* Feedback de Vigência */
-.viva-validity-summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #166534;
-  font-size: 12px;
+.viva-form-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.viva-field-full {
+  grid-column: 1 / -1;
+}
+
+.viva-field-label {
+  font-size: 0.84rem;
   font-weight: 600;
+  color: var(--admin-text-main, #111827);
 }
 
-.viva-validity-summary svg {
+.viva-form-group input,
+.viva-form-group select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.viva-validity-summary {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--admin-radius-sm, 8px);
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--admin-text-secondary, #4b5563);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Confirmação de pagamento e ofertas */
+.viva-checks-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.viva-offer-block {
+  display: grid;
+  gap: 6px;
+}
+
+.viva-offer-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--admin-text-muted, #606c79);
+}
+
+.viva-check-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
+  border-radius: var(--admin-radius-sm, 8px);
+  background: var(--admin-surface-secondary, #f2f3f5);
+  cursor: pointer;
+}
+
+.viva-check-row input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  flex-shrink: 0;
-}
-
-/* Caixa de Confirmação de Pagamento */
-.viva-payment-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: #fafaf9;
-  border: 1px solid var(--viva-border);
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.viva-payment-box:hover {
-  background: #f5f5f4;
-  border-color: rgba(17, 24, 39, 0.18);
-}
-
-.viva-payment-box:has(.viva-checkbox:checked) {
-  background: #f0fdf4;
-  border-color: #86efac;
-}
-
-.viva-checkbox {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  accent-color: var(--viva-accent);
-  margin-top: 2px;
+  margin: 3px 0 0;
   cursor: pointer;
 }
 
-.viva-payment-text strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 750;
-  color: var(--viva-text);
-  margin-bottom: 2px;
+.viva-check-copy {
+  display: grid;
+  gap: 2px;
 }
 
-.viva-payment-text p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--viva-text-secondary);
+.viva-check-copy strong {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--admin-text-main, #111827);
+}
+
+.viva-check-copy small {
+  font-size: 0.82rem;
   line-height: 1.4;
+  color: var(--admin-text-secondary, #4b5563);
 }
 
-/* Rodapé de Salvamento */
+/* Rodapé de salvamento */
 .viva-save-footer {
-  padding: 18px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: var(--viva-surface);
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
 }
 
-.viva-save-info {
+.viva-form-notice {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.viva-save-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--viva-text-muted);
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
-.viva-shield-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--viva-text-muted);
-  flex-shrink: 0;
+.viva-save-hint {
+  font-size: 0.8rem;
+  color: var(--admin-text-muted, #606c79);
 }
 
-.viva-save-submit {
-  min-height: 46px;
-  padding: 0 24px;
-  font-size: 14px;
-  font-weight: 750;
-  border-radius: 12px;
-  background: var(--viva-accent);
-  color: #ffffff;
-  border: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.18s ease;
-  box-shadow: 0 4px 14px rgba(242, 103, 34, 0.28);
-}
-
-.viva-save-submit:hover:not(:disabled) {
-  background: var(--viva-accent-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(242, 103, 34, 0.38);
-}
-
-.viva-save-submit:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.viva-save-submit svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* ==========================================================================
-   SIDEBAR LATERAL (HISTÓRICO E DIRETRIZES)
-   ========================================================================== */
+/* Coluna lateral: histórico e regras */
 .viva-sidebar-panels {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 
 .viva-side-card {
-  padding: 22px;
-}
-
-.viva-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.viva-card-head-title {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 10px;
-  color: var(--viva-text);
+  padding: 20px;
+  border-radius: var(--admin-radius, 14px);
 }
 
-.viva-card-head-title svg {
-  width: 18px;
-  height: 18px;
-  color: var(--viva-accent);
-}
-
-.viva-card-head-title h3 {
+.viva-side-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-side-desc {
-  margin: 0 0 16px;
-  font-size: 12px;
-  color: var(--viva-text-muted);
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--admin-text-secondary, #4b5563);
 }
 
-/* Timeline do Histórico */
-.viva-timeline-list {
-  list-style: none;
-  padding: 0;
+.viva-info-card {
+  background: var(--admin-inset, #edf2f1) !important;
+  border: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08)) !important;
+  box-shadow: none !important;
+}
+
+.viva-rules-list {
+  display: grid;
+  gap: 8px;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--admin-text-secondary, #4b5563);
+}
+
+.viva-rules-list strong {
+  color: var(--admin-text-main, #111827);
+}
+
+.viva-timeline-list {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .viva-timeline-item {
-  position: relative;
-  padding: 0 0 16px 24px;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--admin-border, rgba(17, 24, 39, 0.08));
 }
 
 .viva-timeline-item:last-child {
   padding-bottom: 0;
-}
-
-.viva-timeline-item::before {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  bottom: 0;
-  width: 2px;
-  background: #e2e8f0;
-}
-
-.viva-timeline-item:last-child::before {
-  display: none;
+  border-bottom: 0;
 }
 
 .viva-timeline-dot {
-  position: absolute;
-  left: 1px;
-  top: 4px;
-  width: 12px;
-  height: 12px;
+  grid-row: 1 / span 2;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 2px solid var(--viva-accent);
+  background: var(--admin-action, #30494a);
 }
 
 .viva-timeline-date {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--viva-text-muted);
-  display: block;
-  margin-bottom: 3px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-text-muted, #606c79);
 }
 
 .viva-timeline-content {
-  font-size: 12px;
-  color: var(--viva-text);
-  line-height: 1.5;
+  font-size: 0.85rem;
+  color: var(--admin-text-secondary, #4b5563);
+  font-variant-numeric: tabular-nums;
+}
+
+.viva-timeline-content strong {
+  color: var(--admin-text-main, #111827);
 }
 
 .viva-timeline-empty {
-  font-size: 12px;
-  color: var(--viva-text-muted);
-  line-height: 1.6;
-  padding: 12px 0;
-  text-align: center;
+  font-size: 0.85rem;
+  color: var(--admin-text-muted, #606c79);
 }
 
-/* Card Informativo */
-.viva-steps-list {
-  padding-left: 20px;
-  margin: 0 0 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--viva-text-secondary);
-  line-height: 1.6;
-}
-
-.viva-note-banner {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--viva-surface-subtle);
-  border: 1px solid var(--viva-border);
-  color: var(--viva-text-secondary);
-  line-height: 1.5;
-}
-
-/* ==========================================================================
-   ALERTA / NOTIFICAÇÃO E TOASTS
-   ========================================================================== */
-.viva-form-notice:not(:empty) {
-  padding: 14px 18px;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
-  margin-top: 8px;
-  animation: viva-fade-in 0.2s ease;
-}
-
-.viva-form-notice:empty {
-  display: none;
-}
-
-.viva-toast-stack {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 99999;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: min(440px, calc(100vw - 32px));
-  pointer-events: none;
-}
-
-.viva-toast {
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #1e293b;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.25);
-  animation: viva-toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: auto;
-  border: 1px solid var(--viva-border);
-}
-
-.viva-toast.success {
-  background: #0f172a;
-  border-color: var(--viva-success);
-}
-
-.viva-toast.error {
-  background: #0f172a;
-  border-color: var(--viva-danger);
-}
-
-@keyframes viva-toast-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes viva-fade-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* ==========================================================================
-   RESPONSIVIDADE
-   ========================================================================== */
-@media (max-width: 1080px) {
-  .viva-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Responsivo */
+@media (max-width: 980px) {
   .viva-admin-grid {
-    grid-template-columns: 1fr;
-  }
-  .viva-sidebar-panels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 768px) {
-  .viva-page-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .viva-list-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .viva-filters-toolbar {
-    flex-direction: column;
-    width: 100%;
-  }
-  .viva-search-box {
-    min-width: 100%;
-    width: 100%;
-  }
-  .viva-select-box select {
-    width: 100%;
-  }
-  .viva-fields-grid {
-    grid-template-columns: 1fr;
-  }
-  .viva-sidebar-panels {
-    grid-template-columns: 1fr;
-    display: flex;
-  }
-  .viva-renew-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .viva-renew-btn-primary {
-    justify-content: center;
-  }
-  .viva-renew-chips {
-    justify-content: flex-start;
-  }
-  .viva-save-footer {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .viva-save-submit {
-    justify-content: center;
-  }
-}
-
-@media (max-width: 520px) {
+@media (max-width: 700px) {
   .viva-metrics-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .viva-selected-bar {
-    flex-direction: column;
-    align-items: flex-start;
+
+  .viva-filters-toolbar,
+  .viva-fields-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .viva-field-full {
+    grid-column: auto;
+  }
+
+  .viva-save-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .viva-save-submit {
+    width: 100%;
   }
 }

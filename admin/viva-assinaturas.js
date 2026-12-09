@@ -35,7 +35,7 @@ export async function mount(container, context = {}) {
   // Injeta a folha de estilos do módulo com cache-busting
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/admin/viva-assinaturas.css?v=20261111-tabela';
+  style.href = '/admin/viva-assinaturas.css?v=20261209-padrao-painel';
   style.dataset.adminModuleStyle = 'viva-assinaturas';
   document.head.append(style);
   module.style = style;
@@ -47,6 +47,8 @@ export async function mount(container, context = {}) {
   container.querySelector('.viva-admin-grid').hidden = !detailMode;
   container.querySelector('.viva-list-panel').hidden = detailMode;
   container.querySelector('.viva-metrics-grid').hidden = detailMode;
+  const detailTopbar = container.querySelector('#subscription-detail-topbar');
+  if (detailTopbar) detailTopbar.hidden = !detailMode;
   const back = container.querySelector('#subscription-back');
   back.hidden = !detailMode;
   const listUrl = new URL(location.href);
@@ -203,7 +205,7 @@ export async function mount(container, context = {}) {
     save.disabled = false;
 
     const mesesTexto = meses === 1 ? '+1 mês' : `${meses} meses`;
-    toast(`✨ Renovação de ${mesesTexto} aplicada! Vigência até ${dateLabel(novaValidade)}. Clique em "Salvar assinatura" para confirmar.`);
+    toast(`Renovação de ${mesesTexto} aplicada. Vigência até ${dateLabel(novaValidade)}. Confirme o pagamento e clique em "Salvar assinatura".`);
 
     // Destaca a caixa do botão de salvar
     save.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -321,7 +323,7 @@ export async function mount(container, context = {}) {
       if (plan && plan.validade) {
         const diff = getDaysDiff(plan.validade, now);
         if (st === 'ativa') {
-          if (diff <= 15) subSpan.textContent = `⚠️ Vence em ${diff} dia${diff === 1 ? '' : 's'}`;
+          if (diff <= 15) subSpan.textContent = `Vence em ${diff} dia${diff === 1 ? '' : 's'}`;
           else subSpan.textContent = `Válida por mais ${diff} dias`;
         } else if (st === 'vencida') {
           const pastDiff = Math.abs(diff);
@@ -372,11 +374,11 @@ export async function mount(container, context = {}) {
 
       // Coluna 6: Ação
       const cellAction = row.insertCell();
-      cellAction.style.textAlign = 'right';
+      cellAction.className = 'viva-col-action';
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'viva-btn-manage';
-      button.innerHTML = plan ? '<span>Gerenciar</span>' : '<span>Cadastrar</span>';
+      button.className = 'admin-button secondary viva-btn-manage';
+      button.textContent = plan ? 'Gerenciar' : 'Cadastrar';
 
       button.onclick = e => {
         e.stopPropagation();
@@ -393,12 +395,11 @@ export async function mount(container, context = {}) {
       const cell = rows.insertRow().insertCell();
       cell.colSpan = 6;
       cell.className = 'viva-table-empty';
-      cell.innerHTML = `
-        <div style="padding: 24px 0;">
-          <p style="font-size: 15px; font-weight: 700; margin: 0 0 6px; color: var(--viva-text);">Nenhum estabelecimento encontrado</p>
-          <p style="font-size: 13px; margin: 0; color: var(--viva-text-muted);">Tente alterar o termo de busca ou limpar os filtros de status.</p>
-        </div>
-      `;
+      const strong = document.createElement('strong');
+      strong.textContent = 'Nenhum estabelecimento encontrado';
+      const desc = document.createElement('span');
+      desc.textContent = 'Altere o termo de busca ou limpe o filtro de status para ver os demais cadastros.';
+      cell.append(strong, desc);
     }
 
     $('#list-count').textContent = `${visible.length} empresa${visible.length === 1 ? '' : 's'} exibida${visible.length === 1 ? '' : 's'}`;
@@ -467,8 +468,10 @@ export async function mount(container, context = {}) {
     const selectedGuide = module.guides.find(g => g.id === module.selected);
     if (titleEl) titleEl.textContent = selectedGuide ? selectedGuide.nome : 'Empresa selecionada';
     if (detailMode && selectedGuide) {
-      $('.viva-main-title').textContent = selectedGuide.nome;
-      $('.viva-subtitle').textContent = 'Gerencie o plano, a renovação e o histórico desta empresa.';
+      context.setTitle?.(selectedGuide.nome, 'Gerencie o plano, a renovação e o histórico desta empresa.', {
+        moduleKey: 'viva_assinaturas',
+        contextLabel: 'Comercial / Assinaturas Viva'
+      });
     }
 
     render();
@@ -565,7 +568,9 @@ export async function mount(container, context = {}) {
       const periodoText = periods[entry.novo?.periodo]?.split('·')[0].trim() || entry.novo?.periodo || '—';
       const validadeText = dateLabel(entry.novo?.validade);
 
-      content.innerHTML = `<strong>${statusText}</strong> (${periodoText}) · Válido até ${validadeText}`;
+      const strongStatus = document.createElement('strong');
+      strongStatus.textContent = statusText;
+      content.append(strongStatus, ` (${periodoText}) · Válido até ${validadeText}`);
 
       item.append(dot, dateSpan, content);
       historyList.append(item);
@@ -707,7 +712,7 @@ export async function mount(container, context = {}) {
 
       if (await refresh()) {
         await load();
-        toast('✅ Assinatura e vigência salvas com sucesso!');
+        toast('Assinatura e vigência salvas com sucesso.');
       }
     } catch (error) {
       notice.textContent = error.message;
