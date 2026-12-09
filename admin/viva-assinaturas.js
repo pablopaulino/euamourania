@@ -1,6 +1,7 @@
 import { exigirPermissao } from './auth.js';
 import { getSupabase } from '../assets/js/services/supabaseClient.js';
 import { vivaSubscriptionsView } from './viva-assinaturas-view.js';
+import { todayEditorialIso, addCivilDays, diffCivilDays, formatEditorialDate, formatEditorialDateTime, isExpiringWithinDays } from './admin-dates.js';
 
 let currentMount = null;
 let mountVersion = 0;
@@ -76,14 +77,8 @@ export async function mount(container, context = {}) {
   const validityFeedback = $('#validity-feedback');
   const validityFeedbackText = $('#validity-feedback-text');
 
-  // Helpers de Data no fuso de Brasília
-  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-
-  const parseLocalDate = dateStr => {
-    if (!dateStr) return null;
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d, 12, 0, 0);
-  };
+  // Helpers de Data no fuso de Brasília (reutilizando admin-dates.js)
+  const today = () => todayEditorialIso();
 
   const formatLocalDate = dateObj => {
     if (!dateObj || !(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
@@ -93,19 +88,9 @@ export async function mount(container, context = {}) {
     return `${y}-${m}-${d}`;
   };
 
-  const dateLabel = value => {
-    if (!value) return '—';
-    const parts = value.split('-');
-    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
-  };
+  const dateLabel = value => formatEditorialDate(value);
 
-  const getDaysDiff = (dateStr1, dateStr2) => {
-    const d1 = parseLocalDate(dateStr1);
-    const d2 = parseLocalDate(dateStr2);
-    if (!d1 || !d2) return 0;
-    const diffTime = d1.getTime() - d2.getTime();
-    return Math.round(diffTime / (1000 * 60 * 60 * 24));
-  };
+  const getDaysDiff = (dateStr1, dateStr2) => diffCivilDays(dateStr1, dateStr2) ?? 0;
 
   const state = plan => {
     if (!plan) return 'sem-plano';
@@ -225,13 +210,10 @@ export async function mount(container, context = {}) {
 
   function renderMetrics() {
     const now = today();
-    const end = new Date(`${now}T12:00:00`);
-    end.setDate(end.getDate() + 15);
-    const until = formatLocalDate(end);
     const all = [...module.plans.values()];
 
     const activeCount = all.filter(plan => state(plan) === 'ativa').length;
-    const expiringCount = all.filter(plan => state(plan) === 'ativa' && plan.validade >= now && plan.validade <= until).length;
+    const expiringCount = all.filter(plan => state(plan) === 'ativa' && isExpiringWithinDays(plan.validade, now, 15)).length;
     const pendingCount = all.filter(plan => plan.status === 'pendente' || (plan.status === 'ativa' && !plan.pagamento_confirmado_em)).length;
     const totalCount = module.guides.length;
 
@@ -259,9 +241,7 @@ export async function mount(container, context = {}) {
     renderMetrics();
 
     const now = today();
-    const end = new Date(`${now}T12:00:00`);
-    end.setDate(end.getDate() + 15);
-    const until = formatLocalDate(end);
+    const until = addCivilDays(now, 15);
 
     const query = search.value.trim().toLocaleLowerCase('pt-BR');
     if (clearSearch) clearSearch.hidden = !query;
@@ -560,7 +540,7 @@ export async function mount(container, context = {}) {
 
       const dateSpan = document.createElement('span');
       dateSpan.className = 'viva-timeline-date';
-      dateSpan.textContent = new Date(entry.criado_em).toLocaleString('pt-BR');
+      dateSpan.textContent = formatEditorialDateTime(entry.criado_em);
 
       const content = document.createElement('div');
       content.className = 'viva-timeline-content';

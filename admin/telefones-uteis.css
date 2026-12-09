@@ -113,6 +113,82 @@
   gap: 10px;
 }
 
+.useful-group {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.useful-group:first-of-type {
+  margin-top: 4px;
+}
+
+.useful-group.is-emergency {
+  padding: 14px;
+  border: 1px solid rgba(180, 35, 24, 0.22);
+  border-radius: 16px;
+  background: #fff9f8;
+}
+
+.useful-group-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.useful-group-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--admin-text-main);
+}
+
+.useful-group.is-emergency .useful-group-head h2 {
+  color: #9b1c1c;
+}
+
+.useful-group-head p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--admin-text-secondary, #60717a);
+}
+
+.useful-group-head .badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #e8f3f6;
+  color: #0b4f6c;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.useful-group-head .badge.danger {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.useful-row.is-emergency {
+  border-color: rgba(180, 35, 24, 0.2);
+}
+
+.useful-icon.is-emergency {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.useful-icon svg,
+.useful-category-list-icon svg,
+.useful-category-preview svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
 .useful-row {
   display: flex;
   align-items: center;

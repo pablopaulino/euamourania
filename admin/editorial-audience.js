@@ -3,6 +3,7 @@ import { obterAudienciaAvancada } from "../assets/js/services/analyticsService.j
 import { exigirAdministrador, obterAcessoAtual, temPermissao } from "./auth.js";
 import { adminPathForView, adminViewFromLocation } from "./admin-routes.js";
 import { ICONS, renderInteractiveChart, renderChannelDonut, renderPlatformBar, bindChartInteractions } from "./audience-charts.js";
+import { addCivilDays, diffCivilDays, editorialDateRange } from "./admin-dates.js";
 
 const db=getSupabase();
 const app=document.getElementById("app-content");
@@ -994,15 +995,15 @@ function renderAudienceView(){
  if(scope==="site"){
   strategicMetrics=[
    ["Visualizações no site",siteViews,variation(siteViews,prevSiteViews),"Páginas vistas em euamourania.com.br"],
-   ["Sessões no site",siteSessions,variation(siteSessions,Number(previous.visitantes||0)),"Visitantes ativos no site no período"],
+   ["Sessões ativas no site",siteSessions,variation(siteSessions,Number(previous.visitantes||0)),"Sessões com qualquer evento em euamourania.com.br"],
    ["Notícias lidas no site",Number(newsStats.site||0),variation(Number(newsStats.site||0),previousNewsSite),"Leituras exclusivas no portal web"],
-   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Coletando…",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Acumula conforme chegam novas visitas"],
+   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Sem dados",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Aguardando novas amostras de leitura"],
    ["Ações úteis no site",usefulClicksSite,variation(usefulClicksSite,prevUsefulSite),`WhatsApp: ${fmt(summary.whatsapp||0)} · Links: ${fmt(summary.externos||0)}`],
-   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Coletando…",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
+   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Sem dados",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
   ];
  }else if(scope==="app"){
   strategicMetrics=[
-   ["Aberturas do app",Number(appStats.opens||0),variation(Number(appStats.opens||0),Number(appPrev.opens||0)),`Sessões: ${fmt(appStats.sessions||0)} no período`],
+   ["Aberturas do app",Number(appStats.opens||0),variation(Number(appStats.opens||0),Number(appPrev.opens||0)),`Sessões ativas: ${fmt(appStats.sessions||0)} no período`],
    ["Conteúdos vistos no app",Number(appStats.views||0),variation(Number(appStats.views||0),Number(appPrev.views||0)),"Empresas, notícias, turismo e eventos"],
    ["Dispositivos ativos",Number(appStats.activeVisitors||0),variation(Number(appStats.activeVisitors||0),Number(appPrev.activeDevices||0)),`${fmt(appStats.ativos||0)} aparelhos com push ativo`],
    ["Notícias lidas no app",Number(newsStats.app||0),variation(Number(newsStats.app||0),Number(previous.noticias_app||0)),"Leituras feitas dentro do Viva Urânia"],
@@ -1013,11 +1014,11 @@ function renderAudienceView(){
   const newsChannelNote=data.hasServerNews?`Site: ${fmt(newsStats.site||0)} · App: ${fmt(newsStats.app||0)}`:"Leituras consolidadas por URL e ID da matéria";
   strategicMetrics=[
    ["Visualizações (Site + App)",totalViews,variation(totalViews,prevTotalViews),`Site: ${fmt(siteViews)} · App: ${fmt(appViews)}`],
-   ["Sessões totais",totalSessions,variation(totalSessions,prevTotalSessions),`Site: ${fmt(siteSessions)} · App: ${fmt(appSessions)}`],
+   ["Sessões ativas (Site + App)",totalSessions,variation(totalSessions,prevTotalSessions),`Site: ${fmt(siteSessions)} · App: ${fmt(appSessions)} · soma por canal (todos os eventos)`],
    ["Notícias lidas",summary.noticias||0,variation(summary.noticias||0,previousNewsTotal),newsChannelNote],
-   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Coletando…",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Acumula a cada visita"],
+   ["Tempo médio ativo",hasEng?fmtDuration(eng.tempo_medio_seg):"Sem dados",hasEng?variation(eng.tempo_medio_seg||0,engPrev.tempo_medio_seg||0):"—",hasEng?`Matérias: ${fmtDuration(eng.tempo_medio_noticia_seg)} · Rolagem ${eng.scroll_medio_pct||0}%`:"Aguardando novas amostras de leitura"],
    ["Ações úteis (Site + App)",usefulClicksTotal,variation(usefulClicksTotal,previousUsefulClicks),`Site: ${fmt(usefulClicksSite)} · App: ${fmt(summary.acoes_app||0)}`],
-   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Coletando…",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
+   ["Leitura qualificada",hasEng&&Number(eng.amostras_noticias||0)>0?`${eng.taxa_leitura_qualificada_pct||0}%`:"Sem dados",hasEng&&Number(eng.amostras_noticias||0)>0?variation(eng.taxa_leitura_qualificada_pct||0,engPrev.taxa_leitura_qualificada_pct||0):"—",hasEng?`≥15s e ≥60% do texto · Saída <10s: ${eng.taxa_saida_rapida_pct||0}%`:"Mede leituras reais até o fim da matéria"]
   ];
  }
 
@@ -1107,12 +1108,10 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
  const ticket = ++audienceRequest;
  loading();
  try{
-  const end=customEnd?new Date(`${customEnd}T12:00:00`):new Date();
-  const start=customStart?new Date(`${customStart}T12:00:00`):new Date(end.getTime()-(days-1)*864e5);
-  const startString=isoDate(start),endString=isoDate(end);
-  const periodDays=Math.max(1,Math.round((end-start)/864e5)+1);
-  const previousEnd=new Date(start.getTime()-864e5),previousStart=new Date(previousEnd.getTime()-(periodDays-1)*864e5);
-  const previousStartString=isoDate(previousStart),previousEndString=isoDate(previousEnd);
+  const range=customStart&&customEnd?{start:customStart,end:customEnd}:editorialDateRange(days);
+  const startString=range.start,endString=range.end;
+  const periodDays=Math.max(1,(diffCivilDays(endString,startString)??(days-1))+1);
+  const previousEndString=addCivilDays(startString,-1),previousStartString=addCivilDays(previousEndString,1-periodDays);
   const [data,ads,google,appStats,goalsRes]=await Promise.all([
    obterAudienciaAvancada(startString,endString),
    db.from("publicidade_resumo").select("nome,impressoes,cliques,ctr").order("impressoes",{ascending:false}).limit(8),
@@ -1130,8 +1129,8 @@ async function renderAudience(days=30,customStart=null,customEnd=null){
   data.recursos=await resourceNames(hasServerNews?(data.recursos||[]):(await mergeNewsPageViews(data.recursos||[],data.paginas||[])));
   data.resumo={...(data.resumo||{}),noticias:newsStats.total};
   if (ticket !== audienceRequest) return;
-  const fullDailySeries=buildDailySeries(startString,endString,data.serie);
-  const appDailySeries=buildAppDailySeries(startString,endString,appStats?.daily||[]);
+  const fullDailySeries=Array.isArray(data.serie)?buildDailySeries(startString,endString,data.serie):[];
+  const appDailySeries=appStats?.available&&Array.isArray(appStats.daily)?buildAppDailySeries(startString,endString,appStats.daily):[];
   const gaDailySeries=(google?.ga4?.daily||[]).map(item=>({
    dia:item.date,label:fmtShortDay(item.date),fullLabel:fmtFullDay(item.date),visualizacoes:Number(item.screenPageViews||0)
   }));

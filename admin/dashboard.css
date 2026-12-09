@@ -181,10 +181,9 @@
 .cock-kpi-sub {
   font-size: 0.8rem;
   color: var(--admin-text-secondary, #526571);
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .cock-kpi-spark-wrap {
@@ -531,7 +530,78 @@
    Central de Ação Imediata (Inbox Zero)
    -------------------------------------------------------------------------- */
 .cock-inbox-panel {
-  border-left: 4px solid var(--chart-orange);
+  border-color: rgba(179, 89, 25, 0.25);
+}
+.cock-inbox-panel.is-clear {
+  border-color: rgba(23, 130, 91, 0.22);
+}
+.cock-inbox-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cock-inbox-warning {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff5e5;
+  border: 1px solid #f0c987;
+  color: #7a4a06;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.cock-inbox-groups {
+  display: grid;
+  gap: 14px;
+}
+.cock-inbox-group {
+  display: grid;
+  gap: 8px;
+}
+.cock-inbox-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--admin-text-secondary, #526571);
+}
+.cock-inbox-group-head strong {
+  color: var(--navy, #0e2736);
+}
+.cock-inbox-scope,
+.cock-inbox-footnote {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--admin-text-secondary, #526571);
+}
+.cock-inbox-empty .cock-inbox-scope {
+  color: #126344;
+  opacity: 0.92;
+}
+.cock-stat-note,
+.cock-quality-hint {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--admin-text-secondary, #526571);
+}
+.guide-partner-status {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.guide-access-note {
+  font-size: 0.74rem;
+  color: var(--admin-text-secondary, #526571);
+}
+.guide-access-note.ativo {
+  color: #11613a;
+  font-weight: 600;
 }
 
 .cock-inbox-grid {

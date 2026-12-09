@@ -24,10 +24,10 @@ export const vivaSubscriptionsView = `
       <small class="viva-metric-hint">Pendentes de confirmação</small>
     </article>
 
-    <article class="viva-metric-card" id="card-filter-all" role="button" tabindex="0" title="Exibir todas as empresas do Guia">
-      <span class="viva-metric-label">Empresas no Guia</span>
+    <article class="viva-metric-card" id="card-filter-all" role="button" tabindex="0" title="Exibir todos os cadastros do Guia">
+      <span class="viva-metric-label">Cadastros no Guia</span>
       <strong class="viva-metric-value" id="metric-total">—</strong>
-      <small class="viva-metric-hint">Cadastros comerciais listados</small>
+      <small class="viva-metric-hint">Todos os status (inclui rascunhos e arquivados)</small>
     </article>
   </section>
 

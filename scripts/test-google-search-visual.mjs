@@ -67,7 +67,16 @@ const vercel = JSON.parse(vercelSource);
 
 must(home.includes('"@type": "Organization"'), "Home não possui Organization.");
 must(home.includes('"@type": "WebSite"'), "Home não possui WebSite.");
-must(home.includes('"@type": "SearchAction"'), "Home não possui SearchAction.");
+const homeJsonLd = [...home.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+  .map(([, content]) => JSON.parse(content));
+const hasSchemaType = (node, type) => {
+  if (!node || typeof node !== "object") return false;
+  if (Array.isArray(node)) return node.some(item => hasSchemaType(item, type));
+  const nodeType = node["@type"];
+  if (nodeType === type || (Array.isArray(nodeType) && nodeType.includes(type))) return true;
+  return Object.values(node).some(value => hasSchemaType(value, type));
+};
+must(hasSchemaType(homeJsonLd, "SearchAction"), "Home não possui SearchAction.");
 must(newsApi.includes('rel="manifest" href="/manifest.webmanifest"'), "Notícia server-side não anuncia manifest.");
 must(newsApi.includes('rel="icon" href="${esc(favicon)}" sizes="any"'), "Notícia server-side não anuncia favicon estável.");
 must(newsApi.includes("og:image:alt") && newsApi.includes("twitter:image:alt"), "Notícia server-side não inclui alt das imagens sociais.");
