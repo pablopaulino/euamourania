@@ -53,7 +53,7 @@ function articlePreview(form) {
 
   return `<article class="news-editor-preview-card">
     <p class="eyebrow">${esc(category)}</p>
-    <h1>${esc(title)}</h1>
+    <h2 class="preview-title">${esc(title)}</h2>
     ${subtitle ? `<p class="preview-subtitle">${esc(subtitle)}</p>` : summary ? `<p class="preview-subtitle">${esc(summary)}</p>` : ""}
     ${image ? `<img src="${esc(image)}" alt="">` : `<div class="news-editor-image-empty">Imagem principal</div>`}
     <div class="preview-meta">Por ${esc(author)} · ${Math.max(1, Math.ceil(words / 220))} min de leitura</div>

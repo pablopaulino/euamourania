@@ -99,7 +99,7 @@
   margin: .85rem .9rem .25rem;
 }
 
-.news-editor-preview-card h1 {
+.news-editor-preview-card :is(h1, .preview-title) {
   margin: 0 .9rem .45rem;
   color: var(--cms-navy);
   font-size: 1.15rem;
@@ -315,7 +315,7 @@
   margin: .9rem .9rem .25rem;
 }
 
-.news-editor-preview-card h1 {
+.news-editor-preview-card :is(h1, .preview-title) {
   grid-area: title;
   margin: 0 .9rem .4rem;
   font-size: clamp(1rem, 1.4vw, 1.22rem);

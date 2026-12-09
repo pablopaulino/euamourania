@@ -10,6 +10,7 @@ import { eventDateInput, normalizeEventDates } from "../assets/js/eventDateTime.
 import { adminPathForView, adminViewFromLocation, normalizeLegacyAdminRoute } from "./admin-routes.js";
 import { summarizeBusinessQuality } from "./business-quality.js";
 import { ADMIN_MODULE_LIST, adminModulesForNavigation, getAdminModule, renderAdminModuleIcon } from "./admin-modules.js";
+import { EDITORIAL_TIMEZONE, todayEditorialIso, addCivilDays, formatEditorialDate, isExpiringWithinDays, isOverdueSubscription } from "./admin-dates.js";
 
 const app = document.getElementById("app-content");
 const title = document.getElementById("page-title");
@@ -283,7 +284,7 @@ function resourceRowStatus(row) {
 }
 function resourceUpdatedAt(row) {
   const value = row?.atualizado_em || row?.criado_em || row?.publicado_em || row?.data_inicio;
-  return value ?new Date(value).toLocaleDateString("pt-BR") : "—";
+  return formatEditorialDate(value);
 }
 const normalizeGalleryUrls = value => Array.isArray(value) ?value.map(item => typeof item === "string" ?item : item?.url || item?.imagem_url).filter(Boolean).slice(0,EXTRA_GALLERY_LIMIT) : [];
 function galleryUrlsHtml(name,label,value){
@@ -483,10 +484,10 @@ function dashboard() {
   app.replaceChildren(root);
 
   const db = getSupabase(), now = new Date(), iso = now.toISOString();
-  const zone = "America/Sao_Paulo", dayMs = 86400000;
+  const zone = EDITORIAL_TIMEZONE, dayMs = 86400000;
   const dateKey = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
-  const today = dateKey.format(now);
-  const day = offset => new Date(Date.parse(today + "T12:00:00Z") + offset * dayMs).toISOString().slice(0, 10);
+  const today = todayEditorialIso(now);
+  const day = offset => addCivilDays(today, offset);
   const since = day(-59) + "T00:00:00-03:00";
   const week = day(-6) + "T00:00:00-03:00";
   let controller = dashboardReadController = new AbortController();
@@ -548,13 +549,13 @@ function dashboard() {
   // Days buckets for analytics
   const audienceDays = Array.from({ length: 60 }, (_, i) => ({
     key: day(i - 59),
-    views: 0,
-    clicks: 0,
+    views: null,
+    clicks: null,
     partners: 0,
     devices: 0,
     requests: 0,
     reach: 0,
-    sessions: new Set(),
+    sessions: null,
     channels: [0, 0, 0, 0],
     sources: new Map(),
     pages: new Map()
@@ -589,6 +590,7 @@ function dashboard() {
   loadGroup("partners", {
     plans: rows("viva_assinaturas", "guia_id,status,inicio,validade", "guia_id"),
     guide: rows("guia_comercial", "*,verificado", "id", q => q.eq("status", "publicado")),
+    guideTotal: safeCount("guia_comercial"),
     campaigns: safeCount("campanhas_publicitarias", q => q.eq("status", "ativo").or(`data_inicio.is.null,data_inicio.lte.${iso}`).or(`data_fim.is.null,data_fim.gte.${iso}`)),
     expiring: safeCount("campanhas_publicitarias", q => q.eq("status", "ativo").gte("data_fim", iso).lte("data_fim", new Date(+now + 7 * dayMs).toISOString()))
   });
@@ -665,21 +667,28 @@ function dashboard() {
 
   function paint() {
     const frame = document.createElement("div");
-    const { plans, guide, push, sends, coupons, weekly, scheduled, drafts, stale, review, published, recentNews, scheduledNews, approvals, lost, business, eventSubs, recentCollaborators, campaigns, expiring, nextEvents, future, eventosPrincipais, eventosEdicoes, tourism, activities, edition, votes, ballots, nominees, users } = data;
+    const { plans, guide, guideTotal, push, sends, coupons, weekly, scheduled, drafts, stale, review, published, recentNews, scheduledNews, approvals, lost, business, eventSubs, recentCollaborators, campaigns, expiring, nextEvents, future, eventosPrincipais, eventosEdicoes, tourism, activities, edition, votes, ballots, nominees, users } = data;
     const audienceSummary = audienceByPeriod.get(period);
     const waitingAudience = audienceSummary === undefined;
-    const events = Boolean(audienceSummary);
+    const hasDailySeries = Boolean(audienceSummary && Array.isArray(audienceSummary.daily));
+    const events = Boolean(audienceSummary && typeof audienceSummary === "object" && !Array.isArray(audienceSummary));
     const n = value => (value == null ? "—" : Number(value).toLocaleString("pt-BR"));
     const esc = escapeHtml;
 
-    const days = audienceDays.map(d => ({ ...d, views: 0, clicks: 0 }));
+    const days = audienceDays.map(d => ({
+      ...d,
+      views: hasDailySeries ? 0 : null,
+      clicks: hasDailySeries ? 0 : null,
+      sessions: hasDailySeries ? 0 : null
+    }));
     const buckets = new Map(days.map(d => [d.key, d]));
     const bucket = value => buckets.get(dayForValue(value));
-    for (const item of audienceSummary?.daily || []) {
+    for (const item of hasDailySeries ? audienceSummary.daily : []) {
       const d = buckets.get(item.dia);
       if (!d) continue;
-      d.views = Number(item.views || 0);
-      d.clicks = Number(item.clicks || 0);
+      d.views = item.views == null ? null : Number(item.views);
+      d.clicks = item.clicks == null ? null : Number(item.clicks);
+      d.sessions = item.sessions == null ? null : Number(item.sessions);
     }
 
     for (const send of sends || []) {
@@ -689,7 +698,6 @@ function dashboard() {
 
     const guideMap = new Map((guide || []).map(g => [g.id, g]));
     const activePlans = plans?.filter(p => p.status === "ativa" && p.inicio <= today && p.validade >= today) || [];
-    const due = offset => activePlans.filter(p => p.validade >= today && p.validade <= day(offset)).length;
 
     function addStarts(list, key, metric) {
       for (const row of list || []) {
@@ -700,10 +708,10 @@ function dashboard() {
     addStarts(activePlans, "inicio", "partners");
     addStarts(push, "criado_em", "devices");
 
-    const expiringSubs = activePlans.filter(p => p.validade >= today && p.validade <= day(15));
-    const delayedSubs = plans?.filter(p => p.status === "atrasada" || (p.status === "ativa" && p.validade < today)) || [];
+    const expiringSubs = plans ? activePlans.filter(p => isExpiringWithinDays(p.validade, today, 15)) : null;
+    const delayedSubs = plans ? plans.filter(p => isOverdueSubscription(p, today)) : null;
 
-    const colaboradoresNovos = recentCollaborators?.length;
+    const colaboradoresNovos = recentCollaborators?.length ?? null;
     const queueSources = [
       [approvals, "enviado_em", "aprovacoes"],
       [lost, "criado_em", "achados_perdidos"],
@@ -714,18 +722,62 @@ function dashboard() {
 
     for (const [list, key] of queueSources) addStarts(list, key, "requests");
 
-    const inbox = [
-      ["Notícias aguardando aprovação", approvals?.length, "aprovacoes"],
-      ["Achados e Perdidos enviados", lost?.length, "achados_perdidos"],
-      ["Empresas enviadas pelo público", business?.length, "submissoes"],
-      ["Eventos sugeridos pelo público", eventSubs?.length, "submissoes"],
-      ["Novos voluntários inscritos", colaboradoresNovos, "colaboradores_voluntarios"],
-      ["Campanhas vencendo em 7 dias", expiring, "publicidade"],
-      ["Assinaturas vencendo em 7 dias", due(7), "viva_assinaturas"]
-    ].filter(([, , view]) => canOpen(view));
+    const inboxGroups = [
+      {
+        key: "moderation",
+        label: "Aprovação e moderação",
+        shortLabel: "moderação",
+        items: [
+          { label: "Notícias aguardando aprovação", total: approvals?.length ?? null, view: "aprovacoes" },
+          { label: "Achados e Perdidos enviados", total: lost?.length ?? null, view: "achados_perdidos" }
+        ]
+      },
+      {
+        key: "submissions",
+        label: "Revisão de cadastros públicos",
+        shortLabel: "cadastros",
+        items: [
+          { label: "Empresas enviadas pelo público", total: business?.length ?? null, view: "submissoes" },
+          { label: "Eventos sugeridos pelo público", total: eventSubs?.length ?? null, view: "submissoes" },
+          { label: "Novos voluntários inscritos", total: colaboradoresNovos, view: "colaboradores_voluntarios" }
+        ]
+      },
+      {
+        key: "billing",
+        label: "Vencimentos e cobrança",
+        shortLabel: "vencimentos",
+        items: [
+          { label: "Assinaturas Viva atrasadas", total: delayedSubs ? delayedSubs.length : null, view: "viva_assinaturas" },
+          { label: "Assinaturas Viva vencendo em 15 dias", total: expiringSubs ? expiringSubs.length : null, view: "viva_assinaturas" },
+          { label: "Campanhas vencendo em 7 dias", total: expiring ?? null, view: "publicidade" }
+        ]
+      }
+    ].map(group => ({
+      ...group,
+      items: group.items.filter(item => canOpen(item.view))
+    })).filter(group => group.items.length > 0);
 
-    const completeInbox = inbox.every(([, total]) => total != null);
-    const attention = inbox.reduce((sum, [, total]) => sum + (total || 0), 0);
+    const inbox = inboxGroups.flatMap(group => group.items);
+    const failedInboxItems = inbox.filter(item => item.total == null);
+    const pendingInboxItems = inbox.filter(item => Number(item.total) > 0);
+    const completeInbox = inbox.length > 0 && failedInboxItems.length === 0;
+    const attention = inbox.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
+    const pendingByGroup = inboxGroups
+      .map(group => ({
+        ...group,
+        total: group.items.reduce((sum, item) => sum + (Number(item.total) || 0), 0),
+        pending: group.items.filter(item => Number(item.total) > 0)
+      }))
+      .filter(group => group.total > 0);
+    const groupSummaryText = pendingByGroup.map(g => `${n(g.total)} em ${g.shortLabel}`).join(" · ");
+    const checkedQueueNames = inbox.map(item => item.label);
+    const headerStatusText = !ready.has("moderation") || !ready.has("partners")
+      ? "Verificando filas monitoradas"
+      : !completeInbox
+        ? `Consulta parcial (${failedInboxItems.length} fila(s) indisponível(is))`
+        : attention > 0
+          ? `Pendências monitoradas: ${groupSummaryText}`
+          : "Sem pendências nas filas monitoradas";
 
     const hour = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now));
     const rawAdminName = (painelAccess?.admin?.nome || "").trim().split(/\s+/)[0];
@@ -781,8 +833,8 @@ function dashboard() {
         <div class="cock-header-title">
           <h2>${hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite"}${adminName ? ", " + esc(adminName) : ""}.</h2>
           <div class="cock-header-status">
-            <span class="cock-status-dot ${attention > 0 ? "has-issue" : ""}" aria-hidden="true"></span>
-            <span>${!ready.has("moderation") || !ready.has("partners") ? "Atualizando pendências" : !completeInbox || failed.has("partners") ? "Pendências parcialmente disponíveis" : attention > 0 ? `${attention} item(ns) requerem ação` : "Todos os serviços e portais operando normalmente"} · Urânia, SP</span>
+            <span class="cock-status-dot ${attention > 0 || !completeInbox ? "has-issue" : ""}" aria-hidden="true"></span>
+            <span>${esc(headerStatusText)} · Urânia, SP</span>
           </div>
         </div>
         <div class="cock-controls">
@@ -839,38 +891,52 @@ function dashboard() {
         </article>
       </section>
 
-      <!-- Central de Ação Imediata (Inbox Zero) -->
-      <section class="cock-panel cock-inbox-panel" aria-label="Fila de Ação Imediata">
+      <!-- Central de Ação Imediata -->
+      <section class="cock-panel cock-inbox-panel ${attention === 0 && completeInbox ? "is-clear" : ""}" aria-label="Fila de Ação Imediata">
         <div class="cock-panel-head">
           <div>
-            <h3 style="color: ${attention > 0 ? "var(--chart-orange)" : "var(--chart-green)"};">
+            <h3 style="color: ${attention > 0 || !completeInbox ? "var(--chart-orange)" : "var(--chart-green)"};">
               ${renderAdminModuleIcon("approval")} Central de Ação Imediata
             </h3>
-            <p class="cock-panel-subtitle">Submissões públicas, moderação do app, aprovações editoriais e vencimentos comerciais</p>
+            <p class="cock-panel-subtitle">Filas separadas por natureza: moderação editorial/app, cadastros públicos e vencimentos comerciais.</p>
           </div>
-          ${attention > 0 ? `<span class="cock-inbox-badge" style="background:#fde8dc;color:#9c3c1a;font-size:0.85rem;padding:4px 10px;">${attention} pendência(s)</span>` : ""}
+          ${pendingByGroup.length > 0 ? `<div class="cock-inbox-summary-pills">${pendingByGroup.map(g => `<span class="cock-inbox-badge">${n(g.total)} ${esc(g.shortLabel)}</span>`).join("")}</div>` : ""}
         </div>
+        ${failedInboxItems.length > 0 ? `<div class="cock-inbox-warning" role="alert"><strong>Consulta parcial:</strong> não foi possível verificar ${esc(failedInboxItems.map(item => item.label).join(", "))}. Não considere essas filas vazias sem recarregar.</div>` : ""}
         ${
-          inbox.filter(([, v]) => v > 0).length > 0
-            ? `<div class="cock-inbox-grid">${inbox
-                .filter(([, v]) => v > 0)
+          pendingByGroup.length > 0
+            ? `<div class="cock-inbox-groups">${pendingByGroup
                 .map(
-                  ([label, v, view]) => `
-                  <button type="button" class="cock-inbox-btn" data-view="${view}">
-                    <span>${label}</span>
-                    <span class="cock-inbox-badge">${n(v)}</span>
-                  </button>
+                  group => `
+                  <div class="cock-inbox-group">
+                    <div class="cock-inbox-group-head">
+                      <span>${esc(group.label)}</span>
+                      <strong>${n(group.total)}</strong>
+                    </div>
+                    <div class="cock-inbox-grid">${group.pending
+                      .map(
+                        item => `
+                        <button type="button" class="cock-inbox-btn" data-view="${item.view}">
+                          <span>${esc(item.label)}</span>
+                          <span class="cock-inbox-badge">${n(item.total)}</span>
+                        </button>
+                      `
+                      )
+                      .join("")}</div>
+                  </div>
                 `
                 )
                 .join("")}</div>`
-            : `<div class="cock-inbox-empty">
-                <span style="font-size:1.3rem;">✨</span>
-                <div>
-                  <strong>Tudo em dia!</strong>
-                  <p style="font-size:0.8rem;color:inherit;opacity:0.9;">Nenhuma submissão pública, aprovação ou anúncio de Achados e Perdidos aguardando moderação.</p>
-                </div>
-              </div>`
+            : completeInbox
+              ? `<div class="cock-inbox-empty">
+                  <div>
+                    <strong>Sem pendências nas filas monitoradas</strong>
+                    <p class="cock-inbox-scope">Filas verificadas agora: ${esc(checkedQueueNames.join(" · "))}. Revisões periódicas de Guia/Turismo e relatos de Telefones Úteis são acompanhados nos respectivos módulos.</p>
+                  </div>
+                </div>`
+              : ""
         }
+        ${pendingByGroup.length > 0 && checkedQueueNames.length > 0 ? `<p class="cock-inbox-footnote">Filas consultadas neste painel: ${esc(checkedQueueNames.join(" · "))}.</p>` : ""}
       </section>
 
       <!-- Os 4 Grandes Pilares em Grid 2x2 com Conteúdo Real -->
@@ -886,14 +952,15 @@ function dashboard() {
           <div class="cock-stats-row">
             <div class="cock-stat-item">
               <span class="cock-stat-val">${n(guide?.length)}</span>
-              <span class="cock-stat-label">Empresas Guia</span>
+              <span class="cock-stat-label">Publicadas no Guia</span>
+              ${guideTotal != null ? `<small class="cock-stat-note">${n(guideTotal)} cadastros no total</small>` : ""}
             </div>
             <div class="cock-stat-item">
               <span class="cock-stat-val">${n(guide?.filter(g => g.verificado).length)}</span>
               <span class="cock-stat-label">Verificadas</span>
             </div>
             <div class="cock-stat-item">
-              <span class="cock-stat-val" style="color:${delayedSubs.length > 0 ? "var(--chart-orange)" : "inherit"};">${n(delayedSubs.length)}</span>
+              <span class="cock-stat-val" style="color:${(delayedSubs?.length || 0) > 0 ? "var(--chart-orange)" : "inherit"};">${n(delayedSubs ? delayedSubs.length : null)}</span>
               <span class="cock-stat-label">Atrasadas</span>
             </div>
           </div>
@@ -906,23 +973,25 @@ function dashboard() {
                 <small style="color:var(--admin-text-secondary);font-size:0.75rem;">próximos 15 dias</small>
               </div>
               ${
-                expiringSubs.length > 0 || delayedSubs.length > 0
-                  ? `<div class="cock-expiring-list">
-                      ${[...delayedSubs, ...expiringSubs].slice(0, 3).map(p => {
-                        const comp = guideMap.get(p.guia_id);
-                        const compName = comp?.nome_fantasia || comp?.nome || comp?.razao_social || "Empresa parceira";
-                        const isDelayed = p.status === "atrasada" || (p.status === "ativa" && p.validade < today);
-                        return `
-                          <div class="cock-expiring-item">
-                            <span class="cock-expiring-name">${esc(compName)}</span>
-                            <span class="cock-expiring-date" style="color:${isDelayed ? "#b12d18" : "#a44816"};">
-                              ${isDelayed ? "Atrasada" : `Vence ${new Date(p.validade).toLocaleDateString("pt-BR")}`}
-                            </span>
-                          </div>
-                        `;
-                      }).join("")}
-                    </div>`
-                  : `<p class="cock-panel-subtitle" style="color:var(--chart-green);font-weight:600;">● Nenhuma assinatura vencendo nos próximos 15 dias.</p>`
+                !plans
+                  ? `<p class="cock-panel-subtitle">Sem dados de assinaturas disponíveis.</p>`
+                  : (expiringSubs.length > 0 || delayedSubs.length > 0)
+                    ? `<div class="cock-expiring-list">
+                        ${[...delayedSubs, ...expiringSubs].slice(0, 3).map(p => {
+                          const comp = guideMap.get(p.guia_id);
+                          const compName = comp?.nome_fantasia || comp?.nome || comp?.razao_social || "Empresa parceira";
+                          const isDelayed = isOverdueSubscription(p, today);
+                          return `
+                            <div class="cock-expiring-item">
+                              <span class="cock-expiring-name">${esc(compName)}</span>
+                              <span class="cock-expiring-date" style="color:${isDelayed ? "#b12d18" : "#a44816"};">
+                                ${isDelayed ? `Atrasada (${formatEditorialDate(p.validade)})` : `Vence ${formatEditorialDate(p.validade)}`}
+                              </span>
+                            </div>
+                          `;
+                        }).join("")}
+                      </div>`
+                    : `<p class="cock-panel-subtitle" style="color:var(--chart-green);font-weight:600;">Nenhuma assinatura vencendo nos próximos 15 dias.</p>`
               }
             </div>
 
@@ -930,8 +999,9 @@ function dashboard() {
             <div class="cock-quality-box">
               <div class="cock-quality-meta">
                 <span>Saúde do Catálogo Comercial</span>
-                <strong>${percent}% preenchidos</strong>
+                <strong>${quality ? `${percent}% (${n(quality.complete)}/${n(quality.total)} publicadas)` : "Sem dados"}</strong>
               </div>
+              <small class="cock-quality-hint">Critério de completude: score ≥ 90% e dados essenciais preenchidos entre as empresas publicadas no Guia.</small>
               <div class="cock-bar-track">
                 <div class="cock-bar-fill" style="width:${percent}%;"></div>
               </div>
@@ -1049,7 +1119,7 @@ function dashboard() {
                 ? `<div class="cock-events-list">
                     ${nextEvents.map(e => {
                       const evtDate = new Date(e.data_inicio);
-                      const dayNum = evtDate.getDate();
+                      const dayNum = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", timeZone: zone }).format(evtDate);
                       const monthName = evtDate.toLocaleDateString("pt-BR", { month: "short", timeZone: zone }).replace(".", "").slice(0, 3).toUpperCase();
                       return `
                         <div class="cock-event-item">
@@ -1170,22 +1240,24 @@ function dashboard() {
       const previous = days.slice(-2 * period, -period);
 
       function sum(list, key) {
-        return list.reduce((s, d) => s + d[key], 0);
+        return list.reduce((s, d) => s + (Number(d[key]) || 0), 0);
       }
 
-      function kpi(title, value, detail, key, colorClass, warn = false) {
-        const a = sum(current, key);
-        const b = sum(previous, key);
+      function flowKpi(title, value, previousValue, detail, sparkValues, colorClass, warn = false) {
         let changeText = "Sem base";
         let trendClass = "neutral";
 
-        if (b > 0) {
-          const pct = Math.round((100 * (a - b)) / b);
+        if (value == null) {
+          changeText = "Sem dados";
+        } else if (previousValue != null && previousValue > 0) {
+          const pct = Math.round((100 * (value - previousValue)) / previousValue);
           changeText = (pct > 0 ? "+" : "") + pct + "% vs anterior";
           trendClass = pct > 0 ? "positive" : pct < 0 ? "negative" : "neutral";
-        } else if (a > 0) {
-          changeText = "Em alta";
+        } else if (value > 0) {
+          changeText = "Novo no período";
           trendClass = "positive";
+        } else {
+          changeText = "0% vs anterior";
         }
 
         return `
@@ -1193,40 +1265,101 @@ function dashboard() {
             <div class="cock-kpi-head">
               <span class="cock-kpi-title">${title}</span>
             </div>
-            <strong class="cock-kpi-val">${n(value)}</strong>
+            <strong class="cock-kpi-val">${value == null ? "Sem dados" : n(value)}</strong>
             <span class="cock-kpi-sub">${detail}</span>
             <div class="cock-kpi-spark-wrap">
-              ${sparkline(current.map(d => d[key]), colorClass)}
+              ${sparkValues ? sparkline(sparkValues, colorClass) : ""}
             </div>
             <div class="cock-kpi-footer">
               <span class="cock-trend-pill ${trendClass}">${changeText}</span>
-              <small style="color:var(--admin-text-secondary);font-size:0.72rem;">no período</small>
+              <small style="color:var(--admin-text-secondary);font-size:0.72rem;">últimos ${period}d</small>
             </div>
           </article>
         `;
       }
 
-      const curSummary = audienceSummary?.current || {};
-      const views = Number(curSummary.views ?? sum(current, "views"));
-      const siteViews = Number(curSummary.site_views || 0);
-      const appViews = Number(curSummary.app_views || 0);
-      const clicks = Number(curSummary.clicks ?? sum(current, "clicks"));
-      const visitors = Number(curSummary.sessions || 0);
+      function stockKpi(title, value, detail, badgeText, footerNote, warn = false) {
+        return `
+          <article class="cock-kpi is-stock ${warn ? "attention-active" : ""}">
+            <div class="cock-kpi-head">
+              <span class="cock-kpi-title">${title}</span>
+            </div>
+            <strong class="cock-kpi-val">${value == null ? "Sem dados" : n(value)}</strong>
+            <span class="cock-kpi-sub">${detail}</span>
+            <div class="cock-kpi-footer">
+              <span class="cock-trend-pill neutral">${esc(badgeText)}</span>
+              <small style="color:var(--admin-text-secondary);font-size:0.72rem;">${esc(footerNote)}</small>
+            </div>
+          </article>
+        `;
+      }
 
-      // Atualiza os 5 KPIs do topo
+      const curSummary = audienceSummary?.current || null;
+      const prevSummary = audienceSummary?.previous || null;
+      const views = events && curSummary?.views != null ? Number(curSummary.views) : null;
+      const prevViews = events && prevSummary?.views != null ? Number(prevSummary.views) : null;
+      const siteViews = events && curSummary?.site_views != null ? Number(curSummary.site_views) : null;
+      const appViews = events && curSummary?.app_views != null ? Number(curSummary.app_views) : null;
+      const clicks = events && curSummary?.clicks != null ? Number(curSummary.clicks) : null;
+      const prevClicks = events && prevSummary?.clicks != null ? Number(prevSummary.clicks) : null;
+      const visitors = events && curSummary?.sessions != null ? Number(curSummary.sessions) : null;
+      const newPartnersInPeriod = plans ? sum(current, "partners") : null;
+      const newDevicesInPeriod = push ? sum(current, "devices") : null;
+      const pushReachInPeriod = sends ? sum(current, "reach") : null;
+
+      // Atualiza os 5 KPIs do topo (fluxo com tendência da própria métrica; estoque sem tendência cruzada)
       frame.querySelector(".cock-kpis").innerHTML = [
-        kpi("Audiência Geral", events ? views : null, `${n(events ? visitors : null)} sessões · ${n(events ? siteViews : null)} site · ${n(events ? appViews : null)} app`, "views", "blue"),
-        kpi("Impacto Comercial", events ? clicks : null, "Cliques no WhatsApp, telefone e links", "clicks", "green"),
-        kpi("Parceiros Viva", activePlans.length, `${n(guide?.length)} empresas no Guia`, "partners", "purple"),
-        kpi("Comunidade & App", push?.length, `${n(coupons)} vantagens · ${n(sends ? sum(current, "reach") : null)} alcance`, "devices", "orange"),
-        kpi("Atenção & Moderação", completeInbox ? attention : null, attention > 0 ? "Itens aguardando ação" : "Tudo resolvido", "requests", "orange", attention > 0)
+        flowKpi(
+          "Audiência Geral",
+          views,
+          prevViews,
+          `${visitors == null ? "Sem dados" : `${n(visitors)} sessões com view`} · ${n(siteViews)} site · ${n(appViews)} app`,
+          hasDailySeries ? current.map(d => Number(d.views || 0)) : null,
+          "blue"
+        ),
+        flowKpi(
+          "Impacto Comercial",
+          clicks,
+          prevClicks,
+          "Cliques comerciais em WhatsApp, telefone e links",
+          hasDailySeries ? current.map(d => Number(d.clicks || 0)) : null,
+          "green"
+        ),
+        stockKpi(
+          "Parceiros Viva",
+          plans ? activePlans.length : null,
+          `${n(guide?.length)} empresas publicadas no Guia${guideTotal != null ? ` · ${n(guideTotal)} cadastros` : ""}`,
+          "Assinaturas ativas agora",
+          newPartnersInPeriod == null ? "Sem dados" : `+${n(newPartnersInPeriod)} início(s) em ${period}d`
+        ),
+        stockKpi(
+          "Comunidade & App",
+          push ? push.length : null,
+          `aparelhos com push ativo · ${n(coupons)} vantagens · ${pushReachInPeriod == null ? "Sem dados" : `${n(pushReachInPeriod)} entregas push`}`,
+          "Base de aparelhos",
+          newDevicesInPeriod == null ? "Sem dados" : `+${n(newDevicesInPeriod)} aparelho(s) em ${period}d`
+        ),
+        stockKpi(
+          "Atenção & Moderação",
+          completeInbox ? attention : null,
+          !completeInbox
+            ? "Consulta parcial das filas"
+            : attention > 0
+              ? groupSummaryText
+              : "Sem pendências nas filas monitoradas",
+          completeInbox ? `${inbox.length} filas monitoradas` : "Consulta parcial",
+          pendingByGroup.length > 0 ? `${pendingByGroup.length} frente(s) com ação` : "Acompanhamento atual",
+          attention > 0 || !completeInbox
+        )
       ].join("");
 
       // Atualiza Gráfico de Linha SVG Principal
-      frame.querySelector(".cock-plot").innerHTML = events ? audienceChart(current) : '<div class="cock-empty-chart">Dados de audiência indisponíveis.</div>';
+      frame.querySelector(".cock-plot").innerHTML = hasDailySeries
+        ? audienceChart(current)
+        : '<div class="cock-empty-chart">Sem dados de audiência no período selecionado.</div>';
 
       // Top 5 Páginas/Conteúdos do período (Site + App)
-      const topPages = (curSummary.pages || []).slice(0, 5).map(item => [item.path, Number(item.total || 0)]);
+      const topPages = (curSummary?.pages || []).slice(0, 5).map(item => [item.path, Number(item.total || 0)]);
 
       frame.querySelector(".cock-top-pages").innerHTML =
         topPages.length > 0
@@ -1247,7 +1380,7 @@ function dashboard() {
       // Agrega Canais & Dispositivos
       const channelLabels = ["App Viva Urânia", "Web Mobile", "Web Desktop", "Outros"];
       const channelClasses = ["app", "mobile", "desktop", "other"];
-      const channelCounts = Array.isArray(curSummary.channels) ? curSummary.channels : [0, 0, 0, 0];
+      const channelCounts = Array.isArray(curSummary?.channels) ? curSummary.channels : [0, 0, 0, 0];
 
       frame.querySelector(".cock-distribution").innerHTML = channelLabels
         .map((label, i) => {
@@ -1287,7 +1420,9 @@ function dashboard() {
     }
     const audienceStatus = waitingAudience ? "Carregando audiência…" : events ? "" : "Audiência indisponível.";
     for (const area of frame.querySelectorAll(".cock-plot, .cock-distribution, .cock-top-pages")) showStatus(area, audienceStatus);
-    const inboxStatus = state("partners", "moderation");
+    const inboxLoading = !ready.has("partners") || !ready.has("moderation");
+    const inboxAllFailed = !inboxLoading && inbox.length > 0 && failedInboxItems.length === inbox.length;
+    const inboxStatus = inboxLoading ? "Carregando…" : inboxAllFailed ? "Dados indisponíveis." : "";
     const statuses = [audienceStatus, audienceStatus, state("partners"), state("community"), inboxStatus];
     frame.querySelectorAll(".cock-kpi").forEach((node, i) => showStatus(node, statuses[i], ".cock-kpi-head"));
     const pillars = ["partners", "editorial", "city", "awards"];
@@ -1329,8 +1464,41 @@ async function resourceList(table) {
   try {
     const rows=await listarTabela(databaseTable(table),{ordem:config.order,crescente:config.ascending||false});
     const statuses = [...new Set(rows.map(resourceRowStatus).filter(Boolean))].sort((a,b) => a.localeCompare(b, "pt-BR"));
-    const partnerRows = table === 'guia_comercial' ? await getSupabase().from('parceiros').select('guia_id,ativo').eq('ativo',true) : {data:[]};
-    const partnerIds = new Set((partnerRows.data || []).map(item => item.guia_id));
+    const [partnerRows, subscriptionRows] = table === 'guia_comercial'
+      ? await Promise.all([
+          Promise.resolve(getSupabase().from('parceiros').select('guia_id,ativo').eq('ativo', true)).catch(error => ({ data: null, error })),
+          Promise.resolve(getSupabase().from('viva_assinaturas').select('guia_id,status,validade')).catch(error => ({ data: null, error }))
+        ])
+      : [{ data: [] }, { data: [] }];
+    const partnerAvailable = !partnerRows?.error && Array.isArray(partnerRows?.data);
+    const partnerIds = new Set((partnerRows?.data || []).map(item => item.guia_id));
+    const plansAvailable = !subscriptionRows?.error && Array.isArray(subscriptionRows?.data);
+    const planByGuide = new Map((subscriptionRows?.data || []).map(item => [item.guia_id, item]));
+    const todayIso = todayEditorialIso();
+    const renderGuidePartnerCell = row => {
+      const accessText = !partnerAvailable ? "Acesso indisponível" : partnerIds.has(row.id) ? "Acesso parceiro ativo" : "Sem acesso parceiro";
+      const accessClass = !partnerAvailable ? "inativo" : partnerIds.has(row.id) ? "ativo" : "inativo";
+      let planText = "Plano indisponível";
+      let planClass = "inativo";
+      if (plansAvailable) {
+        const plan = planByGuide.get(row.id);
+        if (!plan) {
+          planText = "Sem plano Viva";
+        } else if (isOverdueSubscription(plan, todayIso)) {
+          planText = "Plano vencido";
+          planClass = "pendente";
+        } else if (plan.status === "ativa") {
+          planText = "Plano Viva ativo";
+          planClass = "ativo";
+        } else if (plan.status === "pendente") {
+          planText = "Aguardando pagamento";
+          planClass = "pendente";
+        } else {
+          planText = `Plano ${plan.status}`;
+        }
+      }
+      return `<td><div class="guide-partner-status"><span class="status-pill ${planClass}">${escapeHtml(planText)}</span><small class="guide-access-note ${accessClass}">${escapeHtml(accessText)}</small></div></td>`;
+    };
     app.innerHTML=`
       <section class="admin-page admin-page-wide">
         <section class="panel admin-list-panel">
@@ -1342,7 +1510,7 @@ async function resourceList(table) {
           ${rows.length ?`
             <div class="table-wrap admin-data-table-wrap">
               <table class="admin-table admin-data-table">
-                <thead><tr><th>Registro</th><th>Status</th>${table==='guia_comercial'?'<th>Parceiro</th>':''}<th>Atualização</th><th>Ações</th></tr></thead>
+                <thead><tr><th>Registro</th><th>Status</th>${table==='guia_comercial'?'<th>Plano &amp; Acesso</th>':''}<th>Atualização</th><th>Ações</th></tr></thead>
                 <tbody>
                   ${rows.map(row=>{
                     const status = resourceRowStatus(row);
@@ -1351,7 +1519,7 @@ async function resourceList(table) {
                     return `<tr data-admin-row data-search="${escapeHtml(resourceRowSearch(row, config))}" data-status="${escapeHtml(status)}">
                       <td class="admin-title-cell"><strong>${escapeHtml(titleValue)}</strong>${subtitle ?`<small>${escapeHtml(subtitle)}</small>` : ""}</td>
                       <td><span class="status-pill ${escapeHtml(status)}">${escapeHtml(status || "—")}</span></td>
-                      ${table==='guia_comercial'?`<td title="${partnerIds.has(row.id)?'Parceiro ativo':'Sem parceiro'}">${partnerIds.has(row.id)?'🟢':'⚪'}</td>`:''}
+                      ${table==='guia_comercial'?renderGuidePartnerCell(row):''}
                       <td data-sort="${escapeHtml(row.atualizado_em || row.criado_em || "")}">${resourceUpdatedAt(row)}</td>
                       <td><div class="admin-row-actions"><button type="button" data-edit="${table}" data-id="${row.id}">Editar</button><button type="button" class="danger" data-delete="${table}" data-id="${row.id}">Excluir</button></div></td>
                     </tr>`;

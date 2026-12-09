@@ -1,5 +1,7 @@
 import { temPermissao } from "./auth.js";
 import { gerarSlug } from "../assets/js/utils.js";
+import { todayEditorialIso } from "./admin-dates.js";
+import { partitionAndSortContacts, resolveUsefulCategoryIcon } from "./telefones-uteis-helpers.js";
 
 let app = null;
 let db = null;
@@ -71,34 +73,26 @@ function toNumber(value, fallback = 100) {
 }
 
 function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
+  return todayEditorialIso();
 }
 
 function categoryName(id) {
   return state.categories.find(item => item.id === id)?.name || "Sem categoria";
 }
 
-function sortContacts(a, b) {
-  return Number(b.is_featured) - Number(a.is_featured)
-    || Number(Boolean(a.is_emergency)) - Number(Boolean(b.is_emergency))
-    || a.sort_order - b.sort_order
-    || a.name.localeCompare(b.name, "pt-BR");
-}
-
 function filteredContacts() {
   const query = normalize(state.search);
-  return state.contacts
-    .filter(contact => {
-      if (state.category !== "all" && contact.category_id !== state.category) return false;
-      if (state.status !== "all") {
-        if (state.status === "active" && !contact.is_active) return false;
-        if (state.status === "inactive" && contact.is_active) return false;
-        if (state.status === "needs_review" && contact.verification_status !== "needs_review") return false;
-      }
-      if (!query) return true;
-      return normalize(`${contact.name} ${contact.phone} ${contact.description ?? ""} ${categoryName(contact.category_id)}`).includes(query);
-    })
-    .sort(sortContacts);
+  const matching = state.contacts.filter(contact => {
+    if (state.category !== "all" && contact.category_id !== state.category) return false;
+    if (state.status !== "all") {
+      if (state.status === "active" && !contact.is_active) return false;
+      if (state.status === "inactive" && contact.is_active) return false;
+      if (state.status === "needs_review" && contact.verification_status !== "needs_review") return false;
+    }
+    if (!query) return true;
+    return normalize(`${contact.name} ${contact.phone} ${contact.description ?? ""} ${categoryName(contact.category_id)}`).includes(query);
+  });
+  return partitionAndSortContacts(matching);
 }
 
 function renderCategoryOptions(selectedId = "") {
@@ -129,15 +123,19 @@ function renderMetrics() {
 
 function renderContactRow(contact) {
   const status = statusLabels[contact.verification_status] || contact.verification_status;
+  const cat = state.categories.find(item => item.id === contact.category_id);
+  const resolvedIcon = contact.is_emergency
+    ? resolveUsefulCategoryIcon("alert-circle-outline")
+    : resolveUsefulCategoryIcon(cat?.icon || "call-outline");
   return `
-    <article class="useful-row ${contact.is_active ? "" : "is-muted"}">
+    <article class="useful-row ${contact.is_emergency ? "is-emergency" : ""} ${contact.is_active ? "" : "is-muted"}">
       <div class="useful-row-main">
-        <span class="useful-icon">${contact.is_emergency ? "!" : "☎"}</span>
+        <span class="useful-icon ${contact.is_emergency ? "is-emergency" : ""}" role="img" aria-label="${escapeHtml(contact.is_emergency ? "Contato de emergência" : resolvedIcon.label)}">${resolvedIcon.svg}</span>
         <div>
           <strong>${escapeHtml(contact.name)}</strong>
           <p>${escapeHtml(categoryName(contact.category_id))} · ${escapeHtml(contact.phone)}</p>
           <div class="useful-badges">
-            ${contact.is_emergency ? '<span class="badge danger">Urgência</span>' : ""}
+            ${contact.is_emergency ? '<span class="badge danger">Emergência</span>' : ""}
             ${contact.is_featured ? '<span class="badge">Destaque</span>' : ""}
             <span class="badge ${contact.verification_status === "needs_review" ? "warning" : "success"}">${escapeHtml(status)}</span>
             ${contact.is_active ? "" : '<span class="badge muted">Inativo</span>'}
@@ -194,22 +192,22 @@ function renderContactForm() {
 function renderCategoryForm() {
   if (!state.categoryForm) return "";
   const category = state.categoryForm === "new" ? {} : state.categories.find(item => item.id === state.categoryForm) || {};
-  const icon = category.icon || "call-outline";
+  const iconId = category.icon || "call-outline";
+  const resolved = resolveUsefulCategoryIcon(iconId);
   return `
     <form class="useful-category-form" data-category-form>
       <input type="hidden" name="id" value="${escapeHtml(category.id || "")}">
       <div class="useful-category-editor-head">
-        <span class="useful-category-preview" aria-hidden="true">${escapeHtml(icon)}</span>
+        <span class="useful-category-preview" data-category-icon-preview role="img" aria-label="${escapeHtml(resolved.label)}" title="${escapeHtml(`${resolved.label} (${iconId})`)}">${resolved.svg}</span>
         <div>
-          <p class="eyebrow">${category.id ? "Editando categoria" : "Nova categoria"}</p>
-          <h4>${category.id ? escapeHtml(category.name) : "Grupo de contatos"}</h4>
+          <h4>${category.id ? escapeHtml(category.name) : "Nova categoria de contatos"}</h4>
           <small>Organize como os telefones aparecem no app.</small>
         </div>
       </div>
       <div class="useful-category-grid">
         <label>Categoria<input name="name" required value="${escapeHtml(category.name || "")}"></label>
         <label>Slug<input name="slug" value="${escapeHtml(category.slug || "")}"></label>
-        <label>Ícone Ionicons<input name="icon" placeholder="call-outline" value="${escapeHtml(category.icon || "")}"></label>
+        <label>Ícone do app (Ionicons)<input name="icon" data-category-icon-input placeholder="call-outline" value="${escapeHtml(category.icon || "")}"></label>
         <label>Ordem<input name="sort_order" type="number" value="${escapeHtml(category.sort_order ?? 100)}"></label>
       </div>
       <div class="useful-category-footer">
@@ -237,32 +235,49 @@ function renderReports() {
 
 function render() {
   if (!app) return;
-  const contacts = filteredContacts();
+  const { emergency, regular } = filteredContacts();
+  const hasContacts = emergency.length > 0 || regular.length > 0;
   app.classList.remove("loading");
   app.innerHTML = `
     <section class="useful-admin">
-      <header class="useful-hero">
-        <div>
-          <p class="eyebrow">Viva Urânia</p>
-          <h2>Telefones úteis</h2>
-          <p>Organize contatos importantes, urgências e serviços que aparecem no aplicativo.</p>
-        </div>
-      </header>
       ${state.message ? `<p class="form-message">${escapeHtml(state.message)}</p>` : ""}
       ${renderMetrics()}
       <section class="useful-layout">
         <div class="useful-main">
           <div class="useful-toolbar">
-            <input data-search placeholder="Buscar por nome, telefone ou categoria" value="${escapeHtml(state.search)}">
-            <select data-filter-category><option value="all">Todas as categorias</option>${renderCategoryOptions(state.category)}</select>
-            <select data-filter-status>
+            <input data-search aria-label="Buscar telefone útil" placeholder="Buscar por nome, telefone ou categoria" value="${escapeHtml(state.search)}">
+            <select data-filter-category aria-label="Filtrar por categoria"><option value="all">Todas as categorias</option>${renderCategoryOptions(state.category)}</select>
+            <select data-filter-status aria-label="Filtrar por status">
               <option value="all" ${state.status === "all" ? "selected" : ""}>Todos</option>
               <option value="active" ${state.status === "active" ? "selected" : ""}>Publicados</option>
               <option value="inactive" ${state.status === "inactive" ? "selected" : ""}>Ocultos</option>
               <option value="needs_review" ${state.status === "needs_review" ? "selected" : ""}>Precisam revisar</option>
             </select>
           </div>
-          <div class="useful-list">${contacts.length ? contacts.map(renderContactRow).join("") : '<div class="useful-empty">Nenhum telefone encontrado.</div>'}</div>
+          ${!hasContacts ? '<div class="useful-empty">Nenhum telefone encontrado.</div>' : `
+            ${emergency.length ? `
+              <section class="useful-group is-emergency" aria-labelledby="useful-emergency-heading">
+                <header class="useful-group-head">
+                  <div>
+                    <h2 id="useful-emergency-heading">Emergência</h2>
+                    <p>Contatos prioritários exibidos antes dos demais, na ordem cadastrada.</p>
+                  </div>
+                  <span class="badge danger">${emergency.length} urgência(s)</span>
+                </header>
+                <div class="useful-list">${emergency.map(renderContactRow).join("")}</div>
+              </section>` : ""}
+            ${regular.length ? `
+              <section class="useful-group" aria-labelledby="useful-regular-heading">
+                <header class="useful-group-head">
+                  <div>
+                    <h2 id="useful-regular-heading">Demais contatos</h2>
+                    <p>Destaques e serviços ordenados pela ordem cadastrada.</p>
+                  </div>
+                  <span class="badge">${regular.length} contato(s)</span>
+                </header>
+                <div class="useful-list">${regular.map(renderContactRow).join("")}</div>
+              </section>` : ""}
+          `}
         </div>
         <aside class="useful-side">
           ${renderContactForm()}
@@ -270,17 +285,20 @@ function render() {
             <header><h3>Categorias</h3><button class="admin-button secondary" type="button" data-new-category>Nova</button></header>
             ${renderCategoryForm()}
             <div class="useful-category-list">
-              ${state.categories.map(category => `
+              ${state.categories.map(category => {
+                const resolved = resolveUsefulCategoryIcon(category.icon);
+                return `
                 <button type="button" data-edit-category="${escapeHtml(category.id)}">
                   <span class="useful-category-list-main">
-                    <span class="useful-category-list-icon">${escapeHtml(category.icon || "call-outline")}</span>
+                    <span class="useful-category-list-icon" role="img" aria-label="${escapeHtml(resolved.label)}" title="${escapeHtml(`${resolved.label}${category.icon ? ` (${category.icon})` : ""}`)}">${resolved.svg}</span>
                     <span>
                       <strong>${escapeHtml(category.name)}</strong>
                       <small>Ordem ${escapeHtml(category.sort_order ?? 100)} · ${category.is_active ? "Ativa" : "Oculta"}</small>
                     </span>
                   </span>
                   <span class="useful-category-edit">Editar</span>
-                </button>`).join("")}
+                </button>`;
+              }).join("")}
             </div>
           </section>
           <section class="useful-panel">
@@ -296,7 +314,7 @@ async function loadData() {
   state.loading = true;
   const [categoriesResult, contactsResult, reportsResult] = await Promise.all([
     db.from("useful_contact_categories").select("*").order("sort_order", { ascending: true }).order("name", { ascending: true }),
-    db.from("useful_contacts").select("*").order("is_featured", { ascending: false }).order("is_emergency", { ascending: true }).order("sort_order", { ascending: true }).order("name", { ascending: true }),
+    db.from("useful_contacts").select("*").order("is_emergency", { ascending: false }).order("is_featured", { ascending: false }).order("sort_order", { ascending: true }).order("name", { ascending: true }),
     db.from("useful_contact_reports").select("*").order("created_at", { ascending: false }).limit(50)
   ]);
   if (categoriesResult.error) throw categoriesResult.error;
@@ -405,6 +423,21 @@ function bindEvents() {
     if (event.target.matches("[data-search]")) {
       state.search = event.target.value;
       render();
+      const input = app.querySelector("[data-search]");
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+      return;
+    }
+    if (event.target.matches("[data-category-icon-input]")) {
+      const preview = app.querySelector("[data-category-icon-preview]");
+      if (preview) {
+        const resolved = resolveUsefulCategoryIcon(event.target.value);
+        preview.innerHTML = resolved.svg;
+        preview.setAttribute("aria-label", resolved.label);
+        preview.setAttribute("title", `${resolved.label}${event.target.value.trim() ? ` (${event.target.value.trim()})` : ""}`);
+      }
     }
   });
   app.addEventListener("change", event => {

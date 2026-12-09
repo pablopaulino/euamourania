@@ -33,12 +33,24 @@ export function sparkline(values, colorClass = "blue") {
   `;
 }
 
+function resolveDailySessions(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, Math.round(value));
+  if (value instanceof Set) return value.size;
+  return null;
+}
+
 export function audienceChart(days) {
-  if (!days || !days.length) return `<div class="cock-empty-chart">Sem dados de audiência no período selecionado.</div>`;
+  if (!Array.isArray(days) || !days.length) {
+    return `<div class="cock-empty-chart">Sem dados de audiência no período selecionado.</div>`;
+  }
+  const hasAnyConfirmedPoint = days.some(d => d && (d.views != null || d.clicks != null));
+  if (!hasAnyConfirmedPoint) {
+    return `<div class="cock-empty-chart">Sem dados de audiência no período selecionado.</div>`;
+  }
 
   const w = 760, h = 260;
   const left = 56, right = 744, top = 22, bottom = 216;
-  const peak = Math.max(1, ...days.map(d => Math.max(d.views || 0, d.clicks || 0)));
+  const peak = Math.max(1, ...days.map(d => Math.max(Number(d.views || 0), Number(d.clicks || 0))));
   const unit = 10 ** Math.max(0, Math.floor(Math.log10(peak)));
   const step = Math.max(1, Math.ceil((peak / 4 / unit) * 2) * (unit / 2));
   const max = step * 4;
@@ -46,7 +58,7 @@ export function audienceChart(days) {
   const getX = i => left + ((right - left) * i) / (days.length - 1 || 1);
   const getY = n => bottom - (Math.min(max, Math.max(0, n)) / max) * (bottom - top);
 
-  const line = key => days.map((d, i) => (i === 0 ? "M" : "L") + getX(i).toFixed(1) + " " + getY(d[key] || 0).toFixed(1)).join(" ");
+  const line = key => days.map((d, i) => (i === 0 ? "M" : "L") + getX(i).toFixed(1) + " " + getY(Number(d[key] || 0)).toFixed(1)).join(" ");
 
   // Gridlines and horizontal Y-axis values
   const grid = Array.from({ length: 5 }, (_, i) => {
@@ -76,12 +88,17 @@ export function audienceChart(days) {
     const xPos = getX(i);
     const dateObj = toUtcDate(d.key);
     const dateStr = fullDate.format(dateObj);
-    const viewsStr = number.format(d.views || 0);
-    const clicksStr = number.format(d.clicks || 0);
-    const sessionsStr = number.format(d.sessions?.size || 0);
-    const label = `${dateStr}: ${viewsStr} visualizações, ${clicksStr} cliques comerciais`;
+    const viewsVal = d.views == null ? null : Number(d.views);
+    const clicksVal = d.clicks == null ? null : Number(d.clicks);
+    const viewsStr = viewsVal == null ? "Sem dados" : number.format(viewsVal);
+    const clicksStr = clicksVal == null ? "Sem dados" : number.format(clicksVal);
+    const sessionCount = resolveDailySessions(d.sessions);
+    const sessionsLine = sessionCount === null
+      ? "Sem dados de sessões no dia"
+      : `${number.format(sessionCount)} sessões com view no dia`;
+    const label = `${dateStr}: ${viewsStr} visualizações, ${clicksStr} cliques comerciais, ${sessionsLine}`;
 
-    const tipWidth = 210;
+    const tipWidth = 232;
     const tx = Math.min(right - tipWidth, Math.max(left, xPos - tipWidth / 2));
     const slotWidth = (right - left) / (days.length - 1 || 1);
 
@@ -90,14 +107,14 @@ export function audienceChart(days) {
         <rect x="${(xPos - slotWidth / 2).toFixed(1)}" y="${top}" width="${slotWidth.toFixed(1)}" height="${bottom - top}" fill="transparent" class="cock-hitbox"/>
         <g class="cock-tip" aria-hidden="true" pointer-events="none">
           <path d="M${xPos.toFixed(1)} ${top} V${bottom}" class="cock-guide-line" />
-          <circle cx="${xPos.toFixed(1)}" cy="${getY(d.views || 0).toFixed(1)}" r="4.5" class="cock-dot views" />
-          ${(d.clicks || 0) > 0 ? `<circle cx="${xPos.toFixed(1)}" cy="${getY(d.clicks || 0).toFixed(1)}" r="4" class="cock-dot clicks" />` : ""}
+          <circle cx="${xPos.toFixed(1)}" cy="${getY(Number(viewsVal || 0)).toFixed(1)}" r="4.5" class="cock-dot views" />
+          ${Number(clicksVal || 0) > 0 ? `<circle cx="${xPos.toFixed(1)}" cy="${getY(Number(clicksVal || 0)).toFixed(1)}" r="4" class="cock-dot clicks" />` : ""}
           <g class="cock-tip-box" transform="translate(${tx.toFixed(1)}, 26)">
-            <rect width="${tipWidth}" height="56" rx="8" class="cock-tip-bg" />
+            <rect width="${tipWidth}" height="58" rx="8" class="cock-tip-bg" />
             <text x="12" y="20" class="cock-tip-date">${dateStr}</text>
-            <text x="12" y="36" class="cock-tip-stat blue">● ${viewsStr} visualizações</text>
-            <text x="120" y="36" class="cock-tip-stat green">▲ ${clicksStr} cliques</text>
-            <text x="12" y="49" class="cock-tip-sub">${sessionsStr} sessões únicas registradas</text>
+            <text x="12" y="36" class="cock-tip-stat blue">● ${viewsStr} views</text>
+            <text x="126" y="36" class="cock-tip-stat green">▲ ${clicksStr} cliques</text>
+            <text x="12" y="51" class="cock-tip-sub">${sessionsLine}</text>
           </g>
         </g>
       </g>
