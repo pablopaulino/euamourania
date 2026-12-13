@@ -1,0 +1,81 @@
+#settings-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--admin-space-4);
+}
+
+#settings-form .settings-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--admin-space-3);
+  font-weight: 600;
+}
+
+#settings-form .settings-picker select {
+  width: min(320px, 100%);
+  font-size: 1rem;
+}
+
+#settings-form.show-all .settings-group + .settings-group {
+  margin-top: var(--admin-space-6);
+  padding-top: var(--admin-space-6);
+  border-top: 1px solid var(--admin-border);
+}
+
+#settings-form .settings-group h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+
+#settings-form .settings-group p {
+  margin: 0 0 var(--admin-space-4);
+  color: var(--admin-text-secondary);
+}
+
+#settings-form .cms-field {
+  min-width: 0;
+  font-weight: 400;
+  font-size: .9375rem;
+}
+
+#settings-form .cms-field label {
+  color: var(--admin-text);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+#settings-form .cms-field small {
+  color: var(--admin-text-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+#settings-form :is(input, select, textarea) {
+  scroll-margin-block: 1rem 7rem;
+}
+
+#app-content #settings-form .cms-sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex-direction: row;
+  justify-content: space-between;
+  padding: var(--admin-space-3) 0 max(var(--admin-space-3), env(safe-area-inset-bottom));
+}
+
+#settings-form [data-settings-status] {
+  color: var(--admin-text-secondary);
+  font-size: .875rem;
+}
+
+#settings-form [data-settings-status]:empty { display: none; }
+
+#settings-form button[type=submit] { margin-left: auto; }
+
+@media (max-width: 700px) {
+  #settings-form .settings-picker { display: grid; gap: 4px; }
+  #settings-form .settings-picker select { width: 100%; }
+  #settings-form .cms-form { grid-template-columns: minmax(0, 1fr); }
+  #settings-form .cms-field :is(input, textarea) { font-size: 1rem; }
+  #settings-form button[type=submit] { width: 100%; }
+}

@@ -226,116 +226,160 @@ function validSiteReference(value) {
   return /^[\w.-]+(?:\/[\w\-./%~:+?#[\]@!$&'()*+,;=]*)?$/u.test(value) && !/^javascript:/i.test(value);
 }
 
-function field([key, label, type = "text"], value) {
-  const full = ['textarea', 'html'].includes(type);
-  const hint =
-    type === "html"
-      ? "<small>HTML institucional permitido. Evite colar códigos externos.</small>"
-      : type === "url"
-        ? "<small>Aceita link completo ou caminho interno, como /pagina.html.</small>"
-        : "";
-  const inputType = type === "url" ? "text" : type;
-  const inputMode = type === "url" ? ' inputmode="url" data-type="url"' : "";
-  const cleanValue = repairEncoding(value);
-
-  return `<div class="cms-field ${full ? "full" : ""}">
-    <label for="cfg-${key}">${label}</label>
-    ${full
-      ? `<textarea id="cfg-${key}" name="${key}" data-type="${type}" rows="${type === "html" ? 10 : 4}">${esc(cleanValue)}</textarea>`
-      : `<input id="cfg-${key}" name="${key}" type="${inputType}"${inputMode} value="${esc(cleanValue)}">`}
-    ${hint}
-  </div>`;
-}
-
 function configField([key, label, type = "text", folder = "configuracoes/imagens", preset = "wide"], value) {
-  const full = ['textarea', 'html'].includes(type);
-  const hint =
-    type === "html"
-      ? "<small>HTML institucional permitido. Evite colar códigos externos.</small>"
-      : ['url', 'image'].includes(type)
-        ? "<small>Aceita link completo, caminho interno ou imagem escolhida na biblioteca.</small>"
-        : "";
-  const inputType = ['url', 'image'].includes(type) ? "text" : type;
-  const inputMode = ['url', 'image'].includes(type) ? ` inputmode="url" data-type="${type}"` : "";
-  const mediaAttrs = type === "image" ? ` data-cms-image="true" data-media-folder="${esc(folder)}" data-media-preset="${esc(preset)}"` : "";
-  const cleanValue = repairEncoding(value);
-
+  const full = type === "textarea" || type === "html";
+  const hint = type === "html" ? "Use HTML simples, sem scripts externos."
+    : type === "image" ? "Use um link, um caminho interno ou a biblioteca."
+    : key.startsWith("instagram") ? "Use o link ou o nome do perfil com @."
+    : type === "url" ? "Aceita link completo ou caminho interno, como /pagina.html."
+    : "";
+  const inputType = type === "url" ? "text" : type === "image" ? "text" : type;
+  const attrs = type === "url" ? ' inputmode="url" data-type="url"'
+    : type === "image" ? ` inputmode="url" data-type="image" data-cms-image="true" data-media-folder="${esc(folder)}" data-media-preset="${esc(preset)}"`
+    : "";
+  const id = "cfg-" + key;
+  const description = hint ? ` aria-describedby="${id}-hint"` : "";
   return `<div class="cms-field ${full ? "full" : ""}">
-    <label for="cfg-${key}">${label}</label>
+    <label for="${id}">${esc(label)}</label>
     ${full
-      ? `<textarea id="cfg-${key}" name="${key}" data-type="${type}" rows="${type === "html" ? 10 : 4}">${esc(cleanValue)}</textarea>`
-      : `<input id="cfg-${key}" name="${key}" type="${inputType}"${inputMode}${mediaAttrs} value="${esc(cleanValue)}">`}
-    ${hint}
+      ? `<textarea id="${id}" name="${key}" data-type="${type}" rows="${type === "html" ? 10 : 4}"${description}>${esc(value)}</textarea>`
+      : `<input id="${id}" name="${key}" type="${inputType}"${attrs}${description} value="${esc(value)}">`}
+    ${hint ? `<small id="${id}-hint">${hint}</small>` : ""}
   </div>`;
 }
 
-async function enhance(form) {
-  if (form.dataset.globalSettings) return;
-  form.dataset.globalSettings = "1";
+let editor = null;
 
-  const { data, error } = await db.from("configuracoes_site").select("chave,valor,tipo");
-  if (error) {
-    toast(error.message, "error");
-    return;
-  }
-
-  const savedValues = Object.fromEntries((data || []).map((i) => [i.chave, repairEncoding(i.valor || "")]));
-  const values = { ...defaultValues, ...savedValues };
-
-  form.innerHTML =
-    `<div class="cms-settings-intro">
-      <p class="eyebrow">Configurações seguras</p>
-      <h2>Edite apenas o essencial do portal</h2>
-      <p>Logos, favicons, imagens estruturais, menus, cores e blocos técnicos ficam protegidos no projeto. Aqui entram textos, contatos, SEO básico e páginas institucionais.</p>
-    </div>` +
-    getVisibleGroups()
-      .map(
-        ([title, description, fields]) => `<section class="cms-form-section">
-          <div class="cms-section-head compact">
-            <div>
-              <h3>${title}</h3>
-              <p>${description}</p>
-            </div>
-          </div>
-          <div class="cms-form">${fields.map((f) => configField(f, values[f[0]] || "")).join("")}</div>
-        </section>`,
-      )
-      .join("") +
-    `<div class="cms-sticky-actions"><button class="admin-button" type="submit">Salvar configurações</button></div>`;
-
+function changedFields() {
+  return editor?.fields.filter(field => field.value !== editor.saved.get(field.name)) || [];
 }
 
-export async function mount(container) {
-  container.innerHTML = '<section class="admin-panel"><form id="settings-form" class="admin-form"></form></section>';
+function beforeUnload(event) {
+  if (editor?.saving || changedFields().length) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+}
+
+export function canLeave() {
+  if (editor?.saving) {
+    toast("Aguarde o fim do salvamento para sair.");
+    return false;
+  }
+  return !changedFields().length || confirm("Há alterações não salvas nas configurações. Descartar e sair?");
+}
+
+export async function mount(container, context = {}) {
+  context.setTitle?.("Configurações", "Textos, imagens, contatos e páginas do portal.");
+  const style = document.createElement("link");
+  style.rel = "stylesheet";
+  style.href = "/admin/site-settings.css";
+  container.innerHTML = '<section class="admin-panel"><form id="settings-form" class="admin-form"><p role="status">Carregando configurações…</p></form></section>';
+  container.append(style);
   const form = container.querySelector("form");
-  await enhance(form);
+  const { data, error } = await db.from("configuracoes_site").select("chave,valor,tipo");
+  if (!container.contains(form)) return;
+  if (error) throw new Error("Não foi possível abrir as configurações. Tente novamente.");
+
+  const values = { ...defaultValues, ...Object.fromEntries((data || []).map(i => [i.chave, repairEncoding(i.valor || "")])) };
+  const storedTypes = new Map((data || []).map(i => [i.chave, i.tipo]));
+  const visible = getVisibleGroups();
+  const fieldTypes = new Map(visible.flatMap(([, , fields]) => fields.map(([key, , type]) => [key, type || "text"])));
+  form.innerHTML = `
+    <div class="settings-picker">
+      <label for="settings-group">Seção</label>
+      <select id="settings-group" aria-controls="settings-groups">
+        ${visible.map(([title], i) => `<option value="${i}">${esc(title)}</option>`).join("")}
+        <option value="all">Todas as seções</option>
+      </select>
+    </div>
+    <div id="settings-groups">
+      ${visible.map(([title, description, fields], i) => `
+        <section class="settings-group" aria-labelledby="settings-heading-${i}" ${i ? "hidden" : ""}>
+          <h2 id="settings-heading-${i}" class="sr-only">${esc(title)}</h2>
+          <p>${esc(description)}</p>
+          <div class="cms-form">${fields.map(f => configField(f, values[f[0]] || "")).join("")}</div>
+        </section>`).join("")}
+    </div>
+    <div class="cms-sticky-actions">
+      <span role="status" data-settings-status></span>
+      <button class="admin-button" type="submit">Salvar configurações</button>
+    </div>`;
+
+  const picker = form.querySelector("#settings-group");
+  const groups = [...form.querySelectorAll(".settings-group")];
+  const status = form.querySelector("[data-settings-status]");
+  const button = form.querySelector("button[type=submit]");
+  const fields = [...form.querySelectorAll("[name]")];
+  const saved = new Map(fields.map(field => [field.name, field.value]));
+  editor = { fields, saved, saving: false };
+  function showGroup(index) {
+    picker.value = index;
+    form.classList.toggle("show-all", index === "all");
+    groups.forEach((group, i) => {
+      group.hidden = index !== "all" && index !== String(i);
+      group.querySelector("h2").classList.toggle("sr-only", index !== "all");
+    });
+  }
+  function reveal(field) {
+    const group = field.closest(".settings-group");
+    if (group?.hidden) showGroup(String(groups.indexOf(group)));
+  }
+  function updateStatus() {
+    if (editor.saving) return;
+    const count = changedFields().length;
+    status.textContent = count === 0 ? "" : count === 1 ? "1 alteração não salva" : `${count} alterações não salvas`;
+    button.disabled = count === 0;
+  }
+  picker.addEventListener("change", () => showGroup(picker.value));
+  form.addEventListener("invalid", event => reveal(event.target), true);
+  form.addEventListener("input", updateStatus);
+  form.addEventListener("change", updateStatus);
+  window.addEventListener("beforeunload", beforeUnload);
+  updateStatus();
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const button = event.submitter;
-    const fd = new FormData(form);
+    if (editor.saving) return;
     const rows = [];
-
-    for (const [, , fields] of getVisibleGroups()) {
-      for (const [key, , type = "text"] of fields) {
-        const value = repairEncoding(String(fd.get(key) || "").trim());
-        if (['url', 'image'].includes(type) && !validSiteReference(value)) {
-          toast(`Link ou caminho inválido no campo: ${key}`, "error");
-          document.getElementById(`cfg-${key}`)?.focus();
-          return;
-        }
-        rows.push({ chave: key, valor: value, tipo: type });
+    const submitted = new Map();
+    for (const field of changedFields()) {
+      const key = field.name;
+      const type = fieldTypes.get(key);
+      const value = field.value.trim();
+      const profile = key.startsWith("instagram") && /^@[a-z0-9_.]+$/i.test(value);
+      if ((type === "url" || type === "image") && !profile && !validSiteReference(value)) {
+        reveal(field);
+        field.focus();
+        toast(`Confira o link ou caminho em “${field.labels[0].textContent}”.`, "error");
+        return;
       }
+      submitted.set(key, field.value);
+      rows.push({ chave: key, valor: value, tipo: storedTypes.get(key) || type });
     }
-
+    if (!rows.length) return;
+    editor.saving = true;
+    status.textContent = "";
     button.disabled = true;
     button.textContent = "Salvando…";
-
-    const { error } = await db.from("configuracoes_site").upsert(rows, { onConflict: "chave" });
-    if (error) toast(error.message, "error");
-    else toast("Configurações publicadas. O site refletirá as mudanças ao recarregar.");
-
-    button.disabled = false;
-    button.textContent = "Salvar configurações";
+    try {
+      const { error } = await db.from("configuracoes_site").upsert(rows, { onConflict: "chave" });
+      if (error) throw error;
+      // Changes made while the request was running still need to be saved.
+      for (const [key, value] of submitted) saved.set(key, value);
+      toast("Configurações salvas. Recarregue o site para ver as mudanças.");
+    } catch {
+      toast("Não foi possível salvar. Suas alterações continuam aqui. Tente novamente.", "error");
+    } finally {
+      editor.saving = false;
+      button.textContent = "Salvar configurações";
+      updateStatus();
+    }
   });
 }
-export function unmount(container) { container?.replaceChildren(); }
+
+export function unmount(container) {
+  window.removeEventListener("beforeunload", beforeUnload);
+  editor = null;
+  container?.replaceChildren();
+}

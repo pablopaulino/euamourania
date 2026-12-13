@@ -25,7 +25,7 @@ export function bindResourceTable(panel) {
     next.disabled = page >= pages - 1;
     pager.hidden = pages === 1;
     empty.hidden = matches.length !== 0;
-    count.textContent = matches.length + " de " + rows.length + " registro(s)";
+    count.textContent = matches.length + " de " + rows.length + (rows.length === 1 ? " registro" : " registros");
     pager.querySelector("span").textContent = "Página " + (page + 1) + " de " + pages;
   }
   panel.querySelectorAll("th").forEach((th, index, headers) => {

@@ -30,9 +30,21 @@
   --admin-accent: #f26722;
   --admin-accent-strong: #e84a1a;
   --admin-accent-soft: rgba(242, 103, 34, 0.08);
-  --admin-success: #178a55;
-  --admin-warning: #b7791f;
-  --admin-danger: #c2412f;
+  --admin-action: #30494a;
+  --admin-action-hover: #203738;
+  --admin-inset: #edf2f1;
+  --admin-success: #11613a;
+  --admin-success-soft: #e4f4e9;
+  --admin-warning: #754d0e;
+  --admin-warning-soft: #fff4d8;
+  --admin-danger: #a52f23;
+  --admin-danger-soft: #fff0ed;
+  --admin-info: #17527c;
+  --admin-info-soft: #e8f3fc;
+  --admin-focus: #cd4a0b;
+  --admin-field-border: #c9d1d5;
+  --admin-label-size: .875rem;
+  --admin-helper-size: .8125rem;
   --admin-radius-sm: 8px;
   --admin-radius-md: var(--admin-radius);
   --admin-radius-lg: var(--admin-radius);
@@ -53,6 +65,7 @@
   --bg: var(--admin-bg);
   --ink: var(--admin-text);
   --muted: var(--admin-text-secondary);
+  --danger: var(--admin-danger);
   --line: var(--admin-border);
   --radius: var(--admin-radius-lg);
   --shadow: var(--admin-shadow-md);
@@ -64,7 +77,19 @@ button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .56; cursor: default; }
 [hidden], .hidden { display: none !important; }
-:focus-visible { outline: 3px solid var(--admin-accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 2px; }
+::placeholder { color: var(--admin-text-muted); opacity: 1; }
+::selection { color: var(--admin-text-main); background: #ffdfcd; }
+input, textarea, select, [contenteditable] { scroll-margin-block: 72px 104px; }
+input, textarea, [contenteditable] { caret-color: var(--admin-action); }
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell *, .admin-shell *::before, .admin-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
 .admin-module-icon { display: inline-flex; flex: none; }
 .admin-module-icon svg { width: 20px; height: 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

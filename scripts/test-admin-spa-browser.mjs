@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "../outputs/catalogos-tools/node_modules/playwright/index.mjs");
 import { resolve, extname } from "node:path";
 
@@ -26,6 +25,7 @@ function mockClient() {
           single ||= name === "single" || name === "maybeSingle";
           if (name === "select" && args[1]?.head) method = "HEAD";
           if (name === "update") method = "PATCH";
+          if (name === "upsert") method = "POST";
           return this;
         };
       }
@@ -33,44 +33,64 @@ function mockClient() {
   }
   const db = {
     auth: {onAuthStateChange() {}, async getSession() { return {data:{session:{user:{id:"user"}}}}; }},
-    from: query, rpc: () => Promise.resolve({data:[], error:null})
+    from: query,
+    async rpc(name, args) {
+      if (name !== "obter_resumo_dashboard_audiencia") return {data:[], error:null};
+      // Use the real cache transport. A read-only RPC must not invalidate other views.
+      const response = await transport(new URL("/rest/v1/rpc/" + name, location.origin), {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(args)
+      });
+      return {data:await response.json(), error:null};
+    }
   };
   return options => { transport ||= options?.global.fetch; return db; };
 }
 
 const queries = [];
+const dashboardRpc = "/rest/v1/rpc/obter_resumo_dashboard_audiencia";
+const periods = [];
 let role = "super_admin";
 const config = JSON.parse(await readFile("vercel.json", "utf8"));
 const routes = config.rewrites.filter(r => r.destination === "/admin/index.html").map(r => r.source);
-const server = createServer(async (req,res) => {
+const base = "http://127.0.0.1";
+async function fixture(route) {
+  const request = route.request();
+  const url = new URL(request.url());
+  if (url.origin !== base) return route.abort();
   try {
-    const url = new URL(req.url, "http://localhost");
     if (url.pathname.endsWith("/supabaseClient.js")) {
-      res.setHeader("Content-Type","text/javascript");
-      return res.end("export const supabaseConfigurado=()=>true;export const getSupabase=(" + mockClient.toString() + ")();");
+      return route.fulfill({contentType:"text/javascript",
+        body:"export const supabaseConfigurado=()=>true;export const getSupabase=(" + mockClient.toString() + ")();"});
     }
     if (url.pathname.startsWith("/rest/v1/")) {
-      queries.push([req.method, url.pathname, url.search]);
-      const today = new Date();
-      const dateKey = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo"}).format(today);
-      const inCurrentBand = url.searchParams.getAll("lte").some(value => JSON.parse(value)[1] === dateKey);
-      const rows = url.pathname.endsWith("/analytics_eventos") && inCurrentBand ? [
-        {criado_em:today.toISOString(), tipo:"page_view", pagina:"/noticias/local", dispositivo:"mobile", sessao_hash:"visitante"},
-        {criado_em:today.toISOString(), tipo:"empresa_whatsapp_click", pagina:"/guia"}
-      ] : url.pathname.endsWith("/usuarios_admin") ? [{id:"user", nome:"Equipe", funcao:role, ativo:true}] :
+      queries.push([request.method(), url.pathname, url.search]);
+      if (url.pathname === dashboardRpc) {
+        const { p_inicio, p_fim } = request.postDataJSON();
+        periods.push(1 + (Date.parse(p_fim) - Date.parse(p_inicio)) / 86400000);
+        return route.fulfill({json:{
+          current:{views:1, clicks:1, sessions:1, pages:[{path:"/noticias/local",total:1}]},
+          previous:{views:0, clicks:0},
+          daily:[{dia:p_fim, views:1, clicks:1, sessions:1}]
+        }});
+      }
+      const rows = url.pathname.endsWith("/usuarios_admin") ? [{id:"user", nome:"Equipe", funcao:role, ativo:true}] :
         url.pathname.endsWith("/guia_comercial") ? [{id:"company",nome:"Empresa de teste",status:"publicado"}] :
+        url.pathname.endsWith("/eventos") ? [{id:"event",titulo:"Feira local",status:"publicado",data_inicio:new Date().toISOString()}] :
+        url.pathname.endsWith("/vantagens") ? [{id:"offer",titulo:"Café da manhã",tipo:"cupom",ativo:false}] :
+        url.pathname.endsWith("/configuracoes_site") ? [
+          {chave:"nome_site", valor:"Portal local", tipo:"texto"},
+          {chave:"slogan", valor:"Slogan original", tipo:"texto"}
+        ] :
         url.pathname.endsWith("/noticias") ? [{id:"article", titulo:"Matéria local", slug:"materia-local", status:"rascunho"}] : [];
-      res.setHeader("Content-Type","application/json");
-      return res.end(JSON.stringify(rows));
+      return route.fulfill({json:rows});
     }
-    let path = routes.includes(url.pathname) ? "/admin/index.html" : url.pathname;
+    const path = routes.includes(url.pathname) ? "/admin/index.html" : url.pathname;
     const filename = resolve("." + path);
     if (!filename.startsWith(resolve(".") + (process.platform === "win32" ? "\\" : "/"))) throw Error("invalid path");
-    res.setHeader("Content-Type", ({".html":"text/html",".js":"text/javascript",".css":"text/css",".png":"image/png"})[extname(path)] || "application/octet-stream");
-    res.end(await readFile(filename));
-  } catch { res.writeHead(404); res.end(); }
-});
-await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+    const contentType = ({".html":"text/html",".js":"text/javascript",".css":"text/css",".png":"image/png"})[extname(path)] || "application/octet-stream";
+    return route.fulfill({contentType, body:await readFile(filename)});
+  } catch { return route.fulfill({status:404}); }
+}
 let browser, page;
 try {
   browser = await chromium.launch({channel:"chrome", headless:true});
@@ -78,8 +98,7 @@ try {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.route(/^https:\/\//, route => route.abort());
-  const base = "http://127.0.0.1:" + server.address().port;
+  await page.route("**/*", fixture);
   await page.addInitScript(() => {
     window.Quill = class {
       constructor(selector) { this.root = document.querySelector(selector); }
@@ -99,23 +118,22 @@ try {
   assert.equal(navCount,17);
   let releaseAnalytics;
   const slowAnalytics = new Promise(resolve => { releaseAnalytics = resolve; });
-  await page.route("**/rest/v1/analytics_eventos*", async route => {
+  await page.route(base + dashboardRpc, async route => {
     await slowAnalytics;
-    await route.continue();
+    await route.fallback();
   });
   for (const [view, ready] of [["publicidade","#metrics .metric-card strong"],["melhores",".awards-tabs"],["guia_comercial","#resource-search"],["dashboard",".ops-dashboard"]]) {
     await nav.locator('[data-view="' + view + '"]').click();
     await page.locator(ready).first().waitFor();
     assert.equal(await nav.locator(".active").count(),1);
   }
-  const eventReads = () => queries.filter(([,path]) => path.endsWith("/analytics_eventos")).length;
   await page.locator(".cock-pillar .cock-stat-val").first().waitFor();
   assert.match(await page.locator(".cock-plot").innerText(), /Carregando/);
   releaseAnalytics();
   await page.waitForFunction(() => document.querySelectorAll(".cock-point").length === 7);
   assert.equal(await page.locator(".cock-page-path").innerText(), "/noticias/local");
   assert.equal(await page.locator(".cock-kpi-val").nth(0).innerText(), "1");
-  const initialEventReads = eventReads();
+  assert.deepEqual(periods, [7]);
   for (const days of [14, 30, 7, 30, 7]) {
     const period = page.locator(`[data-period="${days}"]`);
     await period.click();
@@ -124,7 +142,7 @@ try {
   }
   await page.locator(".cock-point").first().focus();
   assert.equal(await page.locator(".cock-point:focus").count(), 1);
-  assert.equal(eventReads(), initialEventReads + 2);
+  assert.deepEqual(periods, [7, 14, 30], "Repeated periods must reuse the loaded summary");
   assert.equal(await page.locator(".cock-kpi-val").nth(1).innerText(), "1");
   const afterDashboard = reads();
   await nav.locator('[data-view="noticias"]').click();
@@ -171,12 +189,57 @@ try {
   await page.locator("#subscription-back").click();
   await page.locator(".viva-btn-manage").first().waitFor();
   await nav.locator('[data-view="telefones_uteis"]').click();
+  await page.locator('#section-tabs [data-view="vantagens"]').click();
+  const search = page.locator(".advantages-toolbar [data-search]");
+  await search.pressSequentially("cafe");
+  assert.equal(await search.inputValue(), "cafe");
+  assert.ok(await search.evaluate(input => input === document.activeElement));
+  assert.equal(await page.locator(".advantages-table tbody tr:visible").count(), 1);
+  await search.pressSequentially("xyz");
+  await page.locator(".advantages-empty [data-clear]").click();
+  assert.equal(await search.inputValue(), "");
   await page.locator('#section-tabs [data-view="natal_premiado"]').click();
   await page.locator('button[data-new="prizes"]').click();
   await page.locator('#natal-form [name="name"]').waitFor();
+  await nav.locator('[data-view="configuracoes_site"]').click();
+  await page.locator("#settings-group").selectOption({label:"Informações principais"});
+  const name = page.locator("#cfg-nome_site");
+  assert.equal(await name.inputValue(), "Portal local");
+  await name.fill("Nome ainda não salvo");
+  const canUnload = () => page.evaluate(() => window.dispatchEvent(new Event("beforeunload", {cancelable:true})));
+  assert.equal(await canUnload(), false);
+  for (const action of [page.locator("#refresh-data"), nav.locator('[data-view="eventos"]')]) {
+    const dismissed = page.waitForEvent("dialog").then(async dialog => {
+      await dialog.dismiss();
+      assert.equal(dialog.type(), "confirm");
+    });
+    await Promise.all([dismissed, action.click()]);
+    assert.equal(await name.inputValue(), "Nome ainda não salvo");
+  }
+  await page.locator("#settings-form button[type=submit]").click();
+  await page.getByText(/Configurações salvas/).waitFor();
+  assert.equal(await canUnload(), true);
+  const write = queries.find(([m,path]) => m === "POST" && path.endsWith("/configuracoes_site"));
+  assert.deepEqual(JSON.parse(new URLSearchParams(write[2]).get("upsert"))[0], [
+    {chave:"nome_site", valor:"Nome ainda não salvo", tipo:"texto"}
+  ]);
   assert.equal(await page.evaluate(() => window.shellMarker),42);
   await page.setViewportSize({width:390,height:844});
-  await page.locator("#mobile-menu").click();
+  const menu = page.locator("#mobile-menu");
+  await menu.click();
+  assert.equal(await menu.getAttribute("aria-expanded"), "true");
+  await page.keyboard.press("Escape");
+  assert.equal(await menu.getAttribute("aria-expanded"), "false");
+  assert.ok(await menu.evaluate(button => button === document.activeElement));
+  await menu.click();
+  await nav.locator('[data-view="eventos"]').click();
+  const edit = page.locator('.admin-row-actions [data-edit="eventos"]');
+  await edit.waitFor();
+  assert.ok(await edit.evaluate(button => button.getBoundingClientRect().right <= innerWidth),
+    "Agenda must expose Editar without horizontal scrolling");
+  await page.getByRole("link", {name:"Feira local"}).click();
+  assert.equal(await page.locator('#resource-form [name="titulo"]').inputValue(), "Feira local");
+  await menu.click();
   await nav.locator('[data-view="guia_comercial"]').click();
   await page.locator("#resource-search").waitFor();
   assert.equal(await page.locator("#sidebar").evaluate(el=>el.classList.contains("open")),false);
@@ -187,8 +250,8 @@ try {
   assert.equal(await nav.locator('[data-view="usuarios"]').count(),0);
   assert.equal(await nav.getByRole("button",{name:"Central de Comunicação",includeHidden:true}).getAttribute("data-view"),"submissoes");
   assert.deepEqual(errors,[]);
-  console.log("SPA validada em desktop e celular: histórico, cache, filtros, atualização, sessão e permissões.");
+  console.log("SPA validada em desktop e celular com cache, filtros, saída protegida, edição, atalhos e permissões.");
 } catch (error) {
   console.error(await page?.locator("#app-content").innerText({timeout:1500}).catch(() => "Sem painel"));
   throw error;
-} finally { await browser?.close(); server.close(); }
+} finally { await browser?.close(); }

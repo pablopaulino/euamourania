@@ -60,7 +60,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--admin-border, #e2e7e9);
-  border-radius: 20px;
+  border-radius: var(--admin-radius);
   background: var(--admin-surface, #fff);
   box-shadow: 0 8px 24px rgba(7, 35, 45, .035);
 }
@@ -77,17 +77,14 @@
 .verification-metric span,
 .verification-metric small {
   display: block;
-  overflow: hidden;
-  color: var(--admin-text-muted, #718189);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--admin-text-secondary);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .verification-metric span {
-  font-size: .69rem;
-  font-weight: 760;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: var(--admin-label-size);
+  font-weight: 600;
 }
 
 .verification-metric strong {
@@ -101,13 +98,13 @@
 }
 
 .verification-metric small {
-  font-size: .72rem;
+  font-size: var(--admin-helper-size);
 }
 
 .verification-panel {
   overflow: hidden;
   border: 1px solid var(--admin-border, #e2e7e9);
-  border-radius: 22px;
+  border-radius: var(--admin-radius);
   background: var(--admin-surface, #fff);
   box-shadow: 0 8px 26px rgba(7, 35, 45, .035);
 }
@@ -498,7 +495,7 @@
   width: min(520px, 100%);
   padding: 22px;
   border: 1px solid rgba(255, 255, 255, .72);
-  border-radius: 22px;
+  border-radius: var(--admin-radius);
   background: rgba(255, 255, 255, .97);
   box-shadow: 0 28px 80px rgba(7, 35, 45, .24);
 }
@@ -591,20 +588,7 @@
     padding-inline: 0;
   }
 
-  .verification-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .verification-metric + .verification-metric,
-  .verification-metric:nth-child(3) {
-    border-top: 1px solid var(--admin-divider, #edf0f1);
-    border-left: 0;
-  }
-
-  .verification-panel,
-  .verification-metrics {
-    border-radius: 18px;
-  }
+  .verification-metric { padding: 12px; }
 
   .verification-panel-header,
   .verification-filters,

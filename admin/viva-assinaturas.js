@@ -294,7 +294,9 @@ export async function mount(container, context = {}) {
 
       const infoDiv = document.createElement('div');
       infoDiv.className = 'viva-company-info';
-      const nameStrong = document.createElement('span');
+      const nameStrong = document.createElement('button');
+      nameStrong.type = 'button';
+      nameStrong.onclick = () => openCompany(guide.id);
       nameStrong.className = 'viva-company-title';
       nameStrong.textContent = guide.nome;
 

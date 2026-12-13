@@ -35,6 +35,11 @@ async function loadList() {
 }
 function render() {
   if(!root)return;
+  if (!state.doc && can('criar')) {
+    ctx.setPrimaryAction?.('Criar catálogo', () => {
+      if (!state.busy && !state.doc) start();
+    });
+  } else ctx.setPrimaryAction?.(null);
   root.innerHTML=`<section class="admin-page catalog-admin"><p data-catalog-message class="form-message" role="status" tabindex="-1"></p>${state.doc?editor():listing()}</section>`;
   if(state.doc && !writable()) {
     root.querySelectorAll('input,textarea,select:not([data-category])').forEach(el=>el.disabled=true);
@@ -43,7 +48,7 @@ function render() {
   if(state.doc && writable()) root.querySelectorAll('[data-catalog-image]').forEach(input=>attachUrlUpload(input,'catalogos','square'));
 }
 function listing() {
-  return `<header class="admin-page-header"><div><h2>Catálogos</h2><p>Produtos e opções das empresas do Guia. Área administrativa, ainda sem exibição pública.</p></div><div class="catalog-actions">${can('criar')?button('new','Criar catálogo')+button('import','Importar JSON'):''}${modelDownload}</div></header>
+  return `<header class="catalog-list-header"><p>Os produtos do Guia ficam visíveis apenas para a equipe.</p><div class="catalog-actions">${can('criar')?button('import','Importar JSON'):''}${modelDownload}</div></header>
   <div class="catalog-filters"><label>Buscar<input data-filter="search" placeholder="Empresa ou catálogo" value="${esc(state.search)}"></label><label>Empresa<select data-filter="company"><option value="">Todas</option>${companies(state.company)}</select></label><label>Status<select data-filter="status"><option value="">Todos</option>${statuses.map(v=>`<option value="${v}" ${state.status===v?'selected':''}>${labels[v]}</option>`).join('')}</select></label><label>Origem<select data-filter="source"><option value="">Todas</option>${sources.map(v=>`<option value="${v}" ${state.source===v?'selected':''}>${labels[v]}</option>`).join('')}</select></label></div>
   <div data-catalog-rows>${rows()}</div>`;
 }
@@ -95,7 +100,6 @@ async function action(event) {
   const act=b.dataset.catalogAction,id=b.dataset.id,index=Number(b.dataset.index),path=b.dataset.pathAction;
   if(act==='back'){if(state.dirty&&!confirm('Descartar as alterações não salvas?'))return;state.doc=null;state.dirty=false;state.id=null;state.revision=null;state.empresa='';return busy(loadList);}
   if(act==='view'||act==='edit'||act==='duplicate') {if(act==='edit'&&!can('editar')||act==='duplicate'&&!can('criar'))return;return busy(async()=>{const r=await service.load(id);if(!root)return;start(act==='duplicate'?duplicateCatalog(r.document):r.document,act==='duplicate'?{empresa_id:r.empresa_id}:{...r,readonly:act==='view'});});}
-  if(act==='new'&&can('criar')){start();return;}
   if(act==='delete'&&can('excluir'))return busy(async()=>{const x=state.items.find(x=>x.id===id);if(confirm(`Excluir “${x.name}” e todos os seus produtos? Esta ação não pode ser desfeita.`)){await service.remove(id,x.revision);await loadList();ctx.toast?.('Catálogo excluído.');}});
   if(act==='deactivate'&&can('editar'))return busy(async()=>{if(!confirm('Desativar este catálogo?'))return;const r=await service.load(id);r.document.catalog.status='inativo';await service.save(r.empresa_id,r.document,r.id,r.revision);await loadList();ctx.toast?.('Catálogo desativado.');});
   if(act==='export'){try{const checked=validateCatalog(state.doc);if(!checked.valid)throw new Error(checked.errors.slice(0,20).join('\n'));const url=URL.createObjectURL(new Blob([JSON.stringify(state.doc,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`catalogo-${state.doc.catalog.key}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){notice(e);}return;}

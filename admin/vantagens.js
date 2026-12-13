@@ -1,27 +1,285 @@
 import { excluirVantagem, listarEmpresasParaVantagens, listarVantagensAdmin, salvarVantagem } from "../assets/js/services/vantagensService.js";
+import { eventDateInput, eventDateToIso } from "../assets/js/eventDateTime.js";
 import "./media-upload.js";
 
 let app, moduleStyle, moduleContext = {};
-const state = { items: [], companies: [], selected: null, creating: false, message: "", search: "", status: "todos" };
-const types = ["cupom", "desconto", "produto", "promocao", "acao", "brinde", "beneficio"];
-const esc = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[char]));
+const state = { items: [], companies: [], selected: null, search: "", status: "todos", dirty: false, saving: false };
+const types = { cupom: "Cupom", desconto: "Desconto", produto: "Produto", promocao: "Promoção", acao: "Ação", brinde: "Brinde", beneficio: "Benefício" };
+const statuses = { ativa: "Ativa", agendada: "Agendada", rascunho: "Rascunho", encerrada: "Encerrada" };
+const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const value = (data, name) => String(data.get(name) || "").trim() || null;
-const formatDate = date => date ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(date)) : "Sem prazo";
-const blank = () => ({ estabelecimento_id: "", tipo: "cupom", titulo: "", descricao: "", imagem_url: "", preco_original: "", preco_promocional: "", percentual_desconto: "", codigo_cupom: "", regras: "", data_inicio: new Date().toISOString().slice(0, 16), data_fim: "", ativo: false, exclusivo_viva: false, destaque: false });
-function notify(message, type = "success") { if (typeof moduleContext.toast === "function") moduleContext.toast(message, type); else state.message = message; }
+const dates = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+const formatDate = date => date ? dates.format(new Date(date)) : "Sem prazo";
+// datetime-local displays minutes. Preserve the original seconds on untouched fields.
+const savedDate = (input, original) => original && input === eventDateInput(original) ? original : eventDateToIso(input);
+const searchKey = term => term.trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+const notify = (message, type = "success") => moduleContext.toast?.(message, type);
 
-function ensureStyle() { if (document.querySelector('[data-admin-module-style="vantagens"]')) return; moduleStyle = document.createElement("link"); moduleStyle.rel = "stylesheet"; moduleStyle.href = "/admin/vantagens.css?v=20260907-neutral-news-pattern"; moduleStyle.dataset.adminModuleStyle = "vantagens"; document.head.append(moduleStyle); }
-async function load() { [state.items, state.companies] = await Promise.all([listarVantagensAdmin(), listarEmpresasParaVantagens()]); if (state.selected?.id) state.selected = state.items.find(item => item.id === state.selected.id) || null; render(); }
-function statusOf(item) { const now = Date.now(); if (!item.ativo) return "rascunho"; if (item.data_fim && new Date(item.data_fim).getTime() < now) return "encerrada"; if (item.data_inicio && new Date(item.data_inicio).getTime() > now) return "agendada"; return "ativa"; }
-function filteredItems() { const needle = state.search.trim().toLocaleLowerCase("pt-BR"); return state.items.filter(item => (state.status === "todos" || statusOf(item) === state.status) && (!needle || `${item.titulo} ${item.tipo} ${item.estabelecimento?.nome || ""}`.toLocaleLowerCase("pt-BR").includes(needle))); }
-function metric(label, count, detail) { return `<article class="dashboard-kpi advantages-kpi"><span>${label}</span><strong>${count}</strong><p>${detail}</p></article>`; }
+function statusOf(item) {
+  const now = Date.now();
+  if (!item.ativo) return "rascunho";
+  if (item.data_fim && new Date(item.data_fim).getTime() < now) return "encerrada";
+  if (item.data_inicio && new Date(item.data_inicio).getTime() > now) return "agendada";
+  return "ativa";
+}
 
-function row(item) { const status = statusOf(item); return `<tr data-select="${item.id}" tabindex="0"><td><div class="advantages-name">${item.imagem_url ? `<img src="${esc(item.imagem_url)}" alt="">` : `<span aria-hidden="true">★</span>`}<div><strong>${esc(item.titulo)}</strong><small>${item.exclusivo_viva ? "Exclusiva do Viva" : "Benefício público"}${item.destaque ? " · Destaque" : ""}</small></div></div></td><td>${esc(item.estabelecimento?.nome || "Empresa removida")}</td><td><span class="advantages-type">${esc(item.tipo)}</span></td><td><small>${formatDate(item.data_inicio)}${item.data_fim ? `<br>até ${formatDate(item.data_fim)}` : ""}</small></td><td><span class="status-pill ${status}">${status}</span></td><td><button class="advantages-edit" data-select="${item.id}">Editar</button></td></tr>`; }
-function dashboard() { const active = state.items.filter(item => statusOf(item) === "ativa").length, scheduled = state.items.filter(item => statusOf(item) === "agendada").length, highlighted = state.items.filter(item => item.destaque && statusOf(item) !== "encerrada").length, visible = filteredItems(); return `<section class="advantages-dashboard"><header class="dashboard-hero dashboard-hero-pro advantages-hero"><div><p class="eyebrow">Guia Comercial · Parceiros</p><h2>Viva Vantagens</h2><p>Organize cupons, ofertas e benefícios exibidos para a comunidade no aplicativo.</p></div><div class="dashboard-hero-status"><span>Benefícios ativos</span><strong>${active}</strong><small>publicados no app</small></div><div class="dashboard-hero-actions"><button class="admin-button" data-new>Nova vantagem</button></div></header>${state.message ? `<p class="form-message advantages-message">${esc(state.message)}</p>` : ""}<section class="dashboard-primary-grid advantages-metrics">${metric("Total cadastrado", state.items.length, "benefícios no catálogo")}${metric("Ativas agora", active, "visíveis para o público")}${metric("Agendadas", scheduled, "com início programado")}${metric("Em destaque", highlighted, "priorizadas no app")}</section><section class="panel advantages-list-panel"><div class="panel-header advantages-panel-head"><div><p class="eyebrow">Catálogo</p><h2>Vantagens cadastradas</h2><p>Selecione uma vantagem para editar ou crie uma nova campanha para uma empresa parceira.</p></div><button class="admin-button secondary" data-new>Adicionar vantagem</button></div><div class="advantages-toolbar"><label><span>Buscar</span><input data-search value="${esc(state.search)}" placeholder="Título ou empresa"></label><label><span>Status</span><select data-status><option value="todos">Todos os status</option><option value="ativa" ${state.status === "ativa" ? "selected" : ""}>Ativas</option><option value="agendada" ${state.status === "agendada" ? "selected" : ""}>Agendadas</option><option value="rascunho" ${state.status === "rascunho" ? "selected" : ""}>Rascunhos</option><option value="encerrada" ${state.status === "encerrada" ? "selected" : ""}>Encerradas</option></select></label></div><div class="table-wrap"><table class="advantages-table"><thead><tr><th>Vantagem</th><th>Empresa</th><th>Tipo</th><th>Vigência</th><th>Status</th><th></th></tr></thead><tbody>${visible.map(row).join("") || `<tr><td colspan="6" class="advantages-empty">Nenhuma vantagem encontrada com estes filtros.</td></tr>`}</tbody></table></div></section></section>`; }
+function row(item) {
+  const status = statusOf(item);
+  const company = item.estabelecimento?.nome || "Empresa removida";
+  const type = types[item.tipo] || item.tipo;
+  return `<tr data-select="${esc(item.id)}" data-state="${status}" data-key="${esc(searchKey(`${item.titulo} ${type} ${company}`))}">
+    <td><div class="advantages-name">
+      ${item.imagem_url ? `<img src="${esc(item.imagem_url)}" alt="" loading="lazy">` : ""}
+      <div><strong>${esc(item.titulo)}</strong>
+      <small>${item.exclusivo_viva ? "Exclusiva do Viva" : "Benefício público"}${item.destaque ? " · Destaque" : ""}</small></div>
+    </div></td>
+    <td>${esc(company)}</td>
+    <td>${esc(type)}</td>
+    <td><small>${formatDate(item.data_inicio)}${item.data_fim ? `<br>até ${formatDate(item.data_fim)}` : ""}</small></td>
+    <td><span class="status-pill ${status}">${statuses[status]}</span></td>
+    <td><button type="button" class="admin-button secondary" aria-label="Editar ${esc(item.titulo)}">Editar</button></td>
+  </tr>`;
+}
 
-function form(item) { const title = item.id ? "Editar vantagem" : "Nova vantagem"; return `<section class="advantages-editor-page"><header class="advantages-editor-head"><div><button class="advantages-back" data-back>← Voltar ao catálogo</button><p class="eyebrow">Viva Vantagens</p><h2>${title}</h2><p>Defina somente as informações que fazem sentido para esta campanha. Campos vazios não aparecem no app.</p></div>${item.id ? `<button class="admin-button danger" data-delete>Excluir vantagem</button>` : ""}</header>${state.message ? `<p class="form-message advantages-message">${esc(state.message)}</p>` : ""}<form id="advantage-form" class="advantages-form"><section class="panel advantages-form-section"><header><span>01</span><div><h3>Benefício</h3><p>Vincule a vantagem à empresa e apresente a oferta de forma objetiva.</p></div></header><div class="advantages-form-grid"><label>Empresa parceira<select required name="estabelecimento_id"><option value="">Selecione uma empresa publicada</option>${state.companies.filter(company => company.status === "publicado").map(company => `<option value="${company.id}" ${company.id === item.estabelecimento_id ? "selected" : ""}>${esc(company.nome)}${company.recomendado ? " · Parceiro" : ""}</option>`).join("")}</select></label><label>Tipo de vantagem<select name="tipo" data-type>${types.map(type => `<option value="${type}" ${item.tipo === type ? "selected" : ""}>${type}</option>`).join("")}</select></label><label class="full">Título<input required name="titulo" value="${esc(item.titulo)}" placeholder="Ex.: 10% OFF no almoço"></label><label class="full">Descrição<textarea name="descricao" rows="3" placeholder="Explique o benefício em poucas linhas.">${esc(item.descricao)}</textarea></label><label class="full">Imagem da vantagem<input name="imagem_url" value="${esc(item.imagem_url)}" placeholder="Escolha na biblioteca ou envie uma imagem" inputmode="url" data-type="image" data-cms-image="true" data-media-folder="vantagens" data-media-preset="card"><small>Use a biblioteca para escolher, enviar ou recortar uma imagem da campanha.</small></label></div></section><section class="panel advantages-form-section"><header><span>02</span><div><h3>Condições</h3><p>Preencha apenas os campos que ajudam a explicar a oferta.</p></div></header><div class="advantages-form-grid"><label data-coupon-field>Código do cupom<input name="codigo_cupom" value="${esc(item.codigo_cupom)}" placeholder="Ex.: VIVA10"></label><label data-discount-field>Desconto (%)<input type="number" step="0.01" min="0" max="100" name="percentual_desconto" value="${esc(item.percentual_desconto)}"></label><label data-price-field>Preço original<input type="number" step="0.01" min="0" name="preco_original" value="${esc(item.preco_original)}"></label><label data-price-field>Preço promocional<input type="number" step="0.01" min="0" name="preco_promocional" value="${esc(item.preco_promocional)}"></label><label class="full">Regras e condições<textarea name="regras" rows="3" placeholder="Ex.: válido em compras acima de R$ 50.">${esc(item.regras)}</textarea></label></div></section><section class="panel advantages-form-section"><header><span>03</span><div><h3>Publicação</h3><p>Controle quando a vantagem aparece no aplicativo.</p></div></header><div class="advantages-form-grid"><label>Início<input required type="datetime-local" name="data_inicio" value="${String(item.data_inicio || "").slice(0, 16)}"></label><label>Fim<input type="datetime-local" name="data_fim" value="${String(item.data_fim || "").slice(0, 16)}"><small>Deixe vazio quando não houver prazo final.</small></label><div class="advantages-checks full"><label><input type="checkbox" name="ativo" ${item.ativo ? "checked" : ""}> Publicar no app</label><label><input type="checkbox" name="exclusivo_viva" ${item.exclusivo_viva ? "checked" : ""}> Exclusiva do Viva</label><label><input type="checkbox" name="destaque" ${item.destaque ? "checked" : ""}> Mostrar em Destaques</label></div></div></section><footer class="advantages-form-actions"><button type="button" class="admin-button secondary" data-back>Cancelar</button><button class="admin-button" type="submit">Salvar vantagem</button></footer></form></section>`; }
-function render() { if (app) { app.innerHTML = state.creating || state.selected ? form(state.creating ? blank() : state.selected) : dashboard(); bind(); } }
-function syncConditionalFields() { const type = app.querySelector("[data-type]")?.value, coupon = app.querySelector("[data-coupon-field]"), discount = app.querySelector("[data-discount-field]"); coupon?.classList.toggle("is-muted", !["cupom", "desconto", "promocao"].includes(type)); discount?.classList.toggle("is-muted", !["desconto", "cupom", "promocao"].includes(type)); app.querySelectorAll("[data-price-field]").forEach(field => field.classList.toggle("is-muted", !["produto", "promocao", "desconto"].includes(type))); }
-function bind() { app.querySelectorAll("[data-new]").forEach(button => button.onclick = () => { state.selected = null; state.creating = true; state.message = ""; render(); }); app.querySelectorAll("[data-back]").forEach(button => button.onclick = () => { state.selected = null; state.creating = false; state.message = ""; render(); }); app.querySelectorAll("[data-select]").forEach(element => element.onclick = () => { state.selected = state.items.find(item => item.id === element.dataset.select); state.creating = false; state.message = ""; render(); }); app.querySelector("[data-search]")?.addEventListener("input", event => { state.search = event.target.value; render(); }); app.querySelector("[data-status]")?.addEventListener("change", event => { state.status = event.target.value; render(); }); app.querySelector("[data-type]")?.addEventListener("change", syncConditionalFields); syncConditionalFields(); app.querySelector("[data-delete]")?.addEventListener("click", async () => { if (state.selected && confirm("Excluir esta vantagem?")) { await excluirVantagem(state.selected.id); state.selected = null; state.message = "Vantagem excluída."; await load(); } }); app.querySelector("#advantage-form")?.addEventListener("submit", async event => { event.preventDefault(); const data = new FormData(event.currentTarget), start = value(data, "data_inicio"), end = value(data, "data_fim"); if (end && end < start) { notify("A data final não pode ser anterior à inicial.", "error"); return; } const original = Number(data.get("preco_original") || 0), promotional = Number(data.get("preco_promocional") || 0); if (original && promotional && promotional > original) { notify("O preço promocional não pode ser maior que o original.", "error"); return; } try { const { estabelecimento, ...selectedData } = state.selected || {}; await salvarVantagem({ ...selectedData, id: state.selected?.id, estabelecimento_id: value(data, "estabelecimento_id"), tipo: value(data, "tipo"), titulo: value(data, "titulo"), descricao: value(data, "descricao"), imagem_url: value(data, "imagem_url"), preco_original: value(data, "preco_original") ? original : null, preco_promocional: value(data, "preco_promocional") ? promotional : null, percentual_desconto: value(data, "percentual_desconto") ? Number(data.get("percentual_desconto")) : null, codigo_cupom: value(data, "codigo_cupom"), regras: value(data, "regras"), data_inicio: new Date(start).toISOString(), data_fim: end ? new Date(end).toISOString() : null, ativo: data.get("ativo") === "on", exclusivo_viva: data.get("exclusivo_viva") === "on", destaque: data.get("destaque") === "on" }); state.creating = false; state.message = "Vantagem salva com sucesso."; await load(); } catch (error) { state.message = `Não foi possível salvar: ${error.message || "verifique os campos e tente novamente."}`; render(); } }); }
-export async function mount(container, context = {}) { app = container; moduleContext = context; context.setTitle?.("Viva Vantagens", "Cupons, ofertas e benefícios dos parceiros no aplicativo."); context.setPrimaryAction?.("Nova vantagem", () => { state.selected = null; state.creating = true; state.message = ""; render(); }); ensureStyle(); await load(); }
-export function unmount() { moduleContext.setPrimaryAction?.(null); moduleStyle?.remove(); moduleStyle = null; moduleContext = {}; app = null; }
+function applyFilters() {
+  const needle = searchKey(state.search);
+  const table = app.querySelector(".advantages-table");
+  let count = 0;
+  for (const row of table.tBodies[0].rows) {
+    row.hidden = (state.status !== "todos" && row.dataset.state !== state.status) || !row.dataset.key.includes(needle);
+    if (!row.hidden) count++;
+  }
+  table.hidden = !count;
+  app.querySelector("[data-count]").textContent = `${count} de ${state.items.length} ${state.items.length === 1 ? "vantagem" : "vantagens"}`;
+  app.querySelector(".advantages-empty").hidden = count > 0;
+}
+
+function dashboard() {
+  state.selected = null;
+  state.dirty = false;
+  moduleContext.setTitle?.("Viva Vantagens", "Cupons, ofertas e benefícios dos parceiros no aplicativo.");
+  moduleContext.setPrimaryAction?.("Nova vantagem", () => openEditor({ tipo: "cupom", data_inicio: new Date().toISOString() }));
+  const active = state.items.filter(item => statusOf(item) === "ativa").length;
+  const scheduled = state.items.filter(item => statusOf(item) === "agendada").length;
+  const highlighted = state.items.filter(item => item.destaque && statusOf(item) !== "encerrada").length;
+
+  app.innerHTML = `<section class="panel advantages-list-panel" aria-label="Vantagens cadastradas">
+    <dl class="advantages-summary">
+      <div><dt>Total</dt><dd>${state.items.length}</dd></div>
+      <div><dt>Ativas</dt><dd>${active}</dd></div>
+      <div><dt>Agendadas</dt><dd>${scheduled}</dd></div>
+      <div><dt>Em destaque</dt><dd>${highlighted}</dd></div>
+    </dl>
+    <div class="advantages-toolbar">
+      <label>Buscar<input type="search" data-search value="${esc(state.search)}" placeholder="Título, empresa ou tipo"></label>
+      <label>Status<select data-status>
+        <option value="todos">Todos os status</option>
+        <option value="ativa">Ativas</option><option value="agendada">Agendadas</option>
+        <option value="rascunho">Rascunhos</option><option value="encerrada">Encerradas</option>
+      </select></label>
+      <span data-count role="status"></span>
+    </div>
+    <div class="table-wrap"><table class="advantages-table" aria-label="Vantagens">
+      <thead><tr><th>Vantagem</th><th>Empresa</th><th>Tipo</th><th>Vigência</th><th>Status</th><th>Ação</th></tr></thead>
+      <tbody>${state.items.map(row).join("")}</tbody>
+    </table></div>
+    <div class="advantages-empty empty-state" hidden>
+      ${state.items.length ? 'Nenhuma vantagem corresponde aos filtros. <button type="button" class="admin-button secondary" data-clear>Limpar filtros</button>' : 'Nenhuma vantagem cadastrada. Use “Nova vantagem” para adicionar a primeira.'}
+    </div>
+  </section>`;
+
+  const search = app.querySelector("[data-search]");
+  const status = app.querySelector("[data-status]");
+  status.value = state.status;
+  search.addEventListener("input", () => { state.search = search.value; applyFilters(); });
+  status.addEventListener("change", () => { state.status = status.value; applyFilters(); });
+  app.querySelector("[data-clear]")?.addEventListener("click", () => {
+    state.search = search.value = "";
+    state.status = status.value = "todos";
+    applyFilters();
+    search.focus();
+  });
+  app.querySelector("tbody").addEventListener("click", event => {
+    const row = event.target.closest("[data-select]");
+    if (row) openEditor(state.items.find(item => String(item.id) === row.dataset.select));
+  });
+  applyFilters();
+}
+
+function openEditor(item) {
+  state.selected = item;
+  moduleContext.setTitle?.(item.id ? "Editar vantagem" : "Nova vantagem", "Informe o benefício, as condições e o período da oferta.");
+  moduleContext.setPrimaryAction?.(null);
+  app.innerHTML = `<form id="advantage-form" class="panel advantages-form">
+    <section>
+      <h2>Benefício</h2>
+      <div class="advantages-form-grid">
+        <label>Empresa parceira<select required name="estabelecimento_id">
+          <option value="">Selecione uma empresa publicada</option>
+          ${state.companies.filter(company => company.status === "publicado").map(company =>
+            `<option value="${esc(company.id)}" ${company.id === item.estabelecimento_id ? "selected" : ""}>${esc(company.nome)}${company.recomendado ? " · Parceiro" : ""}</option>`).join("")}
+        </select></label>
+        <label>Tipo de vantagem<select name="tipo" data-type>
+          ${Object.entries(types).map(([key, label]) => `<option value="${key}" ${item.tipo === key ? "selected" : ""}>${label}</option>`).join("")}
+        </select></label>
+        <label class="full">Título<input required name="titulo" value="${esc(item.titulo)}" placeholder="Ex. 10% de desconto no almoço"></label>
+        <label class="full">Descrição<textarea name="descricao" rows="3" placeholder="Explique o benefício em poucas linhas.">${esc(item.descricao)}</textarea></label>
+        <div class="full cms-field">
+          <label for="advantage-image">Imagem da vantagem</label>
+          <input id="advantage-image" name="imagem_url" value="${esc(item.imagem_url)}" placeholder="Escolha na biblioteca ou envie uma imagem" inputmode="url" data-type="image" data-cms-image="true" data-media-folder="vantagens" data-media-preset="card">
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>Condições</h2>
+      <p>Preencha apenas os campos que ajudam a explicar a oferta.</p>
+      <div class="advantages-form-grid">
+        <label data-coupon-field>Código do cupom<input name="codigo_cupom" value="${esc(item.codigo_cupom)}" placeholder="Ex. VIVA10"></label>
+        <label data-discount-field>Desconto (%)<input type="number" step="0.01" min="0" max="100" name="percentual_desconto" value="${esc(item.percentual_desconto)}"></label>
+        <label data-price-field>Preço original<input type="number" step="0.01" min="0" name="preco_original" value="${esc(item.preco_original)}"></label>
+        <label data-price-field>Preço promocional<input type="number" step="0.01" min="0" name="preco_promocional" value="${esc(item.preco_promocional)}"></label>
+        <label class="full">Regras e condições<textarea name="regras" rows="3" placeholder="Ex. Válido em compras acima de R$ 50.">${esc(item.regras)}</textarea></label>
+      </div>
+    </section>
+    <section>
+      <h2>Publicação</h2>
+      <p>Defina o período da oferta no horário de Brasília.</p>
+      <div class="advantages-form-grid">
+        <label>Início<input required type="datetime-local" name="data_inicio" value="${eventDateInput(item.data_inicio)}"></label>
+        <label>Fim<input type="datetime-local" name="data_fim" value="${eventDateInput(item.data_fim)}"><small>Deixe vazio quando não houver prazo final.</small></label>
+        <div class="advantages-checks full">
+          <label><input type="checkbox" name="ativo" ${item.ativo ? "checked" : ""}> Publicar no app</label>
+          <label><input type="checkbox" name="exclusivo_viva" ${item.exclusivo_viva ? "checked" : ""}> Exclusiva do Viva</label>
+          <label><input type="checkbox" name="destaque" ${item.destaque ? "checked" : ""}> Mostrar em Destaques</label>
+        </div>
+      </div>
+    </section>
+    ${item.id ? '<button type="button" class="admin-button secondary danger" data-delete>Excluir vantagem</button>' : ""}
+    <footer class="advantages-form-actions">
+      <button type="button" class="admin-button secondary" data-back>Cancelar</button>
+      <button class="admin-button" type="submit">Salvar vantagem</button>
+    </footer>
+  </form>`;
+  const form = app.querySelector("#advantage-form");
+  form.addEventListener("input", () => { state.dirty = true; });
+  form.querySelector("[data-type]").addEventListener("change", syncConditionalFields);
+  syncConditionalFields();
+  form.querySelector("[data-back]").addEventListener("click", () => {
+    if (canLeave()) {
+      dashboard();
+      app.querySelector("[data-search]").focus();
+    }
+  });
+  form.querySelector("[data-delete]")?.addEventListener("click", async () => {
+    if (state.saving || !confirm("Excluir esta vantagem?")) return;
+    state.saving = true;
+    try {
+      await excluirVantagem(item.id);
+      state.items = state.items.filter(row => row.id !== item.id);
+      dashboard();
+      notify("Vantagem excluída.");
+    } catch {
+      notify("Não foi possível excluir a vantagem. Tente novamente.", "error");
+    } finally {
+      state.saving = false;
+    }
+  });
+  form.addEventListener("submit", save);
+  form.elements.estabelecimento_id.focus();
+}
+
+function syncConditionalFields() {
+  const type = app.querySelector("[data-type]").value;
+  app.querySelector("[data-coupon-field]").classList.toggle("is-muted", !["cupom", "desconto", "promocao"].includes(type));
+  app.querySelector("[data-discount-field]").classList.toggle("is-muted", !["desconto", "cupom", "promocao"].includes(type));
+  app.querySelectorAll("[data-price-field]").forEach(field => field.classList.toggle("is-muted", !["produto", "promocao", "desconto"].includes(type)));
+}
+
+async function save(event) {
+  event.preventDefault();
+  if (state.saving) return;
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const start = value(data, "data_inicio");
+  const end = value(data, "data_fim");
+  if (end && end < start) {
+    notify("A data final não pode ser anterior à inicial.", "error");
+    form.elements.data_fim.focus();
+    return;
+  }
+  const original = Number(data.get("preco_original") || 0);
+  const promotional = Number(data.get("preco_promocional") || 0);
+  if (original && promotional && promotional > original) {
+    notify("O preço promocional não pode ser maior que o original.", "error");
+    form.elements.preco_promocional.focus();
+    return;
+  }
+  const button = form.querySelector("button[type=submit]");
+  state.saving = true;
+  form.inert = true;
+  button.textContent = "Salvando…";
+  try {
+    const { estabelecimento, ...selectedData } = state.selected;
+    const saved = await salvarVantagem({
+      ...selectedData,
+      estabelecimento_id: value(data, "estabelecimento_id"), tipo: value(data, "tipo"),
+      titulo: value(data, "titulo"), descricao: value(data, "descricao"), imagem_url: value(data, "imagem_url"),
+      preco_original: value(data, "preco_original") ? original : null,
+      preco_promocional: value(data, "preco_promocional") ? promotional : null,
+      percentual_desconto: value(data, "percentual_desconto") ? Number(data.get("percentual_desconto")) : null,
+      codigo_cupom: value(data, "codigo_cupom"), regras: value(data, "regras"),
+      data_inicio: savedDate(start, selectedData.data_inicio),
+      data_fim: savedDate(end, selectedData.data_fim),
+      ativo: data.get("ativo") === "on", exclusivo_viva: data.get("exclusivo_viva") === "on", destaque: data.get("destaque") === "on"
+    });
+    const company = state.companies.find(item => item.id === saved.estabelecimento_id);
+    state.items = [{ ...saved, estabelecimento: company }, ...state.items.filter(item => item.id !== saved.id)];
+    dashboard();
+    notify("Vantagem salva com sucesso.");
+    app.querySelector("[data-search]").focus();
+  } catch {
+    notify("Não foi possível salvar a vantagem. Confira os campos e tente novamente.", "error");
+  } finally {
+    form.inert = false;
+    state.saving = false;
+    button.textContent = "Salvar vantagem";
+  }
+}
+
+export function canLeave() {
+  if (state.saving) {
+    notify("Aguarde a conclusão da operação para sair.");
+    return false;
+  }
+  return !state.dirty || confirm("Há alterações não salvas nesta vantagem. Descartar e sair?");
+}
+
+function beforeUnload(event) {
+  if (state.dirty || state.saving) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+}
+
+export async function mount(container, context = {}) {
+  app = container;
+  moduleContext = context;
+  moduleStyle = document.createElement("link");
+  moduleStyle.rel = "stylesheet";
+  moduleStyle.href = "/admin/vantagens.css";
+  document.head.append(moduleStyle);
+  [state.items, state.companies] = await Promise.all([listarVantagensAdmin(), listarEmpresasParaVantagens()]);
+  window.addEventListener("beforeunload", beforeUnload);
+  dashboard();
+}
+
+export function unmount() {
+  window.removeEventListener("beforeunload", beforeUnload);
+  state.selected = null;
+  state.dirty = false;
+  moduleContext.setPrimaryAction?.(null);
+  moduleStyle?.remove();
+  moduleStyle = null;
+  moduleContext = {};
+  app = null;
+}

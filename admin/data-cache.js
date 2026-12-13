@@ -18,6 +18,7 @@ export function cachedSummary(key, load) {
   return entry.value;
 }
 const readOnlyRpcs = new Set([
+  "obter_resumo_dashboard_audiencia",
   "admin_listar_achados_pendentes", "listar_midias_cms", "obter_audiencia_app", "obter_audiencia_avancada",
   "obter_audiencia_melhores", "exportar_catalogo", "melhores_obter_apuracao", "melhores_consultar_agendamento"
 ]);

@@ -52,15 +52,15 @@
       </aside>
       <main class="admin-main">
         <header class="admin-topbar">
-          <button id="mobile-menu" class="admin-button secondary mobile-menu" aria-label="Abrir menu">
-            Menu
+          <button id="mobile-menu" class="admin-tool mobile-menu" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
           <div class="admin-topbar-context">
             <div class="admin-topbar-title-row">
               <span id="page-title-icon" class="admin-page-icon admin-topbar-icon" aria-hidden="true"></span>
               <div>
                 <p id="page-context" class="admin-page-context">Operação</p>
-                <h1 id="page-title">Visão geral</h1>
+                <h1 id="page-title" tabindex="-1">Visão geral</h1>
               </div>
             </div>
             <p id="page-hint" class="admin-page-hint">
@@ -70,19 +70,24 @@
             </p>
           </div>
           <div class="admin-topbar-actions">
-            <button class="admin-button secondary" type="button" id="refresh-data">Atualizar dados</button>
-            <span id="page-primary-action" class="admin-page-primary-action"></span>
-            <button class="admin-command-trigger" type="button" data-open-command-palette>
+            <button class="admin-command-trigger admin-tool" type="button" data-open-command-palette aria-label="Buscar no painel" title="Buscar no painel (Ctrl K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
               <span>Buscar no painel</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <button class="admin-tool" type="button" id="refresh-data" aria-label="Atualizar dados" title="Atualizar dados">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.1 6.4M20 4v7h-7"/></svg>
+            </button>
             <a
-              class="admin-button secondary"
+              class="admin-tool"
               href="/"
               target="_blank"
               rel="noopener"
-              >Ver site ↗</a
-            >
+              aria-label="Ver site em nova aba"
+              title="Ver site em nova aba">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6M14 4h6v6M20 4 10 14"/></svg>
+            </a>
+            <span id="page-primary-action" class="admin-page-primary-action"></span>
           </div>
         </header>
         <nav id="section-tabs" class="admin-tabs" aria-label="Abas da seção" hidden></nav>

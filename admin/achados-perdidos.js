@@ -17,7 +17,7 @@ function photo(item) {
 function render() {
   if (!mounted) return;
   const canModerate = temPermissao(access.admin, "achados_perdidos", "moderar");
-  root.innerHTML = `<section class="lost-shell"><header class="lost-header"><div><h2>Anúncios pendentes</h2><p>Confira os dados e a foto antes de decidir. A aprovação publica o anúncio no app.</p></div><button class="admin-button secondary" type="button" data-refresh ${busy ? "disabled" : ""}>Atualizar</button></header>
+  root.innerHTML = `<section class="lost-shell"><header class="lost-header"><div><h2>Anúncios pendentes</h2><p>Confira os dados e a foto antes de decidir. A aprovação publica o anúncio no app.</p></div></header>
   ${errorMessage ? `<p class="lost-message" role="alert">${esc(errorMessage)}</p>` : ""}
   <div class="lost-list">${busy && !items.length ? '<p class="lost-empty" role="status">Carregando anúncios…</p>' : ""}${items.map(item => `<article class="lost-card">
     ${photo(item)}<div class="lost-body"><span class="lost-badge">${item.tipo === "perdido" ? "Perdido" : "Encontrado"} · ${esc(item.categoria)}</span><h3>${esc(item.titulo)}</h3><p class="lost-description">${esc(item.descricao || "Sem descrição")}</p><dl><div><dt>Local</dt><dd>${esc(item.local)}</dd></div><div><dt>Contato</dt><dd>${esc(item.contato_nome || "Não informado")}</dd></div><div><dt>WhatsApp</dt><dd>${esc(item.whatsapp)}</dd></div><div><dt>Ocorrência</dt><dd>${esc(date(item.ocorrido_em))}</dd></div><div><dt>Enviado</dt><dd>${esc(date(item.criado_em))}</dd></div></dl>
@@ -34,7 +34,6 @@ async function load() {
   render();
 }
 async function onClick(event) {
-  if (event.target.closest("[data-refresh]")) { if (!busy) await load(); return; }
   const button = event.target.closest("button[data-action]");
   if (!button || busy || !temPermissao(access.admin, "achados_perdidos", "moderar")) return;
   const item = items.find(row => row.id === button.dataset.id);

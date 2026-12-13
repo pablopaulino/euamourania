@@ -1,10 +1,10 @@
-#app-content { min-width: 0; padding: var(--admin-gutter); }
+#app-content { min-width: 0; padding: clamp(16px, 2vw, 24px) var(--admin-gutter); }
 .admin-card, .admin-panel, .panel, .metric-card { background: var(--admin-surface-solid); border: 1px solid var(--line); border-radius: var(--admin-radius-lg); padding: clamp(14px,2vw,24px); box-shadow: var(--admin-shadow-sm); }
 .admin-panel h2, .admin-card h3, .panel-header h2 { margin-top: 0; }
 .admin-button, .row-actions button, .cms-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border: 1px solid transparent; border-radius: var(--admin-radius-sm); background: var(--navy); color: white; text-decoration: none; font-weight: 650; }
 .admin-button.secondary, .cms-actions button { background: white; color: var(--navy); border-color: var(--line); }
-.admin-button.danger, .cms-actions button.danger { color: var(--admin-danger); }
-.admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 12px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.admin-button.danger, .cms-actions button.danger { color: var(--admin-danger); background: var(--admin-danger-soft); border-color: transparent; }
+.admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 12px; margin-bottom: 0; border-bottom: 1px solid var(--line); }
 .admin-tabs > :is(a,button) { font: inherit; font-weight: 600; text-decoration: none; color: var(--muted); padding: 7px 12px; border: 0; border-radius: var(--admin-radius-sm); background: transparent; }
 .admin-tabs > :is([aria-current=page],.active) { color: var(--navy); background: var(--admin-accent-soft); }
 .admin-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 12px; }
@@ -12,24 +12,54 @@
 table, .admin-table { width: 100%; border-collapse: collapse; }
 th, td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; }
 th { font-size: .82rem; color: var(--muted); }
-.status-pill { display: inline-block; border-radius: 999px; padding: 3px 9px; background: var(--admin-surface-secondary); font-size: .8rem; font-weight: 600; }
-.status-pill:is(.ativo,.publicado) { color: #11613a; background: #e4f4e9; }
+.status-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--admin-text-secondary);
+  background: var(--admin-surface-secondary);
+  font-size: var(--admin-helper-size);
+  font-weight: 600;
+}
+.status-pill:is(.ativo,.ativa,.publicado,.publicada,.enviado,.aprovado,.confirmado) {
+  color: var(--admin-success); background: var(--admin-success-soft);
+}
+.status-pill:is(.pendente,.em_revisao,.ajustes_solicitados,.aguardando,.pausado,.pausada) {
+  color: var(--admin-warning); background: var(--admin-warning-soft);
+}
+.status-pill:is(.agendado,.agendada,.enviando,.em_conversa,.anunciado) {
+  color: var(--admin-info); background: var(--admin-info-soft);
+}
+.status-pill:is(.erro,.falhou,.recusado,.vencido,.vencida) {
+  color: var(--admin-danger); background: var(--admin-danger-soft);
+}
+.status-pill:is(.rascunho,.inativo,.inativa,.encerrada,.encerrado,.arquivado,.cancelado) {
+  color: var(--admin-text-secondary); background: var(--admin-surface-secondary);
+}
 .admin-form, .resource-form, .cms-form { display: grid; gap: 12px; }
 :where(.admin-main, .login-card) label, .cms-field { display: grid; gap: 4px; }
-input:not([type=checkbox],[type=radio],[type=file]), textarea, select { max-width: 100%; min-width: 0; border: 1px solid #c9d1d5; border-radius: 8px; padding: 8px 10px; background: white; color: var(--ink); }
+input:not([type=checkbox],[type=radio],[type=file]), textarea, select { max-width: 100%; min-width: 0; border: 1px solid var(--admin-field-border); border-radius: 8px; padding: 8px 10px; background: white; color: var(--ink); }
 textarea { min-height: 80px; }
 input[type=checkbox] { accent-color: var(--admin-accent); }
 #editor { min-height: 240px; background: white; }
 .form-actions, .cms-sticky-actions, .panel-header { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .loading, .empty-state { padding: 24px; text-align: center; color: var(--muted); }
 .form-message { color: var(--muted); }
-.toast-stack { position: fixed; bottom: 16px; right: 16px; z-index: 3000; display: grid; gap: 8px; }
+.toast-stack { position: fixed; bottom: 16px; right: 16px; max-width: min(420px,calc(100vw - 32px)); overflow-wrap: anywhere; z-index: 3000; display: grid; gap: 8px; }
 .toast { background: var(--navy); color: white; border-radius: 10px; padding: 10px 16px; }
 .toast.error { background: var(--admin-danger); }
 dialog { border: 1px solid var(--line); border-radius: var(--admin-radius-md); max-width: min(90vw,600px); }
 dialog::backdrop { background: #15283266; }
 .login-page { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
-.login-card { width: min(400px,100%); }
+.login-card { width: min(420px,100%); min-width: 0; padding: clamp(20px,5vw,32px); }
+.login-card h1 { font-size: 1.6rem; margin: 24px 0 6px; letter-spacing: -.025em; }
+.login-card > p { color: var(--muted); margin: 0 0 22px; }
+.login-card label { font-size: var(--admin-label-size); font-weight: 600; }
+.login-card input { font-size: 1rem; font-weight: 400; }
+.login-card button { margin-top: 8px; min-height: 44px; }
+.login-card a { color: var(--admin-action); text-underline-offset: 3px; }
+.login-card .form-message { color: var(--admin-danger); margin: 0; }
+.login-card .form-message:empty { display: none; }
 .login-card form { display: grid; gap: 12px; margin-bottom: 16px; }
 .login-card img { max-width: 180px; }
 
@@ -53,7 +83,7 @@ dialog::backdrop { background: #15283266; }
   box-shadow: var(--admin-shadow-sm);
 }
 #app-content :is(.metric-card, .ops-kpi, .audience-kpi, .advantages-kpi, .dashboard-kpi, .viva-metric-card, .news-admin-metrics article) {
-  min-height: 112px;
+  min-height: 0; min-width: 0; overflow-wrap: anywhere;
   padding: 16px;
 }
 #app-content :is(.metric-card, .ops-kpi, .audience-kpi) > span {
@@ -64,23 +94,17 @@ dialog::backdrop { background: #15283266; }
   color: var(--admin-text-main);
   font-size: clamp(1.5rem, 2.5vw, 2rem);
 }
-.admin-shell :is(.admin-button, .btn-primary):not(.secondary, .danger, .ghost),
-.login-card button[type=submit] {
-  background: var(--admin-accent);
-  color: var(--admin-text-main);
-  border-radius: var(--admin-radius-sm);
-}
 #app-content :is(th, td) { padding: 12px 16px; border-bottom: 1px solid var(--admin-border); }
 #app-content th { color: var(--admin-text-secondary); font-size: .75rem; text-transform: uppercase; font-weight: 600; }
 #app-content tbody tr:hover { background: #f9fafb; }
 #app-content :is(input:not([type]),input[type=text],input[type=email],input[type=url],input[type=search],input[type=number],input[type=date],input[type=tel],select,textarea) {
   min-height: 40px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--admin-field-border);
   border-radius: var(--admin-radius-sm);
   background-color: var(--admin-surface);
   color: var(--admin-text-main);
 }
-.admin-shell :is(input, textarea, select, button, a):focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+.admin-shell :is(input, textarea, select, button, a):focus-visible { outline: 2px solid var(--admin-focus); outline-offset: 2px; }
 #app-content :is(.admin-tabs, .awards-tabs, .ads-tabs, .audience-tabs, .submissions-tabs) > :is(button, a) {
   border: 0;
   border-radius: var(--admin-radius-sm);
@@ -93,16 +117,10 @@ dialog::backdrop { background: #15283266; }
   background: var(--admin-accent-soft);
   color: var(--admin-text-main);
 }
-.status-pill:is(.pendente,.rascunho) { color: #754d0e; background: #fff4d8; }
-.status-pill.inativo { color: var(--admin-text-secondary); background: var(--admin-surface-secondary); }
 
-/* Actions and navigation stay distinct from form fields. */
-:root {
-  --admin-action: #30494a;
-  --admin-action-hover: #203738;
-  --admin-inset: #edf2f1;
-}
-.admin-shell .admin-button, .admin-command-trigger, .login-card button,
+.admin-shell .admin-button.secondary:hover:not(:disabled) { background: var(--admin-surface-hover); }
+.admin-shell .admin-button.danger:hover:not(:disabled) { border-color: var(--admin-danger); }
+.admin-shell .admin-button, .login-card button,
 #app-content :is(.viva-save-submit, .viva-btn-manage, .row-actions button, .cms-actions button) {
   border-radius: 999px;
 }
@@ -123,11 +141,6 @@ dialog::backdrop { background: #15283266; }
   border-radius: var(--admin-radius);
   padding: clamp(16px,2vw,26px);
 }
-#app-content :is(.admin-filterbar, .cms-toolbar-v2, .ads-toolbar, .awards-toolbar) {
-  background: #f5f7f7;
-  border-radius: 12px;
-  padding: 12px;
-}
 #app-content :is(.advantages-kpi,.metric-card,.dashboard-kpi) > :is(span,strong,small) {display: block;}
 #app-content :is(.advantages-kpi,.metric-card,.dashboard-kpi) > strong {margin-block: 4px; line-height: 1.15;}
 #app-content .cms-media-button {position: relative;}
@@ -139,12 +152,7 @@ dialog::backdrop { background: #15283266; }
 #app-content .admin-panel:has(> .admin-table) {overflow-x: auto;}
 #app-content .admin-panel > .admin-table {min-width: 0; overflow-wrap: anywhere;}
 @media (max-width: 700px) {
-  #section-tabs.admin-tabs {flex-wrap: nowrap; overflow-x: auto; padding-bottom: 8px; margin-bottom: 0;}
-  #section-tabs > a {flex: none;}
-  .admin-main .admin-topbar-actions {gap: 6px; padding-bottom: 4px;}
-  .admin-topbar-actions > * {flex: none;}
-  .admin-topbar-actions :is(button,a) {white-space: nowrap;}
-  #app-content .admin-form-actions, #app-content .cms-sticky-actions {position: static;}
+  #app-content .cms-sticky-actions {position: static;}
   #app-content :is(.ops-kpi-grid,.audience-kpi-grid,.news-admin-metrics,.advantages-metrics,.push-metrics) {
     display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px;
   }
@@ -161,8 +169,6 @@ dialog::backdrop { background: #15283266; }
   background: var(--admin-action); color: white; border-color: var(--admin-action); box-shadow: none;
 }
 @media (max-width: 700px) {
-  .admin-main .admin-topbar-actions {display: flex; flex-wrap: wrap; overflow: visible;}
-  .admin-topbar-actions :is(button,a) {font-size: .8rem; padding: 7px 10px;}
   #app-content :is(.audience-overview-grid,.audience-split-grid,.audience-support-layout,.audience-content-grid) {
     grid-template-columns: minmax(0,1fr);
   }
@@ -179,7 +185,7 @@ dialog::backdrop { background: #15283266; }
   #app-content .advantages-metrics {grid-template-columns: repeat(auto-fit,minmax(150px,1fr));}
 }
 @media (max-width: 700px) {
-  #app-content :is(.drivers-metrics,.useful-metrics,.verification-metrics) {
+  #app-content :is(.drivers-metrics,.useful-metrics,.initiatives-metrics,.verification-metrics) {
     display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px;
   }
 }
@@ -223,13 +229,46 @@ dialog::backdrop { background: #15283266; }
   background: var(--admin-surface);
   backdrop-filter: none;
 }
-#app-content :is(.verification-metrics,.useful-metrics,.drivers-metrics,.advantages-metrics,.news-admin-metrics) > article {
+/* Shared figures keep the same order and scale across service modules. */
+#app-content :is(.useful-metrics,.drivers-metrics,.initiatives-metrics,.advantages-metrics) > article {
+  display: grid;
+  align-content: start;
+  gap: 6px;
   min-height: 0;
+  min-width: 0;
   padding: 14px 16px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  box-shadow: var(--admin-shadow-sm);
+  background: var(--admin-surface);
+}
+#app-content :is(.useful-metrics,.drivers-metrics,.initiatives-metrics,.advantages-metrics) > article > span,
+#app-content .metric-card > span {
+  color: var(--admin-text-secondary);
+  font-size: var(--admin-helper-size);
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  margin: 0;
+}
+#app-content :is(.useful-metrics,.drivers-metrics,.initiatives-metrics,.advantages-metrics) > article > strong {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--admin-text-main);
+}
+#app-content .metric-card > :is(em,small) {
+  font-size: var(--admin-helper-size);
+  font-style: normal;
+  line-height: 1.4;
+  color: var(--admin-text-muted);
 }
 #app-content .viva-metric-card { min-height: 0; box-shadow: none; }
 @media (max-width: 700px) {
   #app-content .viva-metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   #app-content .viva-metric-card { padding: 12px; overflow-wrap: anywhere; }
-  #app-content :is(.verification-metrics,.useful-metrics,.drivers-metrics,.advantages-metrics,.news-admin-metrics) > article { padding: 12px; }
+  #app-content :is(.verification-metrics,.useful-metrics,.drivers-metrics,.initiatives-metrics,.advantages-metrics,.news-admin-metrics) > article { padding: 12px; }
 }
