@@ -154,6 +154,7 @@
   white-space:nowrap;
 }
 
+.natal-draw-sound,
 .natal-draw-close{
   display:grid;
   place-items:center;
@@ -166,9 +167,14 @@
   font-size:26px;
   line-height:1;
   cursor:pointer;
-  transition:background .18s ease,transform .18s ease;
+  transition:background .18s ease,transform .18s ease,opacity .18s ease;
 }
 
+.natal-draw-sound.is-muted{
+  opacity:.65;
+}
+
+.natal-draw-sound:hover,
 .natal-draw-close:hover:not(:disabled){
   background:rgba(255,246,234,.2);
   transform:scale(1.04);

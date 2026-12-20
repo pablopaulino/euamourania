@@ -61,6 +61,83 @@ function ornamentMarkup() {
   `;
 }
 
+function createSoundEngine() {
+  let ctx = null;
+  let enabled = true;
+
+  const ensureContext = () => {
+    if (!enabled) return null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!ctx) ctx = new AudioCtx();
+      if (ctx.state === 'suspended') void ctx.resume();
+      return ctx;
+    } catch {
+      return null;
+    }
+  };
+
+  const tone = (freq, { endFreq = freq, duration = 0.08, type = 'sine', gain = 0.06, delay = 0 } = {}) => {
+    const audio = ensureContext();
+    if (!audio) return;
+    try {
+      const start = audio.currentTime + delay;
+      const osc = audio.createOscillator();
+      const amp = audio.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+      amp.gain.setValueAtTime(0.0001, start);
+      amp.gain.linearRampToValueAtTime(gain, start + 0.012);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(amp);
+      amp.connect(audio.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    } catch {
+      // Ignore audio failures so the draw presentation never breaks.
+    }
+  };
+
+  const lockScale = [523.25, 587.33, 659.25, 783.99, 880.0];
+
+  return {
+    isEnabled: () => enabled,
+    toggle: () => {
+      enabled = !enabled;
+      if (enabled) ensureContext();
+      return enabled;
+    },
+    unlock: () => { ensureContext(); },
+    playTick: () => tone(760, { endFreq: 420, duration: 0.032, type: 'triangle', gain: 0.028 }),
+    playLock: index => {
+      const f = lockScale[index] || 659.25;
+      tone(f, { duration: 0.22, type: 'triangle', gain: 0.075 });
+      tone(f * 2, { duration: 0.14, type: 'sine', gain: 0.025, delay: 0.01 });
+    },
+    playWin: () => {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        tone(freq, { duration: 0.62, type: 'triangle', gain: 0.075, delay: i * 0.085 });
+      });
+      tone(1318.5, { duration: 0.85, type: 'sine', gain: 0.035, delay: 0.34 });
+    },
+    close: () => {
+      if (ctx) {
+        try { void ctx.close(); } catch { /* noop */ }
+        ctx = null;
+      }
+    },
+  };
+}
+
+function soundIconMarkup(on) {
+  return on
+    ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>'
+    : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+}
+
 function burstMarkup() {
   const pieces = [
     ['--tx:-180px;--ty:-95px;--c:#FF8900;--d:0ms', '0'],
@@ -116,6 +193,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
         </div>
         <div class="natal-draw-top-actions">
           ${isTest ? '<span class="natal-draw-test-pill">MODO TESTE · SIMULAÇÃO</span>' : ''}
+          <button type="button" class="natal-draw-sound" aria-pressed="true" aria-label="Desativar som" title="Som ligado">${soundIconMarkup(true)}</button>
           <button type="button" class="natal-draw-close" aria-label="Fechar apresentação">×</button>
         </div>
       </header>
@@ -147,6 +225,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
   document.body.append(modal);
 
   const stage = modal.querySelector('.natal-draw-stage');
+  const soundBtn = modal.querySelector('.natal-draw-sound');
   const close = modal.querySelector('.natal-draw-close');
   const start = modal.querySelector('.natal-draw-start');
   const digitsWrap = modal.querySelector('.natal-draw-digits');
@@ -156,12 +235,23 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
   const note = modal.querySelector('.natal-draw-note');
   const prizeMedia = modal.querySelector('.natal-draw-prize-media');
   const prizeImg = prizeMedia?.querySelector('img');
+  const sound = createSoundEngine();
 
   if (prizeImg) {
     prizeImg.addEventListener('error', () => prizeMedia.remove());
   }
 
+  soundBtn.addEventListener('click', () => {
+    const on = sound.toggle();
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.setAttribute('aria-label', on ? 'Desativar som' : 'Ativar som');
+    soundBtn.title = on ? 'Som ligado' : 'Som desligado';
+    soundBtn.innerHTML = soundIconMarkup(on);
+    soundBtn.classList.toggle('is-muted', !on);
+  });
+
   let interval;
+  let tickCount = 0;
   const timers = [];
   let disposed = false;
 
@@ -174,6 +264,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
     if (disposed) return;
     disposed = true;
     clearAnimation();
+    sound.close();
     document.removeEventListener('keydown', onKeyDown);
     modal.remove();
     onClose();
@@ -212,11 +303,14 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
       return;
     }
 
+    tickCount = 0;
     interval = setInterval(() => {
       const spin = randomDigits(5);
       digitEls.forEach((el, i) => {
         if (!locked[i]) el.textContent = spin[i];
       });
+      tickCount += 1;
+      if (tickCount % 2 === 0) sound.playTick();
     }, 65);
 
     const stopAt = [1100, 1650, 2200, 2750, 3400];
@@ -227,6 +321,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
         digitEls[index].textContent = target[index];
         digitEls[index].classList.remove('is-rolling');
         digitEls[index].classList.add('is-locked');
+        sound.playLock(index);
         if (index === stopAt.length - 1) {
           clearInterval(interval);
           finishReveal(result);
@@ -238,6 +333,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
   const finishReveal = result => {
     digitsWrap.setAttribute('aria-label', `Número sorteado ${result.ticket_number}`);
     stage.classList.add('is-revealed');
+    sound.playWin();
     status.textContent = isTest ? 'NÚMERO SIMULADO' : 'NÚMERO CONTEMPLADO';
     winner.textContent = result.winner_name;
 
@@ -256,6 +352,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
   };
 
   start.addEventListener('click', async () => {
+    sound.unlock();
     clearAnimation();
     stage.classList.remove('is-revealed');
     start.disabled = true;

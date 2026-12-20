@@ -81,6 +81,8 @@ function bind() {
   root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.edit = null; render(); });
   const simulateRealTicket = () => {
     let cachedActive = null;
+    const usedNames = new Set();
+    const usedTickets = new Set();
     return async () => {
       if (!cachedActive) {
         const active = [];
@@ -102,9 +104,18 @@ function bind() {
         }
         cachedActive = active;
       }
+      let pool = cachedActive.filter(t => !usedTickets.has(t.ticket_number) && !usedNames.has(t.winner_name.toLowerCase()));
+      if (!pool.length) {
+        usedTickets.clear();
+        usedNames.clear();
+        pool = cachedActive;
+      }
       const pick = new Uint32Array(1);
       crypto.getRandomValues(pick);
-      return cachedActive[pick[0] % cachedActive.length];
+      const chosen = pool[pick[0] % pool.length];
+      usedTickets.add(chosen.ticket_number);
+      usedNames.add(chosen.winner_name.toLowerCase());
+      return chosen;
     };
   };
   const present = (prize, existingResult = null, { isTest = false, company = null } = {}) => {
