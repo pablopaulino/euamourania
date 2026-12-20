@@ -79,6 +79,34 @@ function bind() {
   root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.new }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.edit, item: state[button.dataset.edit].find(item => item.id === button.dataset.id) }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.edit = null; render(); });
+  const simulateRealTicket = () => {
+    let cachedActive = null;
+    return async () => {
+      if (!cachedActive) {
+        const active = [];
+        for (let page = 0; page < 40; page++) {
+          const { data, error } = await getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: '', p_pagina: page });
+          if (error) throw error;
+          const rows = data || [];
+          for (const ticket of rows) {
+            const name = String(ticket?.participant_name || '').trim();
+            if (ticket?.status === 'active' && ticket?.ticket_number && name) {
+              active.push({ ticket_number: String(ticket.ticket_number), winner_name: name });
+            }
+          }
+          const total = Number(rows[0]?.total || 0);
+          if (rows.length < 50 || (page + 1) * 50 >= total) break;
+        }
+        if (!active.length) {
+          throw new Error('Nenhum bilhete ativo com nome de exibição encontrado para simulação.');
+        }
+        cachedActive = active;
+      }
+      const pick = new Uint32Array(1);
+      crypto.getRandomValues(pick);
+      return cachedActive[pick[0] % cachedActive.length];
+    };
+  };
   const present = (prize, existingResult = null, { isTest = false, company = null } = {}) => {
     if (disposePresentation) return;
     disposePresentation = openDrawPresentation({
@@ -86,7 +114,9 @@ function bind() {
       company: company || companyName(prize.company_id),
       existingResult,
       isTest,
-      draw: isTest ? null : async () => { const { data, error } = await getSupabase().rpc('natal_sortear_premio', { p_prize_id: prize.id }); if (error) throw error; return data?.[0]; },
+      draw: isTest
+        ? simulateRealTicket()
+        : async () => { const { data, error } = await getSupabase().rpc('natal_sortear_premio', { p_prize_id: prize.id }); if (error) throw error; return data?.[0]; },
       onClose: () => { disposePresentation = null; if (!isTest) void safeLoad(); },
     });
   };

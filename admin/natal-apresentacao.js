@@ -100,7 +100,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
     ? 'Modo de teste pronto. Clique para ver como será o sorteio.'
     : 'Prepare a gravação e inicie quando estiver pronto.';
   const initialNote = isTest
-    ? 'Simulação apenas para apresentação. Nenhum resultado é gravado no sistema.'
+    ? 'Simulação com bilhetes reais ativos (apenas leitura). Nenhum resultado é gravado no sistema.'
     : existingResult
       ? 'Reprodução do resultado já registrado; nenhum novo sorteio será feito.'
       : 'Ao iniciar, um resultado será registrado como rascunho. A divulgação no app é feita separadamente.';
@@ -242,7 +242,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
     winner.textContent = result.winner_name;
 
     if (isTest) {
-      note.textContent = 'Simulação concluída. Nenhum dado foi registrado no banco de dados.';
+      note.textContent = 'Simulação concluída com bilhete real ativo. Nenhum dado foi registrado no banco de dados.';
       start.textContent = 'Simular novamente';
       start.disabled = false;
       close.disabled = false;
@@ -269,7 +269,7 @@ export function openDrawPresentation({ prize, company, existingResult = null, dr
 
     try {
       const result = isTest
-        ? buildTestResult()
+        ? (draw ? await draw() : buildTestResult())
         : existingResult || await draw();
       if (disposed) return;
       if (!result?.ticket_number || !result?.winner_name) {
