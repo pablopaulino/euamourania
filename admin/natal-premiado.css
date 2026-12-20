@@ -1,3 +1,443 @@
-.natal-admin{display:grid;gap:18px}.natal-admin .admin-page-header{display:flex;align-items:end;justify-content:space-between;gap:20px}.natal-admin .admin-page-header label{max-width:150px;margin:0}.natal-admin .panel{padding:20px}.natal-admin h3{margin:0 0 5px;color:var(--navy)}.natal-list-head{display:flex;justify-content:space-between;align-items:center;gap:16px}.natal-list-head p,.natal-empty,.natal-note{color:var(--muted);font-size:.9rem}.natal-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}.natal-row>div:first-child{display:grid;gap:4px;min-width:0}.natal-row span,.natal-row small{color:var(--muted);overflow-wrap:anywhere}.natal-actions{display:flex;flex-wrap:wrap;gap:8px}.natal-editor form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px}.natal-editor label{margin:0}.natal-editor textarea{min-height:80px}.natal-editor .natal-check{display:flex;align-items:center;gap:8px}.natal-check input{width:auto}.natal-editor .natal-actions,.natal-note{grid-column:1/-1}.natal-note{padding:12px;background:#fff6e4;border-radius:10px;color:#6b4b17}@media(max-width:650px){.natal-admin .admin-page-header,.natal-list-head,.natal-row{align-items:stretch;flex-direction:column}.natal-admin .admin-page-header label{max-width:none}.natal-row .admin-button{flex:1}}
-.natal-draw-overlay{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;background:#061e18eF;padding:20px}.natal-draw-stage{position:relative;overflow:hidden;width:min(100%,980px);min-height:min(680px,90vh);display:flex;flex-direction:column;background:radial-gradient(circle at 80% 12%,#356449 0,transparent 36%),linear-gradient(150deg,#164639,#082d23);border:1px solid #dfc69266;border-radius:28px;color:#fbf8ec;box-shadow:0 25px 90px #001a12aa}.natal-draw-stage:before,.natal-draw-stage:after{content:'';position:absolute;border:1px solid #dfc69233;border-radius:50%;width:400px;height:400px;pointer-events:none}.natal-draw-stage:before{right:-180px;top:-180px}.natal-draw-stage:after{left:-240px;bottom:-280px}.natal-draw-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 26px;color:#e4d09c;font-size:12px;letter-spacing:.12em;font-weight:800}.natal-draw-close{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff55;background:#ffffff15;color:#fff;font-size:26px;cursor:pointer}.natal-draw-content{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 24px 42px}.natal-draw-kicker{color:#e4d09c;font-size:12px;font-weight:800;letter-spacing:.16em}.natal-draw-content h2{margin:8px 0;color:#fffaf0;font-size:clamp(25px,4.5vw,48px);line-height:1.12}.natal-draw-company{margin:0;color:#d4e5d8;font-size:16px}.natal-draw-number{margin:32px 0 8px;padding:18px 25px;border:1px solid #e1c88f77;border-radius:20px;background:#ffffff0c;color:#ffebbc;font-size:clamp(32px,7vw,72px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}.natal-draw-status{margin:8px 0;color:#e7d3a1;font-size:14px;font-weight:800;letter-spacing:.06em}.natal-draw-winner{margin:12px 0 20px;color:#fff;font-size:clamp(22px,3.5vw,36px);font-weight:800}.natal-draw-winner:empty{display:none}.natal-draw-start{min-height:48px;padding:12px 22px;border:0;border-radius:99px;background:#e5ce99;color:#123c30;font-size:15px;font-weight:800;cursor:pointer}.natal-draw-start:disabled{display:none}.natal-draw-note{max-width:580px;color:#c9ded0;font-size:13px;line-height:1.5}.natal-draw-close:disabled{opacity:.35}.natal-draw-overlay button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(max-width:600px){.natal-draw-overlay{padding:0}.natal-draw-stage{width:100%;min-height:100dvh;border:0;border-radius:0}.natal-draw-top{padding:16px}.natal-draw-number{padding:14px 16px}.natal-draw-content{padding:20px 16px 32px}}
-.natal-ticket-search{display:flex;align-items:end;gap:12px;margin:16px 0}.natal-ticket-search label{flex:1;margin:0}.natal-tickets-scroll{overflow-x:auto}.natal-tickets-table{width:100%;border-collapse:collapse;text-align:left;min-width:650px}.natal-tickets-table th,.natal-tickets-table td{padding:12px 10px;border-bottom:1px solid var(--line);font-size:.9rem}.natal-tickets-table th{color:var(--muted)}.natal-ticket-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:.9rem;color:var(--muted)}@media(max-width:650px){.natal-ticket-search,.natal-ticket-pages{align-items:stretch;flex-direction:column}}
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@1&display=swap');
+
+.natal-admin{display:grid;gap:18px}
+.natal-admin .admin-page-header{display:flex;align-items:end;justify-content:space-between;gap:20px}
+.natal-admin .admin-page-header label{max-width:150px;margin:0}
+.natal-admin .panel{padding:20px}
+.natal-admin h3{margin:0 0 5px;color:var(--navy)}
+.natal-period{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.natal-period label{display:flex;align-items:center;gap:12px;font-weight:600}
+.natal-period input{max-width:9rem}
+.natal-period-actions{display:flex;flex-wrap:wrap;gap:10px}
+.natal-list-head{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.natal-list-head p,.natal-empty,.natal-note{color:var(--muted);font-size:.9rem}
+.natal-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.natal-row>div:first-child{display:grid;gap:4px;min-width:0}
+.natal-row span,.natal-row small{color:var(--muted);overflow-wrap:anywhere}
+.natal-actions{display:flex;flex-wrap:wrap;gap:8px}
+.natal-editor form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px}
+.natal-editor label{margin:0}
+.natal-editor textarea{min-height:80px}
+.natal-editor .natal-check{display:flex;align-items:center;gap:8px}
+.natal-check input{width:auto}
+.natal-editor .natal-actions,.natal-note{grid-column:1/-1}
+.natal-note{padding:12px;background:#fff6e4;border-radius:10px;color:#6b4b17}
+.natal-ticket-search{display:flex;align-items:end;gap:12px;margin:16px 0}
+.natal-ticket-search label{flex:1;margin:0}
+.natal-tickets-scroll{overflow-x:auto}
+.natal-tickets-table{width:100%;border-collapse:collapse;text-align:left;min-width:650px}
+.natal-tickets-table th,.natal-tickets-table td{padding:12px 10px;border-bottom:1px solid var(--line);font-size:.9rem}
+.natal-tickets-table th{color:var(--muted)}
+.natal-ticket-pages{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:.9rem;color:var(--muted)}
+
+/* ==========================================================================
+   Palco de Sorteio — Identidade Oficial Viva + Natal Premiado 2026
+   ========================================================================== */
+.natal-draw-overlay{
+  --viva-petroleo:#003444;
+  --viva-petroleo-deep:#00212c;
+  --viva-creme:#FFF6EA;
+  --viva-laranja:#FF8900;
+  --viva-vermelho:#F50019;
+  position:fixed;
+  inset:0;
+  z-index:5000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:rgba(0,26,35,.92);
+  backdrop-filter:blur(8px);
+  font-family:'DM Sans','Segoe UI',system-ui,sans-serif;
+}
+
+.natal-draw-stage{
+  position:relative;
+  overflow:hidden;
+  width:min(100%,1020px);
+  min-height:min(700px,92vh);
+  display:flex;
+  flex-direction:column;
+  background:
+    radial-gradient(circle at 18% 12%,rgba(255,137,0,.18) 0%,transparent 38%),
+    radial-gradient(circle at 86% 88%,rgba(245,0,25,.16) 0%,transparent 42%),
+    linear-gradient(155deg,#003b4d 0%,var(--viva-petroleo) 52%,var(--viva-petroleo-deep) 100%);
+  border:1px solid rgba(255,246,234,.22);
+  border-radius:30px;
+  color:var(--viva-creme);
+  box-shadow:0 30px 90px rgba(0,12,18,.62);
+}
+
+.natal-draw-ornaments{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:0;
+}
+
+.natal-draw-top{
+  position:relative;
+  z-index:2;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+  padding:22px 28px;
+}
+
+.natal-draw-brand{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  min-width:0;
+}
+
+.natal-draw-logo{
+  display:block;
+  height:36px;
+  width:auto;
+  flex-shrink:0;
+}
+
+.natal-draw-divider{
+  width:1px;
+  height:24px;
+  background:rgba(255,246,234,.28);
+  flex-shrink:0;
+}
+
+.natal-draw-campaign{
+  display:inline-flex;
+  align-items:baseline;
+  gap:8px;
+  color:var(--viva-creme);
+  font-size:18px;
+  line-height:1.1;
+  white-space:nowrap;
+}
+
+.natal-draw-campaign em{
+  font-family:'DM Serif Display',Georgia,serif;
+  font-style:italic;
+  font-weight:400;
+  color:#FFE0B5;
+  letter-spacing:.01em;
+}
+
+.natal-draw-year{
+  font-family:'Archivo Black','DM Sans',sans-serif;
+  font-size:13px;
+  letter-spacing:.08em;
+  color:var(--viva-laranja);
+}
+
+.natal-draw-top-actions{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-shrink:0;
+}
+
+.natal-draw-test-pill{
+  display:inline-flex;
+  align-items:center;
+  padding:6px 12px;
+  border-radius:999px;
+  background:rgba(255,137,0,.2);
+  border:1px solid rgba(255,137,0,.65);
+  color:#FFD08F;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.08em;
+  white-space:nowrap;
+}
+
+.natal-draw-close{
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  border:1px solid rgba(255,246,234,.34);
+  background:rgba(255,246,234,.1);
+  color:var(--viva-creme);
+  font-size:26px;
+  line-height:1;
+  cursor:pointer;
+  transition:background .18s ease,transform .18s ease;
+}
+
+.natal-draw-close:hover:not(:disabled){
+  background:rgba(255,246,234,.2);
+  transform:scale(1.04);
+}
+
+.natal-draw-close:disabled{
+  opacity:.35;
+  cursor:not-allowed;
+}
+
+.natal-draw-content{
+  position:relative;
+  z-index:2;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:12px 28px 44px;
+}
+
+.natal-draw-kicker{
+  margin:0 0 12px;
+  padding:6px 14px;
+  border-radius:999px;
+  background:rgba(255,246,234,.08);
+  border:1px solid rgba(255,246,234,.18);
+  color:#FFD29A;
+  font-size:11.5px;
+  font-weight:700;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+}
+
+.natal-draw-prize-media{
+  width:min(220px,52vw);
+  aspect-ratio:16/10;
+  margin:6px 0 14px;
+  border-radius:18px;
+  overflow:hidden;
+  border:2px solid rgba(255,246,234,.28);
+  background:rgba(0,0,0,.22);
+  box-shadow:0 14px 36px rgba(0,12,18,.35);
+}
+
+.natal-draw-prize-media img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+
+.natal-draw-prize{
+  margin:4px 0 10px;
+  max-width:780px;
+  color:var(--viva-creme);
+  font-family:'Archivo Black','DM Sans',sans-serif;
+  font-size:clamp(26px,4.5vw,48px);
+  line-height:1.08;
+  letter-spacing:-.01em;
+}
+
+.natal-draw-company{
+  margin:0;
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  color:rgba(255,246,234,.86);
+  font-size:clamp(15px,2vw,18px);
+}
+
+.natal-draw-company strong{
+  color:var(--viva-creme);
+  font-weight:700;
+}
+
+.natal-draw-company-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--viva-laranja);
+  box-shadow:0 0 0 4px rgba(255,137,0,.2);
+  flex-shrink:0;
+}
+
+.natal-draw-machine{
+  position:relative;
+  margin:30px 0 16px;
+}
+
+.natal-draw-digits{
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(8px,1.5vw,14px);
+}
+
+.natal-draw-hash{
+  color:var(--viva-laranja);
+  font-family:'Archivo Black','DM Sans',sans-serif;
+  font-size:clamp(28px,5.5vw,56px);
+  line-height:1;
+  margin-right:2px;
+}
+
+.natal-draw-digit{
+  width:clamp(48px,11vw,86px);
+  height:clamp(66px,14vw,112px);
+  display:grid;
+  place-items:center;
+  border-radius:18px;
+  background:linear-gradient(180deg,rgba(255,246,234,.14),rgba(255,246,234,.06));
+  border:1.5px solid rgba(255,246,234,.28);
+  color:var(--viva-creme);
+  font-family:'Archivo Black','DM Sans',sans-serif;
+  font-size:clamp(30px,6.5vw,60px);
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+  box-shadow:inset 0 1px 0 rgba(255,246,234,.22),0 14px 30px rgba(0,12,18,.3);
+  transition:transform .25s cubic-bezier(.22,1.28,.36,1),border-color .22s ease,background .22s ease,color .22s ease;
+}
+
+.natal-draw-digit.is-rolling{
+  color:rgba(255,246,234,.92);
+  border-color:rgba(255,137,0,.45);
+}
+
+.natal-draw-digit.is-locked{
+  border-color:var(--viva-laranja);
+  background:linear-gradient(180deg,rgba(255,137,0,.28),rgba(255,137,0,.1));
+  color:#FFF6EA;
+  transform:scale(1.06);
+}
+
+.natal-draw-stage.is-revealed .natal-draw-digit{
+  border-color:#FFAE42;
+  background:linear-gradient(180deg,var(--viva-creme),#FFE7C7);
+  color:var(--viva-petroleo);
+  box-shadow:0 16px 38px rgba(255,137,0,.28);
+}
+
+.natal-draw-burst{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:0;
+  height:0;
+  pointer-events:none;
+  z-index:1;
+}
+
+.natal-burst-piece{
+  position:absolute;
+  left:-6px;
+  top:-6px;
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:var(--c);
+  opacity:0;
+  transform:translate(0,0) scale(.2);
+}
+
+.natal-burst-piece.is-star{
+  clip-path:polygon(50% 0%,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0% 50%,40% 40%);
+  width:18px;
+  height:18px;
+  left:-9px;
+  top:-9px;
+  border-radius:0;
+}
+
+.natal-draw-stage.is-revealed .natal-burst-piece{
+  animation:natalBurst .95s cubic-bezier(.16,1,.3,1) var(--d,0ms) forwards;
+}
+
+@keyframes natalBurst{
+  0%{opacity:0;transform:translate(0,0) scale(.25) rotate(0deg)}
+  20%{opacity:1}
+  100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(1.1) rotate(50deg)}
+}
+
+.natal-draw-status{
+  margin:4px 0 0;
+  color:#FFD29A;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+
+.natal-draw-winner{
+  margin:10px 0 18px;
+  color:var(--viva-creme);
+  font-family:'Archivo Black','DM Sans',sans-serif;
+  font-size:clamp(22px,3.6vw,38px);
+  line-height:1.15;
+  text-wrap:balance;
+}
+
+.natal-draw-winner:empty{
+  display:none;
+}
+
+.natal-draw-controls{
+  margin-top:10px;
+}
+
+.natal-draw-start{
+  min-height:52px;
+  padding:13px 30px;
+  border:0;
+  border-radius:999px;
+  background:linear-gradient(135deg,var(--viva-laranja) 0%,#ff6b00 100%);
+  color:#1E1100;
+  font-family:'DM Sans','Segoe UI',sans-serif;
+  font-size:16px;
+  font-weight:700;
+  letter-spacing:.01em;
+  cursor:pointer;
+  box-shadow:0 12px 30px rgba(255,137,0,.35);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+
+.natal-draw-start:hover:not(:disabled){
+  transform:translateY(-1px);
+  filter:brightness(1.05);
+  box-shadow:0 16px 34px rgba(255,137,0,.45);
+}
+
+.natal-draw-start:disabled{
+  display:none;
+}
+
+.natal-draw-note{
+  margin:16px 0 0;
+  max-width:560px;
+  color:rgba(255,246,234,.72);
+  font-size:13px;
+  line-height:1.5;
+}
+
+.natal-draw-overlay button:focus-visible{
+  outline:3px solid var(--viva-creme);
+  outline-offset:3px;
+}
+
+@media (prefers-reduced-motion: reduce){
+  .natal-draw-digit{transition:none}
+  .natal-draw-stage.is-revealed .natal-burst-piece{animation:none;opacity:0}
+}
+
+@media (max-width:650px){
+  .natal-admin .admin-page-header,.natal-list-head,.natal-row,.natal-period,.natal-ticket-search,.natal-ticket-pages{
+    align-items:stretch;
+    flex-direction:column;
+  }
+  .natal-admin .admin-page-header label{max-width:none}
+  .natal-row .admin-button,.natal-period-actions .admin-button{flex:1}
+  .natal-draw-overlay{padding:0}
+  .natal-draw-stage{width:100%;min-height:100dvh;border:0;border-radius:0}
+  .natal-draw-top{padding:16px 16px 8px;flex-wrap:wrap}
+  .natal-draw-logo{height:28px}
+  .natal-draw-divider{height:18px}
+  .natal-draw-campaign{font-size:15px}
+  .natal-draw-test-pill{font-size:10px;padding:5px 9px}
+  .natal-draw-content{padding:12px 16px 32px}
+  .natal-draw-digit{border-radius:13px}
+}
