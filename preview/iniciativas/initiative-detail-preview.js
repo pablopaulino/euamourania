@@ -66,7 +66,7 @@ function setupChrome() {
   });
   header?.querySelector(".header-search-close")?.addEventListener("click", closeSearch);
   document.getElementById("year").textContent = new Date().getFullYear();
-  getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]").forEach(link => {
+  getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link => {
     link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html";
   })).catch(() => {});
 }

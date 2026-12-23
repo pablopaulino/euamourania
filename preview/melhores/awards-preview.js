@@ -100,13 +100,20 @@ function setupMobileMenu() {
   const back = header.querySelector(".award-back");
   const panel = document.createElement("div");
   panel.id = "award-navigation";
+  const mobileControls = document.createElement("div");
+  mobileControls.className = "award-mobile-controls";
+  const portalQuick = document.createElement("a");
+  portalQuick.className = "award-portal-quick";
+  portalQuick.href = "https://euamourania.com.br/";
+  portalQuick.textContent = "Portal";
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "award-menu-toggle";
   toggle.setAttribute("aria-controls", panel.id);
   toggle.setAttribute("aria-expanded", "false");
   toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu';
-  header.append(toggle, panel);
+  mobileControls.append(portalQuick, toggle);
+  header.append(mobileControls, panel);
   panel.append(nav, back);
   const close = () => toggle.setAttribute("aria-expanded", "false");
   toggle.addEventListener("click", () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true")));
@@ -135,7 +142,7 @@ if (!year && !demoMode) {
 }
 
 getAppDownloadConfig().then(config => {
-  const href = config.googlePlayUrl || config.appStoreUrl || config.appPageUrl || "/app";
+  const href = config.appPageUrl || "/app";
   document.querySelectorAll("[data-app-download]").forEach(link => link.href = new URL(href, "https://euamourania.com.br/").href);
 }).catch(() => {});
 Promise.allSettled([

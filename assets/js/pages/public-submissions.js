@@ -13,6 +13,7 @@ let turnstileWidgetId = null;
 const form = document.querySelector("[data-submission-form]");
 const result = document.querySelector("[data-submission-result]");
 const categorySelect = document.querySelector("[data-category-select]");
+const DRAFT_KEY = `euamourania:submission-draft:${location.pathname}`;
 
 function normalizeText(value = "") {
   return String(value).trim().replace(/\s+/g, " ");
@@ -129,14 +130,62 @@ function getSelectedCategory() {
   };
 }
 
-function validateUrl(value, label) {
+function fieldError(name, message) {
+  const error = new Error(message);
+  error.fieldName = name;
+  return error;
+}
+
+function clearFieldError(el) {
+  if (!el || typeof el.removeAttribute !== "function") return;
+  el.removeAttribute("aria-invalid");
+  const errorId = el.dataset?.inlineErrorId;
+  if (errorId) {
+    document.getElementById(errorId)?.remove();
+    const prev = el.dataset.prevDescribedby || "";
+    if (prev) el.setAttribute("aria-describedby", prev);
+    else el.removeAttribute("aria-describedby");
+    delete el.dataset.inlineErrorId;
+    delete el.dataset.prevDescribedby;
+  }
+}
+
+function clearFieldErrors() {
+  form?.querySelectorAll("[aria-invalid='true']").forEach(clearFieldError);
+  form?.querySelectorAll(".submission-field-error").forEach(node => node.remove());
+}
+
+function markFieldError(name, message) {
+  if (!name || !form) return;
+  const field = form.elements.namedItem(name);
+  if (!field || typeof field.setAttribute !== "function") return;
+  clearFieldError(field);
+  field.setAttribute("aria-invalid", "true");
+  if (message) {
+    const errorId = `submission-error-${name.replace(/[^a-z0-9_-]/gi, "")}`;
+    const note = document.createElement("span");
+    note.id = errorId;
+    note.className = "submission-field-error";
+    note.setAttribute("role", "alert");
+    note.textContent = message;
+    const prev = field.getAttribute("aria-describedby") || "";
+    field.dataset.prevDescribedby = prev;
+    field.dataset.inlineErrorId = errorId;
+    field.setAttribute("aria-describedby", prev ? `${prev} ${errorId}` : errorId);
+    const container = field.closest(".submission-field, .submission-check") || field.parentElement;
+    container?.append(note);
+  }
+  field.focus?.();
+}
+
+function validateUrl(value, label, fieldName) {
   if (!value) return null;
   try {
     const url = new URL(value);
     if (!["http:", "https:"].includes(url.protocol)) throw new Error();
     return url.toString();
   } catch {
-    throw new Error(`${label} precisa ser um link válido começando com http:// ou https://.`);
+    throw fieldError(fieldName, `${label} precisa ser um link válido começando com http:// ou https://.`);
   }
 }
 
@@ -145,15 +194,18 @@ function validateCommon(formData) {
     throw new Error("Não foi possível enviar este cadastro.");
   }
   if (formData.get("consent") !== "on") {
-    throw new Error("Confirme a declaração de veracidade antes de enviar.");
+    throw fieldError("consent", "Confirme a declaração de veracidade antes de enviar.");
   }
-  const submitterName = getValue(formData, "submitter_name");
+  const submitterName = getValue(formData, "submitter_name") || getValue(formData, "responsavel_nome");
   const submitterEmail = getValue(formData, "submitter_email");
+  const nameTarget = form?.elements?.namedItem("responsavel_nome") && form?.dataset?.commercialForm === "true"
+    ? "responsavel_nome"
+    : "submitter_name";
   if (!submitterName || submitterName.length < 3) {
-    throw new Error("Informe seu nome para que a equipe possa revisar o cadastro.");
+    throw fieldError(nameTarget, "Informe seu nome para que a equipe possa revisar o cadastro.");
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(submitterEmail)) {
-    throw new Error("Informe um e-mail válido.");
+    throw fieldError("submitter_email", "Informe um e-mail válido.");
   }
 }
 
@@ -162,9 +214,9 @@ function buildEventPayload(formData) {
   const titulo = getValue(formData, "titulo");
   const descricao = getValue(formData, "descricao");
   const dataInicio = getValue(formData, "data_inicio");
-  if (!titulo || titulo.length < 3) throw new Error("Informe o nome do evento.");
-  if (!descricao || descricao.length < 20) throw new Error("Descreva o evento com pelo menos 20 caracteres.");
-  if (!dataInicio) throw new Error("Informe a data de início do evento.");
+  if (!titulo || titulo.length < 3) throw fieldError("titulo", "Informe o nome do evento.");
+  if (!descricao || descricao.length < 20) throw fieldError("descricao", `Descreva o evento com pelo menos 20 caracteres (atual: ${descricao.length}).`);
+  if (!dataInicio) throw fieldError("data_inicio", "Informe a data de início do evento.");
   const category = getSelectedCategory();
   return {
     titulo,
@@ -177,7 +229,7 @@ function buildEventPayload(formData) {
     organizador: nullable(formData.get("organizador")),
     whatsapp: nullable(formData.get("whatsapp")),
     telefone: nullable(formData.get("telefone")),
-    site: validateUrl(nullable(formData.get("site")), "Site do evento"),
+    site: validateUrl(nullable(formData.get("site")), "Site do evento", "site"),
     instagram: nullable(formData.get("instagram")),
     categoria_id: category.categoria_id,
     categoria_nome: category.categoria_nome,
@@ -187,38 +239,132 @@ function buildEventPayload(formData) {
     status: "pending",
     terms_version: TERMS_VERSION,
     terms_accepted_at: new Date().toISOString(),
-    submitted_payload: { form: "event", version: 1, media_upload: false }
+    submitted_payload: {
+      form: "event",
+      version: 2,
+      media_upload: false,
+      source: nullable(form?.dataset.source) || "cadastrar-evento"
+    }
   };
 }
 
 function buildBusinessPayload(formData) {
   validateCommon(formData);
+  const isCommercial = form?.dataset.commercialForm === "true";
   const nome = getValue(formData, "nome");
   const descricao = getValue(formData, "descricao");
-  if (!nome || nome.length < 3) throw new Error("Informe o nome da empresa.");
-  if (!descricao || descricao.length < 20) throw new Error("Descreva a empresa com pelo menos 20 caracteres.");
+  const whatsapp = nullable(formData.get("whatsapp"));
+  if (!nome || nome.length < 3) throw fieldError("nome", "Informe o nome da empresa.");
+  if (isCommercial) {
+    const digits = String(whatsapp || "").replace(/\D/g, "");
+    if (digits.length < 10) throw fieldError("whatsapp", "Informe um WhatsApp com DDD para retorno da equipe.");
+  }
+  if (!descricao || descricao.length < 20) throw fieldError("descricao", `Descreva a empresa com pelo menos 20 caracteres (atual: ${descricao.length}).`);
+
+  const planSelect = form?.elements?.namedItem("commercial_plan");
+  const planId = isCommercial ? nullable(formData.get("commercial_plan")) : null;
+  if (isCommercial && !planId) throw fieldError("commercial_plan", "Escolha o plano desejado.");
+  const planLabel = isCommercial && planSelect?.selectedOptions?.[0]
+    ? normalizeText(planSelect.selectedOptions[0].textContent || planId)
+    : null;
+  const logoUrl = isCommercial ? validateUrl(nullable(formData.get("logo_url")), "Link da logo", "logo_url") : null;
+  const fotosLinks = isCommercial ? nullable(formData.get("fotos_links")) : null;
   const category = getSelectedCategory();
+  const submitterName = getValue(formData, "submitter_name") || getValue(formData, "responsavel_nome");
+  const submitterPhone = nullable(formData.get("submitter_phone")) || whatsapp;
+
   return {
     nome,
     descricao,
     categoria_id: category.categoria_id,
     categoria_nome: category.categoria_nome,
-    whatsapp: nullable(formData.get("whatsapp")),
+    whatsapp,
     telefone: nullable(formData.get("telefone")),
     instagram: nullable(formData.get("instagram")),
     facebook: nullable(formData.get("facebook")),
-    site: validateUrl(nullable(formData.get("site")), "Site da empresa"),
+    site: validateUrl(nullable(formData.get("site")), "Site da empresa", "site"),
     endereco: nullable(formData.get("endereco")),
     horario: nullable(formData.get("horario")),
     responsavel_nome: nullable(formData.get("responsavel_nome")),
-    submitter_name: getValue(formData, "submitter_name"),
+    submitter_name: submitterName,
     submitter_email: getValue(formData, "submitter_email"),
-    submitter_phone: nullable(formData.get("submitter_phone")),
+    submitter_phone: submitterPhone,
     status: "pending",
     terms_version: TERMS_VERSION,
     terms_accepted_at: new Date().toISOString(),
-    submitted_payload: { form: "business", version: 1, media_upload: false }
+    submitted_payload: {
+      form: isCommercial ? "commercial" : "business",
+      version: 2,
+      media_upload: false,
+      source: nullable(form?.dataset.source) || (isCommercial ? "divulgue" : "cadastrar-empresa"),
+      ...(isCommercial ? {
+        commercial_form: true,
+        plan_id: planId,
+        plan_label: planLabel,
+        logo_url: logoUrl,
+        fotos_links: fotosLinks
+      } : {})
+    }
   };
+}
+
+function setupDescriptionCounter() {
+  const textarea = form?.querySelector('textarea[name="descricao"]');
+  if (!textarea) return;
+  const min = Number(textarea.getAttribute("minlength")) || 20;
+  const counter = document.createElement("small");
+  counter.className = "submission-char-counter";
+  counter.id = "descricao-counter";
+  const update = () => {
+    const len = normalizeText(textarea.value).length;
+    if (len === 0) {
+      counter.textContent = `Mínimo de ${min} caracteres.`;
+      counter.classList.remove("is-ready");
+    } else if (len < min) {
+      counter.textContent = `${len} de ${min} caracteres mínimos (faltam ${min - len}).`;
+      counter.classList.remove("is-ready");
+    } else {
+      counter.textContent = `${len} caracteres · descrição pronta.`;
+      counter.classList.add("is-ready");
+    }
+  };
+  textarea.after(counter);
+  textarea.setAttribute("aria-describedby", counter.id);
+  textarea.addEventListener("input", update);
+  update();
+}
+
+function saveDraft() {
+  if (!form) return;
+  try {
+    const data = {};
+    for (const el of form.elements) {
+      if (!el.name || el.type === "hidden" || el.type === "checkbox" || el.name === "website") continue;
+      if (el.value) data[el.name] = el.value;
+    }
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function restoreDraft() {
+  if (!form) return;
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== "object") return;
+    for (const [key, value] of Object.entries(data)) {
+      const field = form.elements.namedItem(key);
+      if (field && typeof field.value === "string" && !field.value && typeof value === "string") {
+        field.value = value;
+      }
+    }
+    form.querySelector('textarea[name="descricao"]')?.dispatchEvent(new Event("input"));
+  } catch {}
+}
+
+function clearDraft() {
+  try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
 }
 
 async function loadCategories() {
@@ -239,6 +385,12 @@ async function loadCategories() {
     .map((category) => `<option value="${category.id}" data-nome="${category.nome}">${category.nome}</option>`)
     .join("");
   categorySelect.insertAdjacentHTML("beforeend", options);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+    if (saved?.categoria_id && categorySelect.querySelector(`option[value="${CSS.escape(saved.categoria_id)}"]`)) {
+      categorySelect.value = saved.categoria_id;
+    }
+  } catch {}
 }
 
 async function handleSubmit(event) {
@@ -249,6 +401,7 @@ async function handleSubmit(event) {
     return;
   }
   const button = form.querySelector("button[type='submit']");
+  clearFieldErrors();
   try {
     assertRateLimit();
     button.disabled = true;
@@ -267,10 +420,18 @@ async function handleSubmit(event) {
       throw new Error(data.message || "Não foi possível enviar agora. Tente novamente em instantes.");
     }
     recordSubmissionAttempt();
+    clearDraft();
     document.dispatchEvent(new CustomEvent("public-submission:success", { detail: { type, payload } }));
     form.reset();
-    setResult("success", data.message || "Cadastro enviado para análise. A equipe vai revisar as informações antes da publicação.");
+    form.querySelector('textarea[name="descricao"]')?.dispatchEvent(new Event("input"));
+    const customSuccess = form.dataset.successMessage;
+    const planLabel = payload?.submitted_payload?.plan_label;
+    const message = customSuccess
+      ? (planLabel ? `${customSuccess} Plano selecionado: ${planLabel}.` : customSuccess)
+      : (data.message || "Cadastro enviado para análise. A equipe vai revisar as informações antes da publicação.");
+    setResult("success", message);
   } catch (error) {
+    markFieldError(error?.fieldName, error?.message);
     setResult("error", error?.message || "Não foi possível enviar agora. Tente novamente em instantes.");
   } finally {
     button.disabled = false;
@@ -278,5 +439,12 @@ async function handleSubmit(event) {
   }
 }
 
+setupDescriptionCounter();
+restoreDraft();
 loadCategories();
+form?.addEventListener("input", event => {
+  if (event.target?.getAttribute?.("aria-invalid") === "true") clearFieldError(event.target);
+  saveDraft();
+});
+form?.addEventListener("change", saveDraft);
 form?.addEventListener("submit", handleSubmit);

@@ -96,6 +96,7 @@ function partnerSet(partners, repeats = 1, hidden = false) {
   set.className = "viva-partner-set";
   if (hidden) set.setAttribute("aria-hidden", "true");
   set.innerHTML = Array.from({ length: repeats }, () => partners.map(partnerCard).join("")).join("");
+  set.querySelectorAll("a .viva-verified[tabindex]").forEach(badge => badge.removeAttribute("tabindex"));
   const cards = [...set.querySelectorAll(".viva-partner-card")];
   cards.forEach((card, index) => {
     if (hidden || index >= partners.length) {
@@ -253,7 +254,6 @@ function setupRevealMotion() {
   if (prefersReducedMotion() || !("IntersectionObserver" in window)) return;
   document.documentElement.classList.add("motion-ready");
   const targets = [
-    ".viva-proof span",
     ".viva-section-head",
     ".viva-section-heading",
     ".viva-path",
@@ -265,9 +265,13 @@ function setupRevealMotion() {
     ".viva-partner-card"
   ].join(",");
   const elements = [...document.querySelectorAll(targets)];
+  const foldLimit = window.innerHeight * 0.98;
   elements.forEach((element, index) => {
     element.classList.add("motion-reveal");
     element.style.setProperty("--reveal-delay", `${Math.min(index % 4, 3) * 70}ms`);
+    if (element.getBoundingClientRect().top < foldLimit) {
+      element.classList.add("is-visible");
+    }
   });
   const observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
@@ -275,8 +279,10 @@ function setupRevealMotion() {
       entry.target.classList.add("is-visible");
       observer.unobserve(entry.target);
     });
-  }, { threshold: 0.14, rootMargin: "0px 0px -8% 0px" });
-  elements.forEach(element => observer.observe(element));
+  }, { threshold: 0.05, rootMargin: "0px 0px -2% 0px" });
+  elements.forEach(element => {
+    if (!element.classList.contains("is-visible")) observer.observe(element);
+  });
 }
 
 async function init() {

@@ -40,7 +40,9 @@ function previewUrl(item) {
 
 function card(item) {
   const meta = [item.typeLabel, item.category, dateLabel(item.date)].filter(Boolean).join(" · ");
-  return `<a class="search-result" href="${esc(previewUrl(item))}"><span class="search-result-media">${item.image ? `<img src="${esc(item.image)}" alt="" width="260" height="210" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/compartilhamento-logo.png';this.classList.add('is-fallback')">` : esc(item.typeLabel)}</span><span class="search-result-copy"><span class="search-result-kind">${esc(meta)}</span><h3>${verifiedName(esc(item.title), item.type === "guia" && item.verificado)}</h3>${item.description ? `<span class="search-result-description">${esc(item.description)}</span>` : ""}</span><span class="search-result-arrow">→</span></a>`;
+  const href = location.pathname.startsWith("/preview/") ? previewUrl(item) : (item.url || "/");
+  const isLogoLike = item.type === "pagina" || /logo|compartilhamento|simbolo|assinatura|viva-origem/i.test(item.image || "");
+  return `<a class="search-result" href="${esc(href)}"><span class="search-result-media${isLogoLike ? " is-contain" : ""}">${item.image ? `<img src="${esc(item.image)}" class="${isLogoLike ? "is-contain" : ""}" alt="" width="260" height="210" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/compartilhamento-logo.png';this.classList.add('is-fallback')">` : esc(item.typeLabel)}</span><span class="search-result-copy"><span class="search-result-kind">${esc(meta)}</span><h3>${verifiedName(esc(item.title), item.type === "guia" && item.verificado)}</h3>${item.description ? `<span class="search-result-description">${esc(item.description)}</span>` : ""}</span><span class="search-result-arrow">→</span></a>`;
 }
 
 function filtered() { return selectedType ? allResults.filter(item => item.type === selectedType) : allResults; }
@@ -73,8 +75,20 @@ async function runSearch(query, updateUrl = true) {
   count.textContent = "Buscando em todo o portal…";
   results.setAttribute("aria-busy", "true");
   results.innerHTML = '<div class="search-empty"><p>Consultando o Eu Amo Urânia…</p></div>';
-  try { allResults = await searchPortal(currentQuery, { limit: 500 }); renderFilters(); render(); }
-  catch (error) { console.error("Busca:", error); filters.innerHTML = ""; count.textContent = ""; results.innerHTML = '<div class="search-empty"><h3>Busca temporariamente indisponível.</h3><p>Tente novamente em alguns instantes.</p></div>'; }
+  try {
+    allResults = await searchPortal(currentQuery, { limit: 500 });
+    intro.textContent = allResults.length
+      ? "Filtre por seção ou refine sua busca para encontrar mais rápido."
+      : "Nenhum conteúdo encontrado para este termo. Tente outra palavra ou navegue pelas seções do portal.";
+    renderFilters();
+    render();
+  }
+  catch (error) {
+    console.error("Busca:", error);
+    intro.textContent = "Não foi possível concluir a busca agora.";
+    filters.innerHTML = ""; count.textContent = "";
+    results.innerHTML = '<div class="search-empty"><h3>Busca temporariamente indisponível.</h3><p>Tente novamente em alguns instantes.</p></div>';
+  }
   finally { results.removeAttribute("aria-busy"); }
 }
 
@@ -88,8 +102,9 @@ function setupChrome() {
   trigger?.addEventListener("click", () => { menu?.classList.remove("is-open"); toggle?.setAttribute("aria-expanded", "false"); header?.classList.add("search-open"); trigger.setAttribute("aria-expanded", "true"); setTimeout(() => headerInput?.focus(), 180); });
   toggle?.addEventListener("click", () => { close(); const open = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(open)); menu?.classList.toggle("is-open", open); });
   header?.querySelector(".header-search-close")?.addEventListener("click", close);
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && header?.classList.contains("search-open")) close(); });
   document.getElementById("year").textContent = new Date().getFullYear();
-  getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]").forEach(link => { link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html"; })).catch(() => {});
+  getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link => { link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app"; })).catch(() => {});
 }
 
 setupChrome();

@@ -1,6 +1,6 @@
 :root {
   --landing-ink: #111214;
-  --landing-muted: #676b72;
+  --landing-muted: #565a61;
   --landing-soft: #f5f5f7;
   --landing-paper: #ffffff;
   --landing-line: rgba(17, 18, 20, .09);
@@ -22,6 +22,7 @@ body.viva-landing {
     radial-gradient(circle at 8% 8%, rgba(255, 137, 0, .095), transparent 27rem),
     linear-gradient(180deg, #fafafa 0%, #fff 23%, #f5f5f7 100%);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -29,7 +30,9 @@ body.viva-landing {
 .viva-landing * { box-sizing: border-box; }
 .viva-landing a { color: inherit; }
 .viva-landing [hidden] { display: none !important; }
-.viva-landing img { max-width: 100%; }
+.viva-landing img { display: block; max-width: 100%; }
+.viva-landing :focus-visible { outline: 2.5px solid var(--landing-ink); outline-offset: 3px; }
+.viva-landing .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .viva-landing .skip-link {
   position: fixed;
@@ -114,6 +117,31 @@ body.viva-landing {
   background: rgba(17, 18, 20, .045);
 }
 
+.viva-header-actions {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.viva-portal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 .7rem;
+  border-radius: 12px;
+  color: #4b4e54;
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color .18s ease, background .18s ease;
+}
+
+.viva-portal-link:hover {
+  color: #111214;
+  background: rgba(17, 18, 20, .05);
+}
+
 .viva-header-cta {
   justify-self: end;
   padding: .7rem 1rem;
@@ -168,7 +196,7 @@ body.viva-landing {
 
 .viva-eyebrow {
   margin: 0 0 .9rem;
-  color: #6d7076;
+  color: #565a61;
   font-size: .72rem;
   font-weight: 750;
   letter-spacing: .16em;
@@ -184,7 +212,7 @@ body.viva-landing {
   margin: 0;
   color: var(--landing-ink);
   font-weight: 750;
-  letter-spacing: -.072em;
+  letter-spacing: -.045em;
 }
 
 .viva-hero h1 {
@@ -244,7 +272,7 @@ body.viva-landing {
 
 .viva-button-primary svg { width: 23px; height: 23px; }
 .viva-button-primary span { display: grid; text-align: left; }
-.viva-button-primary small { font-size: .62rem; font-weight: 500; line-height: 1; opacity: .72; }
+.viva-button-primary small { font-size: .75rem; font-weight: 500; line-height: 1.1; opacity: .88; }
 .viva-button-primary strong { margin-top: .16rem; font-size: .95rem; line-height: 1; }
 
 .viva-button-secondary {
@@ -261,7 +289,7 @@ body.viva-landing {
 
 .viva-availability {
   margin: .95rem 0 0;
-  color: #777a80;
+  color: #595d64;
   font-size: .78rem;
   font-weight: 600;
 }
@@ -335,7 +363,7 @@ body.viva-landing {
 }
 
 .viva-hero-note strong { font-size: .8rem; letter-spacing: -.02em; }
-.viva-hero-note span { margin-top: .2rem; color: #72757b; font-size: .68rem; }
+.viva-hero-note span { margin-top: .2rem; color: #595d64; font-size: .76rem; }
 .viva-note-top { top: 20%; left: -4%; }
 .viva-note-bottom { right: -8%; bottom: 19%; }
 
@@ -410,7 +438,7 @@ body.viva-landing {
 }
 
 .viva-path-number {
-  color: #a1a3a8;
+  color: #595d64;
   font-size: .72rem;
   font-weight: 700;
   letter-spacing: .1em;
@@ -418,7 +446,7 @@ body.viva-landing {
 
 .viva-path h3 { margin: 0; font-size: 1.45rem; letter-spacing: -.04em; }
 .viva-path p { margin: .45rem 0 .7rem; color: #66696f; line-height: 1.55; }
-.viva-path small { color: #96999e; font-size: .72rem; font-weight: 650; letter-spacing: .03em; }
+.viva-path small { color: #595d64; font-size: .78rem; font-weight: 650; letter-spacing: .02em; }
 
 .viva-product {
   position: relative;
@@ -450,7 +478,7 @@ body.viva-landing {
 
 .viva-screen-card figcaption { display: grid; gap: .25rem; margin-top: 1.2rem; }
 .viva-screen-card figcaption strong { font-size: 1.1rem; letter-spacing: -.03em; }
-.viva-screen-card figcaption span { color: #74777d; font-size: .84rem; }
+.viva-screen-card figcaption span { color: #565a61; font-size: .84rem; }
 
 .viva-everyday {
   display: grid;
@@ -481,7 +509,7 @@ body.viva-landing {
 }
 
 .viva-capabilities h3 { margin: 0; font-size: 1rem; letter-spacing: -.025em; }
-.viva-capabilities p { margin: .25rem 0 0; color: #777a80; font-size: .86rem; line-height: 1.45; }
+.viva-capabilities p { margin: .25rem 0 0; color: #595d64; font-size: .9rem; line-height: 1.48; }
 
 .viva-smart {
   position: relative;
@@ -577,9 +605,9 @@ body.viva-landing {
 
 .viva-store-button svg { width: 23px; height: 23px; }
 .viva-store-button span { display: grid; text-align: left; }
-.viva-store-button small { font-size: .6rem; line-height: 1; opacity: .68; }
+.viva-store-button small { font-size: .75rem; line-height: 1.1; opacity: .88; }
 .viva-store-button strong { margin-top: .15rem; font-size: .88rem; line-height: 1; }
-.viva-store-disabled { color: #6f7278 !important; background: #e9e9eb; cursor: default; box-shadow: inset 0 0 0 1px rgba(17, 18, 20, .05); }
+.viva-store-disabled { color: #565a61 !important; background: #e9e9eb; cursor: default; box-shadow: inset 0 0 0 1px rgba(17, 18, 20, .05); }
 .viva-store-disabled:hover { transform: none; }
 
 .viva-partners { padding-bottom: clamp(4.5rem, 9vw, 8rem); }
@@ -680,7 +708,7 @@ body.viva-landing {
 .viva-partner-logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .viva-partner-body { display: grid; min-width: 0; gap: .2rem; padding: 0 .2rem .25rem; text-align: center; }
 .viva-partner-body strong { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
-.viva-partner-body small { color: #85888e; font-size: .66rem; }
+.viva-partner-body small { color: #595d64; font-size: .75rem; }
 
 .viva-partner-skeleton {
   min-height: 190px;
@@ -694,7 +722,7 @@ body.viva-landing {
 .viva-partner-track .partners-empty {
   margin: 0;
   padding: 2rem;
-  color: #777a80;
+  color: #595d64;
   text-align: center;
 }
 
@@ -717,7 +745,7 @@ body.viva-landing {
   font-size: clamp(2.35rem, 4.7vw, 4.65rem);
   font-weight: 750;
   line-height: .96;
-  letter-spacing: -.072em;
+  letter-spacing: -.045em;
 }
 
 .viva-partner-invite-action { display: grid; justify-items: start; gap: 1.25rem; }
@@ -760,19 +788,23 @@ body.viva-landing {
 .viva-footer-brand img { width: 40px; height: 34px; }
 .viva-footer-brand span { display: grid; gap: .12rem; }
 .viva-footer-brand strong { font-size: .88rem; letter-spacing: -.025em; }
-.viva-footer-brand small { color: #898c91; font-size: .66rem; }
-.viva-footer nav { display: flex; gap: 1rem; }
-.viva-footer nav a { color: #66696f; font-size: .74rem; text-decoration: none; }
-.viva-footer > p { margin: 0; color: #929499; font-size: .7rem; }
+.viva-footer-brand small { color: #595d64; font-size: .75rem; }
+.viva-footer nav { display: flex; gap: .6rem; }
+.viva-footer nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; color: #4e5259; font-size: .82rem; text-decoration: none; }
+.viva-footer > p { margin: 0; color: #595d64; font-size: .78rem; }
 
 .motion-ready .motion-reveal {
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity .72s cubic-bezier(.2, .7, .2, 1), transform .72s cubic-bezier(.2, .7, .2, 1);
+  opacity: 1;
+  transform: translateY(16px);
+  transition: transform .68s cubic-bezier(.2, .7, .2, 1);
   transition-delay: var(--reveal-delay, 0ms);
 }
 
-.motion-ready .motion-reveal.is-visible { opacity: 1; transform: translateY(0); }
+.motion-ready .motion-reveal.is-visible { transform: translateY(0); }
+
+@media print {
+  .motion-ready .motion-reveal { opacity: 1 !important; transform: none !important; }
+}
 
 @keyframes viva-skeleton { to { background-position: -220% 0; } }
 @keyframes viva-partner-marquee { to { transform: translate3d(-50%, 0, 0); } }
@@ -799,6 +831,7 @@ body.viva-landing {
 @media (max-width: 780px) {
   .viva-header { grid-template-columns: 1fr auto; top: 8px; width: calc(100% - 16px); margin-top: 8px; }
   .viva-nav { display: none; }
+  .viva-portal-link { display: inline-flex; }
   .viva-brand img { width: 35px; height: 30px; }
   .viva-header-cta { padding: .66rem .85rem; }
   .viva-hero { grid-template-columns: 1fr; min-height: 0; padding-top: 4.8rem; text-align: center; }
@@ -855,7 +888,7 @@ body.viva-landing {
   .viva-hero-note { min-width: 0; max-width: 158px; padding: .7rem .78rem; border-radius: 15px; text-align: left; }
   .viva-note-top { top: 25%; left: 0; }
   .viva-note-bottom { right: 0; bottom: 15%; }
-  .viva-proof span { padding: 1rem .45rem; font-size: .62rem; line-height: 1.4; }
+  .viva-proof span { padding: 1rem .45rem; font-size: .75rem; line-height: 1.4; }
   .viva-section { padding-block: 3.7rem; }
   .viva-section-heading h2, .viva-everyday h2, .viva-smart h2, .viva-partners h2 { font-size: clamp(2.45rem, 13vw, 3.6rem); }
   .viva-product .viva-section-heading h2 { font-size: clamp(2.3rem, 11.5vw, 2.8rem); }
