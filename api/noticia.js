@@ -1,4 +1,21 @@
 const { verifiedName } = require("../lib/viva-verified.js");
+const {
+  ROBOTS_LARGE_IMAGE,
+  resolveOfficialLogo,
+  buildNewsMediaOrganization,
+  normalizeAuthorDisplay,
+  buildAuthorSchema,
+  buildNewsTitle,
+  buildHeadline,
+  countWords,
+  effectiveDateModified,
+  normalizeGuideName,
+  buildGuideTitle,
+  mapGuideSchemaType,
+  normalizeHttpUrl,
+  normalizeSocialUrls,
+  collectGalleryImages
+} = require("../lib/seo-helpers.js");
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_m02B2sC8Ddh4fCtnvsGePg_TqwUanoM";
 const { useSite2026Response } = require("../lib/site-2026-response.js");
@@ -249,16 +266,25 @@ async function renderGuia(req, res, slug) {
 
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN);
   const siteName = config.nome_site || "Eu Amo Urânia";
-  const logo = absolute(config.seo_logo || config.logo_principal, domain);
+  const logoObj = resolveOfficialLogo(config, domain);
+  const logo = logoObj.url;
   const favicon = absolute(DEFAULT_FAVICON, domain);
+  const itemName = normalizeGuideName(item.nome);
   const canonical = `${domain}/guia/${encodeURIComponent(item.slug)}`;
-  const description = (item.seo_descricao || item.descricao || `${item.nome} no Guia Eu Amo Urânia.`).slice(0, 160);
+  const description = (item.seo_descricao || item.descricao || `${itemName} no Guia Comercial de Urânia - SP.`).slice(0, 160);
   const rawGuideImage = absolute(item.imagem_url || config.imagem_padrao_guia || config.imagem_compartilhamento, domain);
   const image = storageImage(rawGuideImage, { width: 1200, quality: 82, resize: "contain" });
   const guideCardImage = storageImage(rawGuideImage, { width: 850, height: 700, quality: 80 });
-  const title = `${item.nome} | Guia Eu Amo Urânia`;
+  const title = buildGuideTitle({ ...item, nome: itemName }, siteName);
   const categorySlug = item.categoria_nome ? slugify(item.categoria_nome) : "";
   const openingHoursSpecification = guideOpeningHoursSpec(item.opening_hours);
+  const schemaType = mapGuideSchemaType({ ...item, nome: itemName });
+  const sameAs = normalizeSocialUrls(item);
+  const hasMap = normalizeHttpUrl(item.mapa_url) || undefined;
+  const galleryImages = collectGalleryImages(item, image, domain, src => storageImage(src, { width: 1200, quality: 82, resize: "contain" }));
+  const awardLabels = awards
+    .filter(entry => entry?.isWinner)
+    .map(entry => `${entry.editionName} — Vencedor em ${entry.categoryName}`);
   const breadcrumbItems = [
     { "@type": "ListItem", position: 1, name: "Início", item: `${domain}/` },
     { "@type": "ListItem", position: 2, name: "Guia", item: `${domain}/guia.html` }
@@ -274,18 +300,18 @@ async function renderGuia(req, res, slug) {
   breadcrumbItems.push({
     "@type": "ListItem",
     position: breadcrumbItems.length + 1,
-    name: item.nome,
+    name: itemName,
     item: canonical
   });
   const structured = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "LocalBusiness",
+        "@type": schemaType,
         "@id": `${canonical}#localbusiness`,
-        name: item.nome,
+        name: itemName,
         description,
-        image,
+        image: galleryImages.length > 1 ? galleryImages : image,
         url: canonical,
         telephone: item.whatsapp || item.telefone || undefined,
         address: {
@@ -293,11 +319,18 @@ async function renderGuia(req, res, slug) {
           ...(item.endereco ? { streetAddress: item.endereco } : {}),
           addressLocality: "Urânia",
           addressRegion: "SP",
+          postalCode: "15760-000",
           addressCountry: "BR"
         },
+        ...(hasMap ? { hasMap } : {}),
         ...(openingHoursSpecification.length ? { openingHoursSpecification } : {}),
-        sameAs: [item.instagram, item.facebook, item.site].filter(Boolean),
-        areaServed: "Urânia, SP",
+        ...(awardLabels.length ? { award: awardLabels } : {}),
+        ...(sameAs ? { sameAs } : {}),
+        areaServed: {
+          "@type": "City",
+          "@id": `${domain}/urania/#place`,
+          name: "Urânia"
+        },
         inLanguage: "pt-BR"
       },
       {
@@ -307,13 +340,13 @@ async function renderGuia(req, res, slug) {
       }
     ]
   }).replace(/</g, "\\u003c");
-  const initialGuide = safeJson(publicDetail(item, "guia"));
+  const initialGuide = safeJson(publicDetail({ ...item, nome: itemName }, "guia"));
   const categoryBadge = item.categoria_nome ? `<a href="/guia/categoria/${esc(slugify(item.categoria_nome))}">${esc(item.categoria_nome)}</a>` : "<span>Comércio local</span>";
-  const serverContent = `<article class="guide-business" data-guide-id="${esc(item.id)}"><a class="guide-business-back" href="/guia.html"><span aria-hidden="true">←</span> Voltar ao Guia</a><section class="guide-business-hero"><div class="guide-business-media"><img src="${esc(guideCardImage)}" alt="${esc(item.nome)}" width="850" height="700" decoding="async" fetchpriority="high"></div><div class="guide-business-intro"><div class="guide-business-badges">${categoryBadge}${item.recomendado ? "<strong>★ Recomendado</strong>" : ""}</div><p class="eyebrow">Guia comercial de Urânia</p><h1>${verifiedName(esc(item.nome), item.verificado)}</h1><p class="guide-business-summary">${esc(item.descricao || description)}</p></div></section></article>`;
+  const serverContent = `<article class="guide-business" data-guide-id="${esc(item.id)}"><a class="guide-business-back" href="/guia.html"><span aria-hidden="true">←</span> Voltar ao Guia</a><section class="guide-business-hero"><div class="guide-business-media"><img src="${esc(guideCardImage)}" alt="${esc(itemName)}" width="850" height="700" decoding="async" fetchpriority="high"></div><div class="guide-business-intro"><div class="guide-business-badges">${categoryBadge}${item.recomendado ? "<strong>★ Recomendado</strong>" : ""}</div><p class="eyebrow">Guia comercial de Urânia</p><h1>${verifiedName(esc(itemName), item.verificado)}</h1><p class="guide-business-summary">${esc(item.descricao || description)}</p></div></section></article>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="business.business"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#0b4f6c"><script id="guide-structured-data" type="application/ld+json">${structured}</script><script id="initial-guide-data" type="application/json">${initialGuide}</script><script id="initial-guide-awards-data" type="application/json">${initialGuideAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="stylesheet" href="/assets/css/guia-details-page.css"><link rel="stylesheet" href="/assets/css/viva-verified.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page guide-detail-page"><a class="skip-link" href="#guia-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "guia" })}<main id="guia-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/guia-details-page.js"></script></body></html>`);
+  res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${ROBOTS_LARGE_IMAGE}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="business.business"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(itemName)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(itemName)}"><meta name="theme-color" content="#fbfaf8"><script id="guide-structured-data" type="application/ld+json">${structured}</script><script id="initial-guide-data" type="application/json">${initialGuide}</script><script id="initial-guide-awards-data" type="application/json">${initialGuideAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="stylesheet" href="/assets/css/guia-details-page.css"><link rel="stylesheet" href="/assets/css/viva-verified.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page guide-detail-page"><a class="skip-link" href="#guia-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "guia" })}<main id="guia-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/guia-details-page.js"></script></body></html>`);
 }
 
 async function fetchAllGuidePublished() {
@@ -356,20 +389,23 @@ async function renderGuiaCategoria(req, res, slug) {
 
   const categoryName = category.nome;
   const items = guide.filter(item =>
-    (category.id && item.categoria_id === category.id)
-    || slugify(item.categoria_nome) === slugify(categoryName)
-    || slugify(item.categoria_nome) === slug
+    String(item.slug || "").trim().toLowerCase() !== "eu-amo-urania-teste" && (
+      (category.id && item.categoria_id === category.id)
+      || slugify(item.categoria_nome) === slugify(categoryName)
+      || slugify(item.categoria_nome) === slug
+    )
   );
   if (!items.length) return res.status(404).send("Categoria sem empresas publicadas");
 
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN);
   const siteName = config.nome_site || "Eu Amo Urânia";
-  const logo = absolute(config.seo_logo || config.logo_principal, domain);
+  const logo = resolveOfficialLogo(config, domain).url;
   const favicon = absolute(DEFAULT_FAVICON, domain);
   const canonical = `${domain}/guia/categoria/${encodeURIComponent(slug)}`;
-  const title = `${categoryName} em Urânia | Guia Eu Amo Urânia`;
-  const topDescription = items.find(item => item.descricao)?.descricao || "";
-  const description = `Encontre ${categoryName.toLowerCase()} em Urânia no Guia Eu Amo Urânia. Veja empresas, contatos, endereços e informações úteis da cidade.`.slice(0, 160);
+  const title = `${categoryName} em Urânia - SP: Empresas e Contatos | Guia Eu Amo Urânia`;
+  const topNames = items.slice(0, 3).map(item => normalizeGuideName(item.nome)).filter(Boolean).join(", ");
+  const description = `${items.length} opções de ${categoryName.toLowerCase()} em Urânia - SP${topNames ? ` (${topNames} e mais)` : ""}. Veja WhatsApp, endereços e horários no Guia Eu Amo Urânia.`.slice(0, 160);
+  const heroIntro = `Confira ${items.length} ${items.length === 1 ? "estabelecimento publicado" : "estabelecimentos publicados"} em ${categoryName} na cidade de Urânia - SP, com endereço, horários e contato direto pelo WhatsApp.`;
   const image = storageImage(absolute(items.find(item => item.imagem_url)?.imagem_url || config.imagem_padrao_guia || config.imagem_compartilhamento, domain), { width: 1200, quality: 82, resize: "contain" });
   const updatedAt = items.map(item => item.atualizado_em).filter(Boolean).sort().at(-1);
   const categoryLinks = categories
@@ -377,16 +413,17 @@ async function renderGuiaCategoria(req, res, slug) {
     .map(item => `<a href="/guia/categoria/${esc(item.slug)}"${item.slug === slug ? ' aria-current="page"' : ""}>${esc(item.nome)}</a>`)
     .join("");
   const card = item => {
+    const cleanName = normalizeGuideName(item.nome);
     const itemUrl = `/guia/${encodeURIComponent(item.slug || item.id)}`;
     const itemImage = item.imagem_url ? storageImage(absolute(item.imagem_url, domain), { width: 640, height: 360, quality: 76 }) : "";
     return `<article class="guide-category-card" data-guide-id="${esc(item.id)}">
-      <a class="guide-category-media" href="${esc(itemUrl)}" aria-label="Ver detalhes de ${esc(item.nome)}">
-        ${itemImage ? `<img src="${esc(itemImage)}" alt="${esc(item.nome)}" width="640" height="360" loading="lazy" decoding="async">` : `<div class="guide-category-placeholder">${esc(siteName)}</div>`}
+      <a class="guide-category-media" href="${esc(itemUrl)}" aria-label="Ver detalhes de ${esc(cleanName)}">
+        ${itemImage ? `<img src="${esc(itemImage)}" alt="${esc(cleanName)}" width="640" height="360" loading="lazy" decoding="async">` : `<div class="guide-category-placeholder">${esc(siteName)}</div>`}
         ${item.recomendado ? '<span class="guide-category-badge">Recomendado</span>' : ""}
       </a>
       <div class="guide-category-card-body">
         ${guideAwardMeta(item, `<p class="guide-category-label">${esc(item.categoria_nome || categoryName)}</p>`)}
-        <h2><a href="${esc(itemUrl)}">${verifiedName(esc(item.nome), item.verificado)}</a></h2>
+        <h2><a href="${esc(itemUrl)}">${verifiedName(esc(cleanName), item.verificado)}</a></h2>
         ${item.descricao ? `<p>${esc(item.descricao)}</p>` : ""}
         <div class="guide-category-facts">
           ${item.endereco ? `<span>${esc(item.endereco)}</span>` : ""}
@@ -409,7 +446,7 @@ async function renderGuiaCategoria(req, res, slug) {
         name: title,
         description,
         isPartOf: { "@id": `${domain}/#website` },
-        about: { "@type": "Thing", name: categoryName },
+        about: { "@type": "Thing", name: `${categoryName} em Urânia` },
         primaryImageOfPage: { "@type": "ImageObject", url: image },
         inLanguage: "pt-BR"
       },
@@ -422,7 +459,7 @@ async function renderGuiaCategoria(req, res, slug) {
           "@type": "ListItem",
           position: index + 1,
           url: `${domain}/guia/${item.slug || item.id}`,
-          name: item.nome
+          name: normalizeGuideName(item.nome)
         }))
       },
       {
@@ -436,10 +473,12 @@ async function renderGuiaCategoria(req, res, slug) {
       }
     ]
   }).replace(/</g, "\\u003c");
+  const site2026Header = `<header class="site-header"><a class="brand" href="/" aria-label="Eu Amo Urânia — início"><img src="${esc(logo)}" alt="${esc(siteName)}" width="188" height="55"></a><nav class="main-nav" id="menu-principal" aria-label="Navegação principal"><a href="/">Início</a><a href="/news/">Notícias</a><a href="/guia.html" aria-current="page">Guia</a><a href="/turismo.html">Turismo</a><a href="/eventos/">Agenda</a><a href="/urania/">Urânia</a><a href="/melhores-de-urania/">Melhores</a><a class="sr-only" href="/quem-somos.html">Quem somos</a></nav><form class="header-search-form" action="/buscar.html" method="get" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg><label class="sr-only" for="header-search-input">Buscar no Eu Amo Urânia</label><input id="header-search-input" name="q" type="search" placeholder="O que você procura em Urânia?" autocomplete="off" minlength="2" required><button class="header-search-submit" type="submit">Buscar</button><button class="header-search-close" type="button" aria-label="Fechar busca">×</button></form><div class="header-actions"><button class="search-trigger" type="button" aria-label="Pesquisar no Eu Amo Urânia" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg><span>Buscar</span></button><a class="app-shortcut" data-app-download href="/app"><img src="/assets/viva-origem-colorido.svg" alt="" width="22" height="22"><span>Viva Urânia</span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-principal"><i></i><i></i><span class="sr-only">Abrir menu</span></button></div></header>`;
+  const site2026Footer = `<footer class="site-footer"><div class="container footer-main"><div class="footer-brand"><img src="${esc(logo)}" alt="${esc(siteName)}" width="1687" height="369"><p>Feito em Urânia, para Urânia.</p></div><nav class="footer-links" aria-label="Navegação do rodapé"><a href="/news/">Notícias</a><a href="/guia.html">Guia</a><a href="/turismo.html">Turismo</a><a href="/eventos/">Agenda</a><a href="/melhores-de-urania/">Melhores</a><a href="/quem-somos.html">Quem somos</a><a href="/divulgue">Publicidade</a><a href="/app">Viva Urânia</a></nav></div><div class="container footer-bottom"><span>© 2024–<b id="year">${new Date().getFullYear()}</b> ${esc(siteName)}.</span><nav aria-label="Informações legais"><a href="/termos-de-servico.html">Termos de serviço</a><a href="/politica-de-privacidade.html">Privacidade</a></nav></div></footer>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
-  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(categoryName)} em Urânia"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(categoryName)} em Urânia"><meta name="theme-color" content="#0b4f6c"><script type="application/ld+json">${structured}</script><link rel="stylesheet" href="/assets/css/viva-verified.css"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/css/guide-recognition.css"></head><body class="inner-page guide-category-page"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "guia" })}<main id="conteudo"><section class="guide-category-hero"><div class="container guide-category-hero-grid"><div><nav class="guide-category-breadcrumb" aria-label="Caminho"><a href="/index.html">Início</a><span>/</span><a href="/guia.html">Guia</a><span>/</span><strong>${esc(categoryName)}</strong></nav><p class="eyebrow">Guia por categoria</p><h1>${esc(categoryName)} em Urânia</h1><p>${esc(topDescription || description)}</p><div class="guide-category-stats"><span><strong>${items.length}</strong> ${items.length === 1 ? "empresa encontrada" : "empresas encontradas"}</span>${updatedAt ? `<span>Atualizado em ${esc(formatDate(updatedAt))}</span>` : ""}</div></div><aside class="guide-category-card-mini"><span>Compre local</span><strong>Encontre empresas de Urânia em poucos cliques.</strong><a href="/guia.html">Ver Guia completo</a></aside></div></section><section class="guide-category-nav"><div class="container"><a href="/guia.html">Todas</a>${categoryLinks}</div></section><section class="guide-category-content"><div class="container guide-category-content-head"><div><p class="eyebrow">Empresas publicadas</p><h2>${esc(categoryName)}</h2></div><form class="guide-category-search" role="search"><label class="sr-only" for="guide-category-search">Buscar nesta categoria</label><input id="guide-category-search" type="search" placeholder="Buscar em ${esc(categoryName)}..." autocomplete="off"></form></div><div class="container guide-category-grid" id="guide-category-grid">${items.map(card).join("")}</div><p class="container guide-category-empty" id="guide-category-empty" hidden>Nenhuma empresa encontrada com esse termo.</p></section><section class="container guide-category-cta"><div><p class="eyebrow">Faltou alguma empresa?</p><h2>Ajude o Guia a ficar mais completo</h2><p>Se você conhece um comércio ou serviço de Urânia que deveria aparecer aqui, fale com a equipe do Eu Amo Urânia.</p></div><a class="button button-primary" href="https://wa.me/5517976005583" target="_blank" rel="noopener">Enviar sugestão</a></section></main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/guia-categoria-page.js"></script></body></html>`);
+  res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${ROBOTS_LARGE_IMAGE}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(categoryName)} em Urânia"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(categoryName)} em Urânia"><meta name="theme-color" content="#fbfaf8"><script type="application/ld+json">${structured}</script><link rel="stylesheet" href="/preview/home/home-preview.css"><link rel="stylesheet" href="/assets/css/viva-verified.css"><link rel="stylesheet" href="/assets/css/guide-recognition.css"><link rel="stylesheet" href="/assets/css/guide-category-2026.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page site-2026 guide-category-page"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>${site2026Header}<main id="conteudo"><section class="guide-category-hero"><div class="container guide-category-hero-grid"><div><nav class="guide-category-breadcrumb" aria-label="Caminho"><a href="/">Início</a><span>/</span><a href="/guia.html">Guia</a><span>/</span><strong>${esc(categoryName)}</strong></nav><p class="eyebrow">Guia comercial por categoria</p><h1>${esc(categoryName)} em Urânia</h1><p>${esc(heroIntro)}</p><div class="guide-category-stats"><span><strong>${items.length}</strong> ${items.length === 1 ? "empresa encontrada" : "empresas encontradas"}</span>${updatedAt ? `<span>Atualizado em ${esc(formatDate(updatedAt))}</span>` : ""}</div></div><aside class="guide-category-card-mini"><span>Compre local</span><strong>Encontre empresas de Urânia em poucos cliques.</strong><a href="/guia.html">Ver Guia completo</a></aside></div></section><section class="guide-category-nav"><div class="container"><a href="/guia.html">Todas</a>${categoryLinks}</div></section><section class="guide-category-content"><div class="container guide-category-content-head"><div><p class="eyebrow">Empresas publicadas</p><h2>${esc(categoryName)}</h2></div><form class="guide-category-search" role="search"><label class="sr-only" for="guide-category-search">Buscar nesta categoria</label><input id="guide-category-search" type="search" placeholder="Buscar em ${esc(categoryName)}..." autocomplete="off"></form></div><div class="container guide-category-grid" id="guide-category-grid">${items.map(card).join("")}</div><p class="container guide-category-empty" id="guide-category-empty" hidden>Nenhuma empresa encontrada com esse termo.</p></section><section class="container guide-category-cta"><div><p class="eyebrow">Faltou alguma empresa?</p><h2>Ajude o Guia a ficar mais completo</h2><p>Se você conhece um comércio ou serviço de Urânia que deveria aparecer aqui, fale com a equipe do Eu Amo Urânia.</p></div><a class="button button-primary" href="/cadastrar-empresa.html">Cadastrar empresa</a></section></main>${site2026Footer}<script type="module" src="/assets/js/pages/guia-categoria-page.js"></script><script type="module" src="/assets/js/pages/production-links.js"></script></body></html>`);
 }
 
 async function renderTurismo(req, res, slug) {
@@ -459,7 +498,8 @@ async function renderTurismo(req, res, slug) {
 
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN);
   const siteName = config.nome_site || "Eu Amo Urânia";
-  const logo = absolute(config.seo_logo || config.logo_principal, domain);
+  const publisherOrg = buildNewsMediaOrganization(config, domain);
+  const logo = publisherOrg.logo.url;
   const favicon = absolute(DEFAULT_FAVICON, domain);
   const canonical = `${domain}/turismo/${encodeURIComponent(item.slug)}`;
   const articleText = plain(item.conteudo_html) || item.descricao || "";
@@ -467,7 +507,14 @@ async function renderTurismo(req, res, slug) {
   const rawTourismImage = absolute(item.imagem_url || config.imagem_padrao_turismo || config.imagem_compartilhamento, domain);
   const image = storageImage(rawTourismImage, { width: 1200, quality: 82, resize: "contain" });
   const tourismCardImage = storageImage(rawTourismImage, { width: 960, height: 760, quality: 80 });
-  const title = `${item.seo_titulo || item.nome} | Turismo em Urânia`;
+  const title = buildNewsTitle(item.seo_titulo, `${item.nome} — Turismo em Urânia`, siteName);
+  const tourismHoursSpec = guideOpeningHoursSpec(item.opening_hours);
+  const tourismSameAs = normalizeSocialUrls(item);
+  const tourismHasMap = normalizeHttpUrl(item.mapa_url) || undefined;
+  const tourismGallery = collectGalleryImages(item, image, domain, src => storageImage(src, { width: 1200, quality: 82, resize: "contain" }));
+  const tourismAwards = awards
+    .filter(entry => entry?.isWinner)
+    .map(entry => `${entry.editionName} — Vencedor em ${entry.categoryName}`);
   const structured = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
@@ -476,10 +523,22 @@ async function renderTurismo(req, res, slug) {
         "@id": `${canonical}#touristattraction`,
         name: item.nome,
         description,
-        image,
+        image: tourismGallery.length > 1 ? tourismGallery : image,
         url: canonical,
-        address: item.endereco || undefined,
-        openingHours: item.horario || undefined,
+        address: {
+          "@type": "PostalAddress",
+          ...(item.endereco ? { streetAddress: item.endereco } : {}),
+          addressLocality: "Urânia",
+          addressRegion: "SP",
+          postalCode: "15760-000",
+          addressCountry: "BR"
+        },
+        ...(tourismHoursSpec.length
+          ? { openingHoursSpecification: tourismHoursSpec }
+          : item.horario ? { openingHours: item.horario } : {}),
+        ...(tourismHasMap ? { hasMap: tourismHasMap } : {}),
+        ...(tourismAwards.length ? { award: tourismAwards } : {}),
+        ...(tourismSameAs ? { sameAs: tourismSameAs } : {}),
         telephone: item.whatsapp || undefined,
         touristType: "Visitantes de Urânia e região",
         isAccessibleForFree: true,
@@ -491,14 +550,9 @@ async function renderTurismo(req, res, slug) {
         name: item.nome,
         description,
         url: canonical,
-        primaryImageOfPage: { "@type": "ImageObject", url: image },
+        primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200 },
         about: { "@id": `${canonical}#touristattraction` },
-        publisher: {
-          "@type": "Organization",
-          name: siteName,
-          url: domain,
-          logo: { "@type": "ImageObject", url: logo }
-        },
+        publisher: publisherOrg,
         inLanguage: "pt-BR"
       },
       {
@@ -516,8 +570,8 @@ async function renderTurismo(req, res, slug) {
   const serverContent = `<article class="tourism-detail" data-tourism-id="${esc(item.id)}" data-server-rendered="true"><a class="tourism-detail-back" href="/turismo.html"><span aria-hidden="true">←</span> Voltar aos lugares</a><section class="tourism-detail-hero"><figure><img src="${esc(tourismCardImage)}" alt="${esc(item.nome)}" width="960" height="760" decoding="async" fetchpriority="high"></figure><header class="tourism-detail-header"><p class="eyebrow">Experiência em Urânia</p><h1>${esc(item.nome)}</h1>${description ? `<p class="tourism-detail-summary">${esc(description)}</p>` : ""}<span class="tourism-detail-label">Turismo local</span></header></section><div class="tourism-detail-layout"><section class="tourism-detail-copy" aria-labelledby="tourism-about-title"><p class="eyebrow">Sobre a experiência</p><h2 id="tourism-about-title">Conheça este lugar</h2><div class="article-copy">${articleText ? `<p>${esc(articleText)}</p>` : ""}</div></section><aside class="tourism-planner" aria-labelledby="tourism-planner-title"><p class="eyebrow">Informações úteis</p><h2 id="tourism-planner-title">Planeje sua visita</h2><div class="tourism-detail-facts">${item.endereco ? `<div><p><small>Endereço</small>${esc(item.endereco)}</p></div>` : ""}${item.horario ? `<div><p><small>Horário</small>${esc(item.horario)}</p></div>` : ""}</div></aside></div></article>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
-  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="place"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#0b4f6c"><script id="tourism-structured-data" type="application/ld+json">${structured}</script><script id="initial-tourism-data" type="application/json">${initialTourism}</script><script id="initial-tourism-awards-data" type="application/json">${initialTourismAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page"><a class="skip-link" href="#turismo-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "turismo" })}<main id="turismo-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/turismo-details-page.js"></script></body></html>`);
+  res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${ROBOTS_LARGE_IMAGE}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="place"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(item.nome)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(item.nome)}"><meta name="theme-color" content="#fbfaf8"><script id="tourism-structured-data" type="application/ld+json">${structured}</script><script id="initial-tourism-data" type="application/json">${initialTourism}</script><script id="initial-tourism-awards-data" type="application/json">${initialTourismAwards}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/turismo-details-page.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page tourism-detail-page"><a class="skip-link" href="#turismo-details">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "turismo" })}<main id="turismo-details" class="tourism-detail-main" aria-live="polite">${serverContent}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/turismo-details-page.js"></script></body></html>`);
 }
 
 async function fetchRelatedNews(noticia, now) {
@@ -574,8 +628,8 @@ async function renderNoticia(req, res, slug) {
 
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN);
   const siteName = config.nome_site || "Eu Amo Urânia";
-  const publisher = config.seo_publicador || siteName;
-  const logo = absolute(config.seo_logo || config.logo_principal, domain);
+  const publisherOrg = buildNewsMediaOrganization(config, domain);
+  const logo = publisherOrg.logo.url;
   const favicon = absolute(DEFAULT_FAVICON, domain);
   const canonical = `${domain}/noticias/${encodeURIComponent(noticia.slug)}`;
   const articleText = plain(noticia.conteudo_html) || noticia.resumo || "";
@@ -586,11 +640,12 @@ async function renderNoticia(req, res, slug) {
     || config.imagem_padrao_noticia?.trim()
     || "";
   const image = storageImage(absolute(rawImage || logo, domain), { width: 1200, quality: 82, resize: "contain" }).replace(/^http:/i, "https:");
-  const title = `${noticia.seo_titulo || noticia.titulo} | ${siteName}`;
-  const namedAuthor = typeof noticia.autor === "string" ? noticia.autor.trim() : "";
-  const authorSchema = namedAuthor
-    ? { "@type": "Person", name: namedAuthor }
-    : { "@type": "Organization", name: "Redação Eu Amo Urânia", url: `${domain}/quem-somos.html` };
+  const title = buildNewsTitle(noticia.seo_titulo, noticia.titulo, siteName);
+  const headline = buildHeadline(noticia.titulo);
+  const authorDisplay = normalizeAuthorDisplay(noticia.autor);
+  const authorSchema = buildAuthorSchema(noticia.autor, domain);
+  const dateModified = effectiveDateModified(noticia.publicado_em, noticia.atualizado_em);
+  const wordCount = countWords(articleText);
   const categorySlug = noticia.categoria_nome ? slugify(noticia.categoria_nome) : "";
   const newsBreadcrumbs = [
     { "@type": "ListItem", position: 1, name: "Início", item: `${domain}/` },
@@ -616,21 +671,20 @@ async function renderNoticia(req, res, slug) {
       {
         "@type": "NewsArticle",
         "@id": `${canonical}#newsarticle`,
-        headline: noticia.titulo,
+        headline,
         description,
-        image: [image],
+        image: [{ "@type": "ImageObject", url: image, width: 1200 }],
+        thumbnailUrl: image,
         datePublished: noticia.publicado_em,
-        dateModified: noticia.atualizado_em || noticia.publicado_em,
+        dateModified,
         author: authorSchema,
-        publisher: {
-          "@type": "Organization",
-          name: publisher,
-          url: domain,
-          logo: { "@type": "ImageObject", url: logo }
-        },
+        publisher: publisherOrg,
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         url: canonical,
         articleSection: noticia.categoria_nome || "Notícias",
+        dateline: "Urânia, SP",
+        about: { "@type": "City", "@id": `${domain}/urania/#place`, name: "Urânia" },
+        ...(wordCount ? { wordCount } : {}),
         articleBody: articleText || undefined,
         isAccessibleForFree: true,
         inLanguage: "pt-BR"
@@ -644,11 +698,11 @@ async function renderNoticia(req, res, slug) {
   }).replace(/</g, "\\u003c");
   const initialNews = safeJson(publicDetail(noticia, "news"));
   const newsBodyImage = noticia.imagem_url ? storageImage(absolute(noticia.imagem_url, domain), { width: 1200, quality: 80, resize: "contain" }) : "";
-  const serverArticle = `<article class="news-detail-container" data-server-rendered="true"><header class="article-header"><p class="eyebrow">${esc(noticia.categoria_nome || "Notícias de Urânia")}</p><h1>${esc(noticia.titulo)}</h1>${noticia.subtitulo ? `<p class="article-subtitle">${esc(noticia.subtitulo)}</p>` : ""}<p class="meta"><span>Por ${esc(noticia.autor || siteName)}</span><time datetime="${esc(noticia.publicado_em)}">${esc(formatDate(noticia.publicado_em))}</time></p></header>${newsBodyImage ? `<figure class="article-figure"><img src="${esc(newsBodyImage)}" alt="${esc(noticia.legenda_imagem || noticia.titulo)}" class="main-image" width="1200" height="675" decoding="async" fetchpriority="high">${noticia.legenda_imagem ? `<figcaption>${esc(noticia.legenda_imagem)}</figcaption>` : ""}</figure>` : ""}<div class="article-copy"><p>${esc(articleText)}</p></div></article>`;
+  const serverArticle = `<article class="news-detail-container" data-server-rendered="true"><header class="article-header"><p class="eyebrow">${esc(noticia.categoria_nome || "Notícias de Urânia")}</p><h1>${esc(noticia.titulo)}</h1>${noticia.subtitulo ? `<p class="article-subtitle">${esc(noticia.subtitulo)}</p>` : ""}<p class="meta"><span>Por <a href="${esc(authorSchema.url)}">${esc(authorDisplay)}</a></span><time datetime="${esc(noticia.publicado_em)}">${esc(formatDate(noticia.publicado_em))}</time></p></header>${newsBodyImage ? `<figure class="article-figure"><img src="${esc(newsBodyImage)}" alt="${esc(noticia.legenda_imagem || noticia.titulo)}" class="main-image" width="1200" height="675" decoding="async" fetchpriority="high">${noticia.legenda_imagem ? `<figcaption>${esc(noticia.legenda_imagem)}</figcaption>` : ""}</figure>` : ""}<div class="article-copy"><p>${esc(articleText)}</p></div></article>`;
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60");
-  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="article"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(noticia.titulo)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:alt" content="${esc(noticia.legenda_imagem || noticia.titulo)}"><meta property="og:url" content="${esc(canonical)}"><meta property="article:published_time" content="${esc(noticia.publicado_em)}"><meta property="article:modified_time" content="${esc(noticia.atualizado_em || noticia.publicado_em)}"><meta property="article:section" content="${esc(noticia.categoria_nome || "Notícias")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(noticia.titulo)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(noticia.legenda_imagem || noticia.titulo)}"><meta name="theme-color" content="#0b4f6c"><script id="news-structured-data" type="application/ld+json">${structured}</script><script id="initial-news-data" type="application/json">${initialNews}</script><script id="initial-news-related-data" type="application/json">${initialRelated}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/public-polish.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="alternate" type="application/rss+xml" title="Notícias do Eu Amo Urânia" href="${domain}/rss.xml"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page"><a class="skip-link" href="#newsDetails">Pular para a notícia</a>${renderHeader({ siteName, logo, current: "noticias" })}<main id="newsDetails" class="article-main" aria-live="polite">${serverArticle}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/noticia-page.js"></script></body></html>`);
+  return res.status(200).send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${ROBOTS_LARGE_IMAGE}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="article"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(noticia.titulo)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:image:secure_url" content="${esc(image)}"><meta property="og:image:alt" content="${esc(noticia.legenda_imagem || noticia.titulo)}"><meta property="og:url" content="${esc(canonical)}"><meta property="article:published_time" content="${esc(noticia.publicado_em)}"><meta property="article:modified_time" content="${esc(dateModified)}"><meta property="article:section" content="${esc(noticia.categoria_nome || "Notícias")}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(noticia.titulo)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="twitter:image:alt" content="${esc(noticia.legenda_imagem || noticia.titulo)}"><meta name="theme-color" content="#fbfaf8"><script id="news-structured-data" type="application/ld+json">${structured}</script><script id="initial-news-data" type="application/json">${initialNews}</script><script id="initial-news-related-data" type="application/json">${initialRelated}</script><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/inner-pages.css"><link rel="stylesheet" href="/assets/css/public-polish.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="alternate" type="application/rss+xml" title="Notícias do Eu Amo Urânia" href="${domain}/rss.xml"><link rel="preload" as="image" href="${esc(image)}" fetchpriority="high"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head><body class="inner-page"><a class="skip-link" href="#newsDetails">Pular para a notícia</a>${renderHeader({ siteName, logo, current: "noticias" })}<main id="newsDetails" class="article-main" aria-live="polite">${serverArticle}</main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script type="module" src="/assets/js/pages/noticia-page.js"></script></body></html>`);
 }
 
 async function renderIniciativa(req, res, slug) {
@@ -665,11 +719,36 @@ async function renderIniciativa(req, res, slug) {
   const help = helpResponse.ok ? await helpResponse.json().catch(() => []) : [];
   const actions = actionsResponse.ok ? await actionsResponse.json().catch(() => []) : [];
   const domain = validDomain(config.dominio_principal || DEFAULT_DOMAIN), siteName = config.nome_site || 'Eu Amo Urânia';
-  const logo = absolute(config.seo_logo || config.logo_principal, domain);
+  const logo = resolveOfficialLogo(config, domain).url;
   const favicon = absolute(DEFAULT_FAVICON, domain);
-  const canonical = `${domain}/iniciativas/${encodeURIComponent(initiative.slug)}`, title = `${initiative.titulo} | Iniciativas da Comunidade`;
+  const canonical = `${domain}/iniciativas/${encodeURIComponent(initiative.slug)}`, title = `${initiative.titulo} | Iniciativas de Urânia`;
   const description = plain(initiative.resumo || initiative.descricao || 'Iniciativa da comunidade de Urânia.').slice(0, 160);
   const image = absolute(initiative.imagem_capa_url || config.imagem_compartilhamento, domain);
+  const initiativeStructured = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: title,
+        description,
+        isPartOf: { "@id": `${domain}/#website` },
+        primaryImageOfPage: { "@type": "ImageObject", url: image },
+        about: { "@type": "City", "@id": `${domain}/urania/#place`, name: "Urânia" },
+        inLanguage: "pt-BR"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${canonical}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Início", item: `${domain}/` },
+          { "@type": "ListItem", position: 2, name: "Iniciativas", item: `${domain}/iniciativas/` },
+          { "@type": "ListItem", position: 3, name: initiative.titulo, item: canonical }
+        ]
+      }
+    ]
+  }).replace(/</g, "\\u003c");
   const safeHref = value => { try { const url = new URL(value); return /^https?:$/.test(url.protocol) ? url.href : '#'; } catch { return '#'; } };
   const contactLinks = [
     initiative.whatsapp && `<a href="https://wa.me/${esc(String(initiative.whatsapp).replace(/\D/g,''))}" target="_blank" rel="noopener">WhatsApp</a>`,
@@ -706,7 +785,7 @@ async function renderIniciativa(req, res, slug) {
   });
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
-  return res.status(200).send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="theme-color" content="#0b4f6c"><script id="initial-initiative-data" type="application/json">${initialInitiative}</script><link rel="stylesheet" href="/styles.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></head><body class="initiative-detail-page"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "" })}<main id="conteudo"><section class="initiative-detail-hero"><div class="container"><a class="initiative-back-link" href="/iniciativas/">← Iniciativas da Comunidade</a><div class="initiative-detail-grid"><div class="initiative-detail-copy"><span class="initiative-detail-type">${initiative.tipo === 'projeto' ? 'Projeto permanente' : 'Ação da comunidade'}</span><h1>${esc(initiative.titulo)}</h1><p>${esc(initiative.resumo || 'Iniciativa divulgada pelo Eu Amo Urânia para aproximar a comunidade.')}</p></div><figure class="initiative-detail-image"><img src="${esc(image)}" alt="${esc(initiative.titulo)}" width="960" height="540" decoding="async" fetchpriority="high"></figure></div></div></section><section class="container initiative-detail-content"><article class="initiative-detail-section"><p class="eyebrow">História e propósito</p><h2>Sobre esta iniciativa</h2><p>${esc(initiative.descricao || initiative.resumo || 'Mais informações serão atualizadas em breve.')}</p>${actionsHtml ? `<div class="initiative-child-actions"><h2>Ações desta iniciativa</h2>${actionsHtml}</div>` : ''}</article><aside class="initiative-detail-aside">${contactLinks ? `<section><h2>Contatos</h2><div class="initiative-contact-list">${contactLinks}</div></section>` : ''}${helpHtml ? `<section><h2>Como ajudar</h2><div class="initiative-help-list">${helpHtml}</div><p><small>O Eu Amo Urânia apenas divulga esta iniciativa e não processa transferências. Confira os dados antes de pagar.</small></p></section>` : '<section><h2>Participação</h2><p>Quando houver formas de ajuda cadastradas, elas aparecerão aqui.</p></section>'}</aside></section></main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script>document.addEventListener('click',function(e){var b=e.target.closest('[data-pix]');if(b)navigator.clipboard.writeText(b.dataset.pix).then(function(){b.textContent='Chave Pix copiada';});});</script></body></html>`);
+  return res.status(200).send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${ROBOTS_LARGE_IMAGE}"><link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(image)}"><meta property="og:url" content="${esc(canonical)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${esc(image)}"><meta name="theme-color" content="#fbfaf8"><script type="application/ld+json">${initiativeStructured}</script><script id="initial-initiative-data" type="application/json">${initialInitiative}</script><link rel="stylesheet" href="/styles.css"><link rel="icon" href="${esc(favicon)}" sizes="any"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></head><body class="initiative-detail-page"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>${renderHeader({ siteName, logo, current: "" })}<main id="conteudo"><section class="initiative-detail-hero"><div class="container"><a class="initiative-back-link" href="/iniciativas/">← Iniciativas da Comunidade</a><div class="initiative-detail-grid"><div class="initiative-detail-copy"><span class="initiative-detail-type">${initiative.tipo === 'projeto' ? 'Projeto permanente' : 'Ação da comunidade'}</span><h1>${esc(initiative.titulo)}</h1><p>${esc(initiative.resumo || 'Iniciativa divulgada pelo Eu Amo Urânia para aproximar a comunidade.')}</p></div><figure class="initiative-detail-image"><img src="${esc(image)}" alt="${esc(initiative.titulo)}" width="960" height="540" decoding="async" fetchpriority="high"></figure></div></div></section><section class="container initiative-detail-content"><article class="initiative-detail-section"><p class="eyebrow">História e propósito</p><h2>Sobre esta iniciativa</h2><p>${esc(initiative.descricao || initiative.resumo || 'Mais informações serão atualizadas em breve.')}</p>${actionsHtml ? `<div class="initiative-child-actions"><h2>Ações desta iniciativa</h2>${actionsHtml}</div>` : ''}</article><aside class="initiative-detail-aside">${contactLinks ? `<section><h2>Contatos</h2><div class="initiative-contact-list">${contactLinks}</div></section>` : ''}${helpHtml ? `<section><h2>Como ajudar</h2><div class="initiative-help-list">${helpHtml}</div><p><small>O Eu Amo Urânia apenas divulga esta iniciativa e não processa transferências. Confira os dados antes de pagar.</small></p></section>` : '<section><h2>Participação</h2><p>Quando houver formas de ajuda cadastradas, elas aparecerão aqui.</p></section>'}</aside></section></main>${renderFooter({ siteName, logo })}<script src="/script.js"></script><script>document.addEventListener('click',function(e){var b=e.target.closest('[data-pix]');if(b)navigator.clipboard.writeText(b.dataset.pix).then(function(){b.textContent='Chave Pix copiada';});});</script></body></html>`);
 }
 
 module.exports = async (req, res) => {

@@ -1,4 +1,6 @@
+const { formatIsoLastmod } = require("../lib/seo-helpers.js");
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
+const EXCLUDED_TEST_SLUGS = new Set(["eu-amo-urania-teste"]);
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_m02B2sC8Ddh4fCtnvsGePg_TqwUanoM";
 const DOMAIN = "https://euamourania.com.br";
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
@@ -97,7 +99,7 @@ module.exports = async (req, res) => {
     const publicationFilters = [["publicado_em", `lte.${now.toISOString()}`]];
     const noticias = await rows(
       "noticias",
-      "slug,titulo,publicado_em,imagem_url,seo_imagem,categoria_nome",
+      "slug,titulo,publicado_em,atualizado_em,imagem_url,seo_imagem,categoria_nome",
       "publicado_em.desc",
       type === "news"
         ? [...publicationFilters, ["publicado_em", `gte.${new Date(now.getTime() - TWO_DAYS_MS).toISOString()}`]]
@@ -116,7 +118,7 @@ module.exports = async (req, res) => {
       );
     }
 
-    const [guia, guiaCategorias, turismo, iniciativas, eventos, eventPrincipals, eventEditions, melhores, melhoresCategorias, melhoresVencedores] = await Promise.all([
+    const [guiaRaw, guiaCategorias, turismo, iniciativas, eventos, eventPrincipals, eventEditions, melhores, melhoresCategorias, melhoresVencedores] = await Promise.all([
       rows("guia_comercial", "slug,atualizado_em,imagem_url,categoria_id,categoria_nome", "atualizado_em.desc"),
       optionalRows("categorias", {
         select: "id,nome,slug,criado_em",
@@ -148,6 +150,7 @@ module.exports = async (req, res) => {
         p_somente_vencedores: "true"
       }).catch(() => [])
     ]);
+    const guia = guiaRaw.filter(item => item?.slug && !EXCLUDED_TEST_SLUGS.has(String(item.slug).trim().toLowerCase()));
     const statics = [
       { path: "/", priority: "1.0", changefreq: "daily" },
       { path: "/urania/", priority: "0.95", changefreq: "weekly" },
@@ -236,7 +239,7 @@ module.exports = async (req, res) => {
       ...statics.map(item => ({ loc: DOMAIN + item.path, priority: item.priority, changefreq: item.changefreq })),
       ...noticias.map(noticia => ({
         loc: `${DOMAIN}/noticias/${noticia.slug}`,
-        lastmod: noticia.publicado_em,
+        lastmod: noticia.atualizado_em || noticia.publicado_em,
         image: imageTag(noticia)
       })),
       ...categoriasNoticias.map(item => ({
@@ -292,9 +295,10 @@ module.exports = async (req, res) => {
       ...(melhoresVencedoresUrls.length ? [{ loc: `${awardOrigin}${awardPath("hall")}`, lastmod: melhoresVencedores.map(item => item.publicado_em).filter(Boolean).sort().at(-1) }] : []),
       ...melhoresVencedoresUrls
     ];
-    const urls = all.map(item =>
-      `<url><loc>${xml(item.loc)}</loc>${item.lastmod ? `<lastmod>${xml(String(item.lastmod).slice(0, 10))}</lastmod>` : ""}${item.changefreq ? `<changefreq>${xml(item.changefreq)}</changefreq>` : ""}${item.priority ? `<priority>${xml(item.priority)}</priority>` : ""}${item.image || ""}</url>`
-    ).join("");
+    const urls = all.map(item => {
+      const lastmod = formatIsoLastmod(item.lastmod);
+      return `<url><loc>${xml(item.loc)}</loc>${lastmod ? `<lastmod>${xml(lastmod)}</lastmod>` : ""}${item.changefreq ? `<changefreq>${xml(item.changefreq)}</changefreq>` : ""}${item.priority ? `<priority>${xml(item.priority)}</priority>` : ""}${item.image || ""}</url>`;
+    }).join("");
     return res.status(200).send(
       `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${urls}</urlset>`
     );

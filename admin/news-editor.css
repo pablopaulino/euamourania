@@ -438,3 +438,44 @@
   #news-form .news-editor-content-section { order: -1; }
   #news-form .news-editor-workspace { gap: 20px; }
 }
+
+/* Copiloto SEO com IA + Semáforo Google News e Local */
+.news-editor-live-slot { display: grid; gap: .85rem; }
+.seo-score-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .6rem; }
+.seo-score-head > span { margin: 0; color: var(--cms-muted); font-size: .72rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.seo-score-pill { padding: .2rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 800; }
+.seo-score-pill[data-level="ok"] { background: rgba(16, 138, 66, .14); color: #0e6f36; }
+.seo-score-pill[data-level="mid"] { background: rgba(217, 119, 6, .15); color: #9a5104; }
+.seo-score-pill[data-level="low"] { background: rgba(220, 38, 38, .13); color: #b91c1c; }
+.news-seo-copilot-hint { margin: 0 0 .7rem; color: var(--cms-muted); font-size: .82rem; line-height: 1.45; }
+.news-seo-copilot-btn { width: 100%; justify-content: center; }
+.news-seo-copilot-status, .seo-copilot-status { margin: .55rem 0 0; font-size: .8rem; color: var(--cms-navy); font-weight: 600; }
+.seo-copilot-origin { margin: .7rem 0 .5rem; font-size: .78rem; color: var(--cms-muted); }
+.seo-copilot-dl, .seo-copilot-preview dl { display: grid; gap: .55rem; margin: .6rem 0; }
+.seo-copilot-dl dt, .seo-copilot-preview dt { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--cms-muted); margin-bottom: .15rem; }
+.seo-copilot-dl dd, .seo-copilot-preview dd { margin: 0; padding: .5rem .65rem; border-radius: 10px; background: #fff; border: 1px solid var(--admin-border, rgba(15, 23, 42, .1)); font-size: .84rem; line-height: 1.45; color: #18212b; }
+.seo-copilot-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
+.seo-copilot-actions .admin-button { font-size: .78rem; padding: .48rem .78rem; }
+.seo-copilot-links, .seo-copilot-h2s { margin-top: .85rem; }
+.seo-copilot-links strong, .seo-copilot-h2s strong { display: block; margin-bottom: .4rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--cms-muted); }
+.seo-copilot-links ul, .seo-copilot-h2s ul, .seo-copilot-alerts, .seo-copilot-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.seo-copilot-links li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .55rem; border-radius: 10px; background: #fff; border: 1px solid var(--admin-border, rgba(15, 23, 42, .1)); }
+.seo-copilot-links li a { display: block; font-size: .82rem; font-weight: 700; color: var(--cms-navy); text-decoration: none; }
+.seo-copilot-links li small { display: block; font-size: .74rem; color: var(--cms-muted); }
+.seo-copilot-links li button { flex-shrink: 0; padding: .35rem .65rem; font-size: .75rem; }
+.seo-copilot-h2s li { padding: .35rem .55rem; border-radius: 8px; background: rgba(11, 79, 108, .06); font-size: .8rem; font-weight: 600; color: var(--cms-navy); }
+.seo-copilot-alerts { margin-top: .7rem; }
+.seo-copilot-alerts li { padding: .42rem .6rem; border-radius: 8px; background: rgba(217, 119, 6, .1); color: #8a4604; font-size: .78rem; line-height: 1.4; }
+.seo-copilot-body { display: grid; gap: .85rem; }
+.seo-copilot-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.seo-copilot-badges { display: grid; gap: .15rem; }
+.seo-copilot-badges strong { font-size: .95rem; }
+.seo-copilot-badges strong[data-level="ok"] { color: #0e6f36; }
+.seo-copilot-badges strong[data-level="mid"] { color: #9a5104; }
+.seo-copilot-badges strong[data-level="low"] { color: #b91c1c; }
+.seo-copilot-badges small { color: var(--cms-muted); font-size: .8rem; }
+.seo-copilot-checks { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.seo-copilot-checks li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; padding: .48rem .65rem; border-radius: 10px; border: 1px solid var(--admin-border, rgba(15, 23, 42, .1)); font-size: .82rem; background: #fff; }
+.seo-copilot-checks li.ok span { color: #0e6f36; font-weight: 900; }
+.seo-copilot-checks li.warn span { color: #b45309; font-weight: 900; }
+.seo-copilot-checks li small { color: var(--cms-muted); font-size: .75rem; margin-left: auto; }

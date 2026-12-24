@@ -198,6 +198,21 @@
       "permanent": true
     },
     {
+      "source": "/urania",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/news",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/eventos",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
       "source": "/links/",
       "destination": "/links",
       "permanent": true
@@ -1759,6 +1774,10 @@
       "destination": "/api/admin-users?operacao=impacto-parceiro"
     },
     {
+      "source": "/api/seo-assist",
+      "destination": "/api/admin-users?operacao=seo-assist"
+    },
+    {
       "source": "/",
       "has": [
         {
@@ -1843,10 +1862,6 @@
       "destination": "/api/home"
     },
     {
-      "source": "/news",
-      "destination": "/api/noticia?tipo=news-list"
-    },
-    {
       "source": "/news/",
       "destination": "/api/noticia?tipo=news-list"
     },
@@ -1857,10 +1872,6 @@
     {
       "source": "/turismo.html",
       "destination": "/api/noticia?tipo=tourism-list"
-    },
-    {
-      "source": "/eventos",
-      "destination": "/api/noticia?tipo=agenda-list"
     },
     {
       "source": "/eventos/",

@@ -9,6 +9,7 @@ import { gerarSlug } from "../assets/js/utils.js";
 import { eventDateInput, eventDateToIso, normalizeEventDates } from "../assets/js/eventDateTime.js";
 import { adminPathForView, adminViewFromLocation, normalizeLegacyAdminRoute } from "./admin-routes.js";
 import { summarizeBusinessQuality } from "./business-quality.js";
+import { mountGuideSeoCopilot } from "./seo-copilot.js";
 import { ADMIN_MODULE_LIST, adminModulesForNavigation, getAdminModule, renderAdminModuleIcon } from "./admin-modules.js";
 import { EDITORIAL_TIMEZONE, todayEditorialIso, addCivilDays, formatEditorialDate, isExpiringWithinDays, isOverdueSubscription } from "./admin-dates.js";
 
@@ -1994,6 +1995,9 @@ async function editForm(table,id) {
   if(editorField){quill=new Quill("#editor",{theme:"snow",modules:{toolbar:[["bold","italic","blockquote"],[{header:[2,3,false]}],[{list:"ordered"},{list:"bullet"}],["link","image","video"],["clean"]]}});quill.root.innerHTML=row[editorField[0]]||"";}
   const categories = await import("./category-fields.js");
   await categories.enhanceCategoryField(app.querySelector("#resource-form"),row);
+  if (table === "guia_comercial") {
+    mountGuideSeoCopilot(app.querySelector("#resource-form"));
+  }
   await carregarSelectEventosPrincipais();
   await carregarSelectSugestaoMomento();
   setupSimpleEventRecurrenceForm(app);

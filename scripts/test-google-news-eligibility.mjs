@@ -33,10 +33,13 @@ must(newsApi.includes('"@type": "BreadcrumbList"'), "Notícia server-side não i
 must(newsApi.includes("isAccessibleForFree") && newsApi.includes("articleSection") && newsApi.includes("articleBody"), "NewsArticle está incompleto.");
 must(newsApi.includes("article:published_time") && newsApi.includes("article:modified_time"), "Metadados article:* ausentes.");
 must(newsApi.includes('rel="alternate" type="application/rss+xml"'), "Notícia não anuncia RSS.");
-must(rssApi.includes("application/rss+xml") && rssApi.includes("<rss version=\"2.0\">"), "RSS não está em XML RSS 2.0.");
+must(newsApi.includes("ROBOTS_LARGE_IMAGE") && newsApi.includes("buildNewsMediaOrganization"), "Notícia não aplica max-image-preview:large ou NewsMediaOrganization.");
+must(rssApi.includes("application/rss+xml") && rssApi.includes('<rss version="2.0"'), "RSS não está em XML RSS 2.0.");
+must(rssApi.includes("guessImageMime") && rssApi.includes("atom:link") && rssApi.includes("media:content"), "RSS não inclui MIME dinâmico, atom:link ou media:content.");
 must(rssApi.includes("status: \"eq.publicado\"") && rssApi.includes("publicado_em: `lte.${now}`"), "RSS pode expor rascunhos ou agendadas.");
 must(newsPage.includes('type="application/rss+xml"'), "Página de notícias não anuncia RSS.");
-must(homePage.includes('"@type": "Organization"') && homePage.includes('"@type": "WebSite"'), "Home não possui Organization/WebSite.");
+must(newsPage.includes('max-image-preview:large'), "Página de notícias não declara max-image-preview:large.");
+must((homePage.includes('"@type": "NewsMediaOrganization"') || homePage.includes('"@type": "Organization"')) && homePage.includes('"@type": "WebSite"'), "Home não possui NewsMediaOrganization/Organization e WebSite.");
 must(doc.includes("não garante") && doc.includes("News Sitemap") && doc.includes("Search Console"), "Documentação de Google Notícias está incompleta.");
 
 console.log("Elegibilidade técnica para Google Notícias validada: News Sitemap, RSS, NewsArticle, BreadcrumbList, canonical e documentação.");
