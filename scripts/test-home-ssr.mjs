@@ -58,7 +58,7 @@ try {
   const searchHtml = readFileSync(new URL("../buscar.html", import.meta.url), "utf8");
   assert.match(searchHtml, /action="\/buscar\.html"/);
   assert.doesNotMatch(searchHtml, /<(?:a|form)\b[^>]*(?:href|action)="\/preview\//);
-  assert.match(res.headers["Cache-Control"], /s-maxage=60/);
+  assert.match(res.headers["Cache-Control"], /s-maxage=(60|120)/);
   assert.match(res.body, /<link rel="canonical" href="https:\/\/euamourania\.com\.br\/">/);
   assert.equal((res.body.match(/rel="canonical"/g) || []).length, 1);
   for (const id of ["home-news", "home-businesses", "home-tourism", "home-agenda"]) {

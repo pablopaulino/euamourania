@@ -12,4 +12,9 @@
 /quota-schema.sql
 /.agents/
 
+# Segredos locais e backups de migração (nunca versionar)
+.env
+.env.*
+/backups/
+
 

@@ -583,17 +583,20 @@ async function handleSave(event) {
 async function upload(input,target,stateEl) {
   const file=input.files?.[0]; if(!file)return; stateEl.textContent="Enviando arquivo…"; input.disabled=true;
   try {
+    let summaryText="Arquivo enviado com sucesso na biblioteca.";
     if(file.type.startsWith("video/")){
       target.value=await uploadMidia(file,"videos");
     } else {
       const folder = target.id === "logo_empresa_url" ?"publicidade/logos" : target.id === "imagem_mobile_url" ?"publicidade/mobile" : "publicidade/campanhas";
       const preset = target.id === "logo_empresa_url" ?"square" : "card";
-      const result = await processAndUpload(file, folder, preset);
+      const contextTitle = $("#empresa_anunciante")?.value?.trim() || $("#nome")?.value?.trim() || "";
+      const result = await processAndUpload(file, folder, preset, { contextTitle });
       if(!result){stateEl.textContent="Envio cancelado.";return}
       target.value=result.url;
+      if(result.summary)summaryText=result.summary;
     }
-    stateEl.textContent="Arquivo enviado com sucesso na biblioteca.";
-    toast("Mídia enviada.");
+    stateEl.textContent=summaryText;
+    toast("Mídia otimizada e enviada.");
     updateCreativePreview();
   }
   catch(error){stateEl.textContent=errorMessage(error);toast(errorMessage(error),"error");}

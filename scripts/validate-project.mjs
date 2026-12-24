@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const skip = new Set([".git", "node_modules", ".release", ".reels-tools", "outputs", "notificacoes-worktree"]);
+const skip = new Set([".git", "node_modules", ".release", ".reels-tools", "outputs", "notificacoes-worktree", "backups"]);
 const files = [];
 
 async function walk(dir) {

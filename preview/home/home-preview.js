@@ -1,5 +1,6 @@
 import { awardPath } from "/assets/js/melhoresRoutes.mjs";
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { callPublicRpc, fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
@@ -180,15 +181,22 @@ function renderAdMedia(root, item, variant = "small") {
     root.hidden = true;
     container?.classList.add("is-text-only");
   };
-  const mount = index => {
+  const mount = (index, useRaw = false) => {
     const source = sources[index];
     if (!source) { collapse(); return; }
     root.hidden = false;
     container?.classList.remove("is-text-only");
     root.classList.toggle("is-logo", source.isLogo);
-    root.innerHTML = `<img src="${esc(source.url)}" alt="${alt}" ${dims} decoding="async">`;
+    const resizeOpts = variant === "partner"
+      ? { width: 720, height: 420, quality: 78, resize: source.isLogo ? "contain" : "cover" }
+      : { width: 240, height: 180, quality: 78, resize: source.isLogo ? "contain" : "cover" };
+    const src = useRaw ? source.url : responsiveImage(source.url, resizeOpts);
+    root.innerHTML = `<img src="${esc(src)}" alt="${alt}" ${dims} loading="lazy" decoding="async">`;
     const img = root.querySelector("img");
-    img?.addEventListener("error", () => mount(index + 1), { once: true });
+    img?.addEventListener("error", () => {
+      if (!useRaw && src !== source.url) mount(index, true);
+      else mount(index + 1, false);
+    }, { once: true });
   };
   mount(0);
 }

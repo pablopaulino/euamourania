@@ -1,4 +1,5 @@
 import { uploadImagem, listarMidias, listarMidiasDisponiveis, excluirMidia } from "../assets/js/services/mediaService.js";
+import { buildCleanFilename, detectContextTitle, maxWidthForTarget, optimizeImageFile, preferredOutputFormat, shouldGenerateThumb } from "../assets/js/services/imageOptimizer.js";
 import { obterAcessoAtual } from "./auth.js";
 import { adminPathForView, adminViewFromLocation } from "./admin-routes.js";
 
@@ -42,7 +43,7 @@ function canvasBlob(canvas,type="image/webp",quality=.86){
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Não foi possível processar a imagem.")),type,quality));
 }
 
-function openImageEditor(file,initialPreset="wide",keepOriginal=true){
+function openImageEditor(file,initialPreset="wide",keepOriginal=false,{folder="",contextTitle=""}={}){
  ensureStyles();
  return new Promise((resolve,reject)=>{
   const objectUrl=URL.createObjectURL(file);
@@ -141,25 +142,66 @@ function openImageEditor(file,initialPreset="wide",keepOriginal=true){
    canvas.addEventListener("pointercancel",()=>state.dragging=false);
    modal.querySelector(".cms-editor-close").addEventListener("click",()=>finish(null));
    modal.querySelector("[data-crop-cancel]").addEventListener("click",()=>finish(null));
-   modal.querySelector("[data-use-original]").addEventListener("click",()=>finish({
-    arquivo:file,original:null,largura:image.naturalWidth,altura:image.naturalHeight
-   }));
+   modal.querySelector("[data-use-original]").addEventListener("click",async()=>{
+    const useBtn=modal.querySelector("[data-use-original]");
+    useBtn.disabled=true;useBtn.textContent="Otimizando…";
+    try{
+     const opt=await optimizeImageFile(file,{folder,preset:presetSelect.value,contextTitle});
+     finish({
+      arquivo:opt.file,
+      thumbFile:opt.thumbFile,
+      original:modal.querySelector("[data-keep-original]").checked?file:null,
+      largura:opt.width||image.naturalWidth,
+      altura:opt.height||image.naturalHeight,
+      originalSize:file.size,
+      skipOptimize:true
+     });
+    }catch(error){fail(error)}
+   });
    modal.querySelector("[data-crop-apply]").addEventListener("click",async()=>{
     const apply=modal.querySelector("[data-crop-apply]");
     apply.disabled=true;apply.textContent="Processando…";
     try{
-     const preset=PRESETS[presetSelect.value],r=ratio();
-     const width=Math.min(preset.width,Math.max(600,Math.round(image.naturalWidth*state.zoom)));
+     const r=ratio();
+     const turn=Math.abs(state.rotation)%180===90;
+     const rotatedWidth=turn?image.naturalHeight:image.naturalWidth;
+     const maxW=maxWidthForTarget({folder,preset:presetSelect.value});
+     const visibleSourceWidth=Math.round(rotatedWidth/Math.max(1,state.zoom));
+     const width=Math.max(1,Math.min(maxW,visibleSourceWidth));
      const height=Math.max(1,Math.round(width/r));
      const output=document.createElement("canvas");output.width=width;output.height=height;
+     const targetMime=preferredOutputFormat(folder);
      drawTo(output.getContext("2d"),width,height);
-     const blob=await canvasBlob(output);
-     const base=file.name.replace(/\.[^.]+$/,"").replace(/[^\p{L}\p{N}_-]+/gu,"-").slice(0,80)||"imagem";
-     const edited=new File([blob],`${base}-editada.webp`,{type:"image/webp",lastModified:Date.now()});
+     let blob=await canvasBlob(output,targetMime,0.85);
+     let finalMime=blob.type||targetMime;
+     if(targetMime==="image/webp"&&finalMime!=="image/webp"){
+      blob=await canvasBlob(output,"image/jpeg",0.85);
+      finalMime="image/jpeg";
+     }
+     const finalExt=finalMime==="image/jpeg"?"jpg":"webp";
+     const cleanName=buildCleanFilename(file.name,{contextTitle,folder,extension:finalExt});
+     const edited=new File([blob],cleanName,{type:finalMime,lastModified:Date.now()});
+     let thumbFile=null;
+     if(finalMime==="image/webp"&&shouldGenerateThumb(folder)&&width>560){
+      const thumbW=480;
+      const thumbH=Math.max(1,Math.round((height*thumbW)/width));
+      const thumbCanvas=document.createElement("canvas");
+      thumbCanvas.width=thumbW;thumbCanvas.height=thumbH;
+      const thumbCtx=thumbCanvas.getContext("2d");
+      thumbCtx.imageSmoothingEnabled=true;thumbCtx.imageSmoothingQuality="high";
+      thumbCtx.drawImage(output,0,0,thumbW,thumbH);
+      const thumbBlob=await canvasBlob(thumbCanvas,"image/webp",0.8);
+      if(thumbBlob.type==="image/webp"&&thumbBlob.size<edited.size){
+       thumbFile=new File([thumbBlob],cleanName.replace(/\.webp$/i,"-thumb.webp"),{type:"image/webp",lastModified:Date.now()});
+      }
+     }
      finish({
       arquivo:edited,
+      thumbFile,
       original:modal.querySelector("[data-keep-original]").checked?file:null,
-      largura:width,altura:height
+      largura:width,altura:height,
+      originalSize:file.size,
+      skipOptimize:true
      });
     }catch(error){fail(error)}
    });
@@ -170,16 +212,23 @@ function openImageEditor(file,initialPreset="wide",keepOriginal=true){
  });
 }
 
-export async function processAndUpload(file,folder,preset,{keepOriginal=true}={}){
- const edited=await openImageEditor(file,preset,keepOriginal);
+export async function processAndUpload(file,folder,preset,{keepOriginal=false,contextTitle=""}={}){
+ const edited=await openImageEditor(file,preset,keepOriginal,{folder,contextTitle});
  if(!edited)return null;
  if(edited.original){
   await uploadImagem(edited.original,`${folder}/originais`,{
-   largura:null,altura:null,variante:"original"
+   largura:null,altura:null,variante:"original",contextTitle,skipOptimize:true
   });
  }
  return uploadImagem(edited.arquivo,folder,{
-  largura:edited.largura,altura:edited.altura,variante:"otimizada"
+  largura:edited.largura,
+  altura:edited.altura,
+  variante:"otimizada",
+  preset,
+  contextTitle,
+  originalSize:edited.originalSize||file.size,
+  thumbFile:edited.thumbFile||null,
+  skipOptimize:Boolean(edited.skipOptimize)
  });
 }
 
@@ -305,11 +354,11 @@ export function attachUrlUpload(input,folder,preset){
   lastFile=file;
   button.classList.add("busy");status.className="cms-media-state";
   try{
-   const result=await processAndUpload(file,folder,preset);
+   const result=await processAndUpload(file,folder,preset,{contextTitle:detectContextTitle(input)});
    if(!result){status.textContent="Envio cancelado.";return}
    status.textContent="Enviando imagem…";
    applyResult(result);repeatButton.hidden=false;
-   status.className="cms-media-state success";status.textContent="Imagem editada, enviada e URL preenchida.";
+   status.className="cms-media-state success";status.textContent=result.summary||"Imagem editada, enviada e URL preenchida.";
   }catch(error){
    status.className="cms-media-state error";status.textContent=error.message||"Não foi possível enviar a imagem.";
   }finally{
@@ -329,9 +378,9 @@ export function attachUrlUpload(input,folder,preset){
   if(!lastFile)return;
   repeatButton.classList.add("busy");status.textContent="Criando outro formato…";
   try{
-   const result=await processAndUpload(lastFile,folder,preset,{keepOriginal:false});
+   const result=await processAndUpload(lastFile,folder,preset,{keepOriginal:false,contextTitle:detectContextTitle(input)});
    if(!result){status.textContent="Edição cancelada.";return}
-   applyResult(result);status.className="cms-media-state success";status.textContent="Novo formato criado e selecionado.";
+   applyResult(result);status.className="cms-media-state success";status.textContent=result.summary||"Novo formato criado e selecionado.";
   }catch(error){status.className="cms-media-state error";status.textContent=error.message||"Não foi possível criar outro formato."}
   finally{repeatButton.classList.remove("busy")}
  });
@@ -359,10 +408,10 @@ export function attachUrlListUpload(textarea,folder,preset){
   const file=picker.files?.[0];if(!file)return;
   uploadButton.classList.add("busy");status.className="cms-media-state";status.textContent="Editando imagem…";
   try{
-   const result=await processAndUpload(file,folder,preset);
+   const result=await processAndUpload(file,folder,preset,{contextTitle:detectContextTitle(textarea)});
    if(!result){status.textContent="Envio cancelado.";return}
    appendUrl(result.url);
-   status.className="cms-media-state success";status.textContent="Imagem editada, enviada e adicionada à galeria.";
+   status.className="cms-media-state success";status.textContent=result.summary||"Imagem editada, enviada e adicionada à galeria.";
   }catch(error){
    status.className="cms-media-state error";status.textContent=error.message||"Não foi possível adicionar a imagem.";
   }finally{
@@ -397,14 +446,52 @@ function attachEditorUpload(editorElement,folder){
   const range=editor.getSelection(true),index=range?.index??Math.max(0,editor.getLength()-1);
   editor.insertEmbed(index,"image",url,"user");editor.setSelection(index+1,0,"silent");
  };
+ const uploadInlineImage=async(file)=>{
+  button.classList.add("busy");status.className="cms-media-state";status.textContent="Otimizando imagem em WebP…";
+  try{
+   const result=await uploadImagem(file,folder,{preset:"original",contextTitle:detectContextTitle(editorElement)});
+   insertUrl(result.url);
+   status.className="cms-media-state success";status.textContent=result.summary||"Imagem otimizada e inserida no texto.";
+  }catch(error){
+   status.className="cms-media-state error";status.textContent=error.message||"Não foi possível inserir a imagem.";
+  }finally{
+   button.classList.remove("busy");
+  }
+ };
+ const bindQuillImageHandler=(attempt=0)=>{
+  const editor=window.euamouraniaEditor||window.Quill?.find?.(editorElement);
+  const toolbar=editor?.getModule?.("toolbar");
+  if(toolbar?.addHandler){
+   toolbar.addHandler("image",()=>picker.click());
+   return;
+  }
+  if(attempt<15)window.setTimeout(()=>bindQuillImageHandler(attempt+1),120);
+ };
+ bindQuillImageHandler();
+ editorElement.addEventListener("paste",event=>{
+  const items=[...(event.clipboardData?.items||[])];
+  const imgItem=items.find(item=>item.kind==="file"&&/^image\//i.test(item.type));
+  const file=imgItem?.getAsFile?.();
+  if(!file)return;
+  event.preventDefault();
+  event.stopPropagation();
+  uploadInlineImage(file);
+ },true);
+ editorElement.addEventListener("drop",event=>{
+  const files=[...(event.dataTransfer?.files||[])].filter(file=>/^image\//i.test(file.type));
+  if(!files.length)return;
+  event.preventDefault();
+  event.stopPropagation();
+  files.reduce((chain,file)=>chain.then(()=>uploadInlineImage(file)),Promise.resolve());
+ },true);
  picker.addEventListener("change",async()=>{
   const file=picker.files?.[0];if(!file)return;
   button.classList.add("busy");status.className="cms-media-state";
   try{
-   const result=await processAndUpload(file,folder,"original");
+   const result=await processAndUpload(file,folder,"original",{contextTitle:detectContextTitle(editorElement)});
    if(!result){status.textContent="Envio cancelado.";return}
    insertUrl(result.url);
-   status.className="cms-media-state success";status.textContent="Imagem editada e inserida no texto.";
+   status.className="cms-media-state success";status.textContent=result.summary||"Imagem editada e inserida no texto.";
   }catch(error){
    status.className="cms-media-state error";status.textContent=error.message||"Não foi possível inserir a imagem.";
   }finally{
@@ -432,16 +519,44 @@ async function renderMediaLibrary(){
   mediaRows=await listarMidias();
   const unused=mediaRows.filter(item=>!item.em_uso),eligible=mediaRows.filter(item=>item.elegivel_limpeza);
   app.innerHTML=`<section class="panel media-library">
-   <div class="cms-section-head"><div><h2>Biblioteca de mídia</h2><p>Visualize, pesquise e acompanhe onde cada arquivo pode ser usado.</p></div><button class="admin-button danger" data-media-clean ${eligible.length?"":"disabled"}>Limpar ${eligible.length} arquivo(s)</button></div>
+   <div class="cms-section-head"><div><h2>Biblioteca de mídia</h2><p>Visualize, pesquise e acompanhe onde cada arquivo pode ser usado.</p></div><div class="cms-media-actions"><label class="cms-media-button">Enviar imagem WebP<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple data-library-direct-upload></label><button class="admin-button danger" data-media-clean ${eligible.length?"":"disabled"}>Limpar ${eligible.length} arquivo(s)</button></div></div>
+   <span class="cms-media-state" data-library-upload-state aria-live="polite"></span>
    <div class="media-library-summary"><article><span>Total</span><strong>${mediaRows.length}</strong></article><article><span>Em uso</span><strong>${mediaRows.length-unused.length}</strong></article><article><span>Sem uso</span><strong>${unused.length}</strong></article><article><span>Prontas para limpeza</span><strong>${eligible.length}</strong></article></div>
    <div class="media-library-toolbar"><input id="media-search" type="search" placeholder="Pesquisar imagem ou pasta…"><select id="media-variant"><option value="">Todas as versões</option><option value="otimizada">Otimizadas</option><option value="original">Originais</option></select><select id="media-status"><option value="">Todos os estados</option><option value="uso">Em uso</option><option value="protegida">Protegidas por 7 dias</option><option value="limpeza">Prontas para limpeza</option></select></div>
    <div class="media-library-grid">${mediaRows.map(item=>`<article class="media-library-card" data-search="${safe(`${item.nome_original||""} ${item.pasta||""}`.toLowerCase())}" data-variant="${item.variante}" data-status="${item.em_uso?"uso":item.elegivel_limpeza?"limpeza":"protegida"}">
     <img src="${safe(item.url)}" alt="${safe(item.nome_original||"Imagem do CMS")}" loading="lazy">
     <div class="media-library-info"><strong title="${safe(item.nome_original||item.caminho.split("/").pop())}">${safe(item.nome_original||item.caminho.split("/").pop())}</strong><small>${safe(item.pasta)}</small><small>${item.largura&&item.altura?`${item.largura}×${item.altura} · `:""}${formatSize(item.tamanho)} · ${new Date(item.criado_em).toLocaleDateString("pt-BR")}</small></div>
-    <div class="media-library-footer"><span class="status-pill ${item.em_uso?"ativo":"inativo"}">${item.em_uso?"Em uso":item.elegivel_limpeza?"Pode limpar":item.variante==="original"?"Original protegido":"Protegida por 7 dias"}</span><span class="media-version">${item.variante==="original"?"Original":"WebP otimizada"}</span></div>
+    <div class="media-library-footer"><span class="status-pill ${item.em_uso?"ativo":"inativo"}">${item.em_uso?"Em uso":item.elegivel_limpeza?"Pode limpar":item.variante==="original"?"Original protegido":"Protegida por 7 dias"}</span><span class="media-version">${item.variante==="original"?"Original":item.mime_type==="image/webp"?"WebP otimizada":safe((item.mime_type?.split("/")[1]||"Imagem").toUpperCase())}</span></div>
     <button type="button" class="admin-button secondary" data-media-delete="${item.id}" ${item.em_uso||!item.elegivel_limpeza?"disabled":""}>Excluir definitivamente</button>
    </article>`).join("")||'<div class="empty-state">Nenhuma imagem enviada pelo CMS ainda.</div>'}</div>
   </section>`;
+  const directUpload=app.querySelector("[data-library-direct-upload]");
+  const uploadState=app.querySelector("[data-library-upload-state]");
+  directUpload?.addEventListener("change",async()=>{
+   const files=[...(directUpload.files||[])];
+   if(!files.length)return;
+   const label=directUpload.closest(".cms-media-button");
+   label?.classList.add("busy");
+   uploadState.className="cms-media-state";
+   try{
+    const summaries=[];
+    for(let i=0;i<files.length;i++){
+     uploadState.textContent=`Otimizando e enviando ${i+1} de ${files.length}…`;
+     const result=await uploadImagem(files[i],"biblioteca",{preset:"original"});
+     summaries.push(result.summary);
+    }
+    const finalMessage=summaries.length===1?summaries[0]:`${summaries.length} imagens convertidas para WebP e enviadas. ${summaries[summaries.length-1]}`;
+    await renderMediaLibrary();
+    const freshState=app.querySelector("[data-library-upload-state]");
+    if(freshState){freshState.className="cms-media-state success";freshState.textContent=finalMessage;}
+   }catch(error){
+    uploadState.className="cms-media-state error";
+    uploadState.textContent=error.message||"Não foi possível enviar a imagem.";
+   }finally{
+    label?.classList.remove("busy");
+    directUpload.value="";
+   }
+  });
   const filter=()=>{
    const term=document.getElementById("media-search").value.trim().toLowerCase();
    const variant=document.getElementById("media-variant").value,status=document.getElementById("media-status").value;

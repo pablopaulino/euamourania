@@ -34,7 +34,7 @@ const safeImage = value => {
   const raw = String(value || "").trim();
   if (/^https?:\/\//i.test(raw)) return esc(raw);
   if (/^\/?assets\//i.test(raw)) return esc(raw.startsWith("/") ? raw : `/${raw}`);
-  return "/assets/Design sem nome (9).png";
+  return "/assets/compartilhamento-logo.png";
 };
 const safeHttp = value => /^https?:\/\//i.test(value || "") ? esc(value) : "";
 const compact = (value = "", length = 112) => {

@@ -1,5 +1,6 @@
 import {exigirParceiro} from './auth.js';
 import {getSupabase} from '../assets/js/services/supabaseClient.js';
+import {buildCleanFilename,optimizeImageFile} from '../assets/js/services/imageOptimizer.js';
 import {normalizePartnerLinks,partnerPath} from './paths.js';
 export const db=getSupabase();
 export const acesso=await exigirParceiro();
@@ -46,10 +47,14 @@ export function notice(message,error=false,kind='success'){
 }
 export async function salvar(dados){const {data,error}=await db.rpc('parceiro_atualizar_cadastro',{p_guia_id:acesso.guia.id,p_dados:dados});if(error)throw error;Object.assign(acesso.guia,dados,{atualizado_em:data.atualizado_em});notice('Alterações salvas.');return data;}
 export async function upload(file){
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('Use JPG, PNG ou WebP de até 5 MB.');
-  const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];
-  const path=`parceiros/${acesso.guia.id}/${crypto.randomUUID()}.${ext}`;
-  const {error}=await db.storage.from('cms-media').upload(path,file,{contentType:file.type,upsert:false});
+  if(!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type)||file.size>10*1024*1024)throw new Error('Use JPG, PNG, WebP ou AVIF de até 10 MB.');
+  const optimized=await optimizeImageFile(file,{folder:'parceiros',maxWidth:1200,quality:0.84,contextTitle:acesso?.guia?.nome||''});
+  const outFile=optimized.file;
+  const ext=outFile.type==='image/jpeg'?'jpg':outFile.type.split('/')[1]||'webp';
+  const cleanName=buildCleanFilename(outFile.name,{contextTitle:acesso?.guia?.nome||'',folder:'parceiros',extension:ext});
+  const stem=cleanName.replace(/\.[^.]+$/,'')||'parceiro';
+  const path=`parceiros/${acesso.guia.id}/${stem}-${crypto.randomUUID().slice(0,8)}.${ext}`;
+  const {error}=await db.storage.from('cms-media').upload(path,outFile,{cacheControl:'31536000',contentType:outFile.type,upsert:false});
   if(error)throw error;
   return db.storage.from('cms-media').getPublicUrl(path).data.publicUrl;
 }

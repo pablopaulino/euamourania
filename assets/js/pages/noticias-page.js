@@ -32,7 +32,7 @@ const esc = (value = "") => String(value).replace(/[&<>'"]/g, (char) => ({
   '"': "&quot;",
 })[char]);
 
-const safeImage = (value, options = {}) => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(responsiveImage(value, options)) : "../assets/Design sem nome (9).png";
+const safeImage = (value, options = {}) => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(responsiveImage(value, options)) : "/assets/compartilhamento-logo.png";
 const newsUrl = (slug) => `/noticias/${encodeURIComponent(slug)}`;
 const summary = (item) => (item.resumo || "").trim();
 const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

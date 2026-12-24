@@ -350,7 +350,7 @@ module.exports = async (req, res) => {
       ? output.replace(existingCanonical, canonical)
       : output.replace("</head>", `${canonical}</head>`);
     output = replaceStructuredData(output, graph);
-    const preconnects = '<link rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co" crossorigin><link rel="preload" as="image" href="/assets/AD3A1763-min%20(1).jpg" media="(min-width: 761px)" fetchpriority="high">';
+    const preconnects = '<link rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co" crossorigin><link rel="preload" as="image" href="/assets/borboletario-entrada-urania.webp" type="image/webp" media="(min-width: 761px)" fetchpriority="high">';
     if (!output.includes('rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co"')) {
       output = output.replace("</head>", `${preconnects}</head>`);
     }

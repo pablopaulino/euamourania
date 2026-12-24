@@ -1,4 +1,5 @@
 import { getSupabase } from "./supabaseClient.js";
+import { buildCleanFilename, optimizeImageFile } from "./imageOptimizer.js";
 
 const TABELA = "campanhas_publicitarias";
 
@@ -47,11 +48,24 @@ export async function excluirCampanha(id) {
   if (error) throw error;
 }
 
-export async function uploadMidia(arquivo, pasta = "campanhas") {
-  const extensao = arquivo.name.split(".").pop()?.toLowerCase() || "bin";
-  const nome = `${pasta}/${crypto.randomUUID()}.${extensao}`;
-  const { error } = await getSupabase().storage.from("publicidade").upload(nome, arquivo, {
-    cacheControl: "3600", upsert: false, contentType: arquivo.type
+export async function uploadMidia(arquivo, pasta = "campanhas", { contextTitle = "" } = {}) {
+  let fileToUpload = arquivo;
+  if (arquivo?.type?.startsWith("image/") && arquivo.type !== "image/gif" && arquivo.type !== "image/svg+xml") {
+    const optimized = await optimizeImageFile(arquivo, {
+      folder: `publicidade/${pasta}`,
+      maxWidth: pasta === "logos" || pasta === "mobile" ? 800 : 1600,
+      contextTitle
+    });
+    fileToUpload = optimized.file;
+  }
+  const extensao = fileToUpload.type === "image/webp" ? "webp" : fileToUpload.type === "image/jpeg" ? "jpg" : (fileToUpload.name.split(".").pop()?.toLowerCase() || "bin");
+  const cleanName = arquivo?.type?.startsWith("image/")
+    ? buildCleanFilename(fileToUpload.name, { contextTitle, folder: `publicidade/${pasta}`, extension: extensao })
+    : `${pasta}-${extensao}`;
+  const stem = cleanName.replace(/\.[^.]+$/, "") || "midia";
+  const nome = `${pasta}/${stem}-${crypto.randomUUID().slice(0, 8)}.${extensao}`;
+  const { error } = await getSupabase().storage.from("publicidade").upload(nome, fileToUpload, {
+    cacheControl: "31536000", upsert: false, contentType: fileToUpload.type
   });
   if (error) throw error;
   return getSupabase().storage.from("publicidade").getPublicUrl(nome).data.publicUrl;

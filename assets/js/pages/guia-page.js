@@ -14,7 +14,7 @@ const esc = (v = "") => String(v).replace(/[&<>'"]/g, c => ({
   '"': "&quot;"
 }[c]));
 const safeImage = v => /^https?:\/\//i.test(v || "") || /^\/?assets\//.test(v || "") ? esc(v) : "";
-const placeholder = '<div class="media-placeholder"><img src="assets/1505 - Urania - Logo Horizontal - 1.png" alt="Eu Amo Urânia" width="190" height="56" loading="lazy" decoding="async"></div>';
+const placeholder = '<div class="media-placeholder"><img src="/assets/logo-eu-amo-urania-horizontal.webp" alt="Eu Amo Urânia" width="190" height="56" loading="lazy" decoding="async"></div>';
 const normalize = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PAGE_SIZE = 6;
 let itens = [];

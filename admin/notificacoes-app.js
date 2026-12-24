@@ -276,7 +276,7 @@ function openForm() {
       </div>
       <div class="push-field full"><label>Título *</label><input name="titulo" maxlength="80" required placeholder="Ex.: Agenda do fim de semana"><small class="push-counter" id="title-count">0/80</small></div>
       <div class="push-field full"><label>Mensagem *</label><textarea name="mensagem" maxlength="220" required placeholder="Conte a novidade em poucas palavras."></textarea><small class="push-counter" id="body-count">0/220</small></div>
-      <div class="push-field full"><label for="push-image">Imagem da notificação (opcional)</label><input id="push-image" type="file" accept="image/jpeg,image/png"><button type="button" class="admin-button secondary" id="push-image-remove">Remover imagem</button><small>JPG ou PNG de até 1 MB. A imagem pode aparecer no Android; no iPhone depende de uma atualização do aplicativo.</small><small id="push-image-status" aria-live="polite"></small></div>
+      <div class="push-field full"><label for="push-image">Imagem da notificação (opcional)</label><input id="push-image" type="file" accept="image/jpeg,image/png"><button type="button" class="admin-button secondary" id="push-image-remove">Remover imagem</button><small>JPG ou PNG de até 8 MB (otimizada automaticamente para envio leve no Android e iPhone).</small><small id="push-image-status" aria-live="polite"></small></div>
       <div class="push-field"><label>Público</label><select name="plataforma"><option value="todos">Android e iPhone</option><option value="android">Somente Android</option><option value="ios">Somente iPhone</option></select></div>
       <div class="push-field"><label>Interesse</label><select name="tema"><option value="geral">Informação geral (todos)</option><option value="agenda_eventos">Agenda e eventos</option><option value="noticias">Notícias importantes</option><option value="descobertas">Descobertas em Urânia</option><option value="comunidade">Comunidade</option><option value="melhores">Melhores de Urânia</option><option value="parceiros_ofertas">Novidades de parceiros</option></select><small>O envio respeita as escolhas feitas em Meu Viva.</small></div>
       <div class="push-field"><label>Ao tocar, abrir</label><select name="destino_tipo"><option value="home">Página inicial</option><option value="empresa">Empresa do guia</option><option value="turismo">Ponto turístico</option><option value="evento">Evento ou edição</option><option value="noticia">Notícia</option><option value="melhores">Melhores de Urânia</option><option value="telefones_uteis">Telefones úteis</option></select></div>
@@ -326,11 +326,11 @@ function openForm() {
     previewImage.hidden = !file;
     imageStatus.textContent = "";
     if (!file) { previewImage.removeAttribute("src"); return; }
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 1024 * 1024) {
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 8 * 1024 * 1024) {
       imageInput.value = "";
       previewImage.hidden = true;
       previewImage.removeAttribute("src");
-      imageStatus.textContent = "Escolha um arquivo JPG ou PNG de até 1 MB.";
+      imageStatus.textContent = "Escolha um arquivo JPG ou PNG de até 8 MB.";
       imageInput.setCustomValidity(imageStatus.textContent);
       return;
     }
@@ -445,12 +445,13 @@ function openForm() {
       const file = imageInput.files?.[0];
       if (file) {
         validarImagem(file);
-        if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 1024 * 1024) throw new Error("Escolha um arquivo JPG ou PNG de até 1 MB.");
+        if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 8 * 1024 * 1024) throw new Error("Escolha um arquivo JPG ou PNG de até 8 MB.");
         if (uploadedFile !== file || !uploadedUrl) {
-          button.textContent = "Enviando imagem…";
-          const uploaded = await uploadImagem(file, "comunicacao/notificacoes");
+          button.textContent = "Otimizando e enviando imagem…";
+          const uploaded = await uploadImagem(file, "comunicacao/notificacoes", { contextTitle: values.titulo });
           uploadedFile = file;
           uploadedUrl = uploaded.url;
+          if (uploaded.summary) imageStatus.textContent = uploaded.summary;
         }
         payload.imagem_url = uploadedUrl;
       }
