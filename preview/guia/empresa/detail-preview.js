@@ -216,6 +216,19 @@ async function render() {
         ${structuredHours.length || item.horario ? `<aside class="hours-panel"><div class="hours-title">${icons.clock}<div><p>Horários</p><h2>Quando encontrar aberto</h2></div></div>${hoursMarkup(item)}</aside>` : ""}
       </section>
 
+      <section class="guide-owner-cta detail-container" aria-labelledby="guide-owner-cta-title">
+        <div class="guide-owner-cta-card">
+          <div class="guide-owner-cta-copy">
+            <h2 id="guide-owner-cta-title">Esta empresa é sua?</h2>
+            <p>Atualize horários, fotos e informações grátis ou ganhe destaque no Guia Comercial e no aplicativo Viva Urânia.</p>
+          </div>
+          <div class="guide-owner-cta-actions">
+            <a class="guide-owner-cta-primary" href="/divulgue?empresa=${encodeURIComponent(item.nome || "")}&slug=${encodeURIComponent(item.slug || item.id)}&origem=guia-proprietario#adesao" data-guide-owner-cta="divulgue">Atualizar ou destacar ${icons.arrow}</a>
+            <a class="guide-owner-cta-secondary" href="/app/seja-parceiro?empresa=${encodeURIComponent(item.nome || "")}&origem=guia-proprietario" data-guide-owner-cta="app">Plano Parceiro do App</a>
+          </div>
+        </div>
+      </section>
+
       ${related.companies.length ? `<section class="detail-related detail-container">${sectionHeading("Mais no Guia", `Outras opções em ${item.categoria_nome || "Urânia"}`, "Empresas e serviços que também podem ajudar você.", guideListUrl)}<div class="company-related-grid">${related.companies.map(companyCard).join("")}</div></section>` : ""}
       ${related.tourism.length ? `<section class="tourism-related"><div class="detail-container">${sectionHeading("Descubra Urânia", "Tem sempre algo para conhecer.", "Lugares, sabores e experiências perto de você.", "/turismo.html")}<div class="tourism-related-grid">${related.tourism.map(tourismCard).join("")}</div></div></section>` : ""}
       ${related.news.length ? `<section class="detail-related detail-container">${sectionHeading("Agora em Urânia", "O que está acontecendo na cidade.", "Informação local, direta e feita para quem vive aqui.", "/news/")}<div class="news-related-grid">${related.news.map(newsCard).join("")}</div></section>` : ""}

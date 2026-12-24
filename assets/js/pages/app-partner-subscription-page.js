@@ -1,5 +1,10 @@
 import { registrarEventoSite } from "../services/analyticsService.js";
 import { getSupabase } from "../services/supabaseClient.js";
+import { trackGA4Event } from "./google-analytics-page.js";
+
+const queryParams = new URLSearchParams(window.location.search);
+const queryEmpresa = (queryParams.get("empresa") || "").trim().slice(0, 120);
+const queryOrigin = (queryParams.get("origem") || "").trim().slice(0, 80);
 
 let offerSlots = null;
 const plans = {
@@ -63,9 +68,10 @@ function whatsappUrl(plan) {
   const monthlyCopy = plan.label === "Mensal"
     ? `${currency(plan.price)} por mês`
     : `${currency(plan.price)} no total (${plan.equivalent.replace("Equivale a ", "").replace(".", "")})`;
+  const companyPrefix = queryEmpresa ? `Sou da empresa ${queryEmpresa}. ` : "";
   const message = plan.label === "Anual" && offerSlots > 0
-    ? "Olá! Quero consultar a oferta anual do Plano Parceiro do Viva por R$ 199,90 no primeiro ano, com renovação anual por R$ 459,00."
-    : `Olá! Quero assinar o Plano Parceiro do Viva no período ${plan.label.toLowerCase()}, por ${monthlyCopy}.`;
+    ? `Olá! ${companyPrefix}Quero consultar a oferta anual do Plano Parceiro do Viva por R$ 199,90 no primeiro ano, com renovação anual por R$ 459,00.`
+    : `Olá! ${companyPrefix}Quero assinar o Plano Parceiro do Viva no período ${plan.label.toLowerCase()}, por ${monthlyCopy}.`;
   return `https://wa.me/5517976005583?text=${encodeURIComponent(message)}`;
 }
 
@@ -131,10 +137,18 @@ function selectPlan(id, shouldTrack = true) {
     contact.setAttribute("aria-label", `Quero o período ${selected.label} do Plano Parceiro do Viva`);
   }
 
-  if (shouldTrack) track("app_parceria_periodo_selecionado", {
-    periodo: id,
-    valor: selected.price
-  });
+  if (shouldTrack) {
+    track("app_parceria_periodo_selecionado", {
+      periodo: id,
+      valor: selected.price
+    });
+    trackGA4Event("select_item", {
+      item_list_name: "plano_parceiro_viva",
+      item_name: id,
+      value: selected.price,
+      currency: "BRL"
+    });
+  }
 }
 
 selector?.addEventListener("click", event => {
@@ -172,10 +186,25 @@ document.querySelectorAll("a[href^='#']").forEach(link => {
 
 contact?.addEventListener("click", () => {
   const id = contact.dataset.selectedPlan || "monthly";
+  const selected = getPlan(id);
   track("app_parceria_whatsapp_clique", {
     periodo: id,
-    valor: plans[id]?.price || plans.monthly.price,
-    destino: contact.href
+    valor: selected.price,
+    destino: contact.href,
+    ...(queryOrigin ? { origem_cta: queryOrigin } : {})
+  });
+  trackGA4Event("contact_whatsapp", {
+    lead_source: "app_seja_parceiro",
+    plan: id,
+    origin: queryOrigin || "direto"
+  });
+  trackGA4Event("generate_lead", {
+    lead_source: "app_seja_parceiro",
+    method: "whatsapp",
+    plan: id,
+    value: selected.price,
+    currency: "BRL",
+    origin: queryOrigin || "direto"
   });
 });
 

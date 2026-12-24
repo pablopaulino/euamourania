@@ -107,8 +107,23 @@ document.addEventListener("click", event => {
   if (eventCard || eventPrincipal || eventEdition) record("evento_click", resource);
   if (tourism) record("turismo_click", resource);
   if (channel) record("link_click", { ...resource, destino: href });
-  if (/wa\.me|whatsapp\.com/i.test(href)) record("whatsapp_click", { ...resource, destino: href });
+  if (/wa\.me|whatsapp\.com/i.test(href)) {
+    record("whatsapp_click", { ...resource, destino: href });
+    window.euamTrackGA4?.("contact_whatsapp", {
+      resource_type: resource.recursoTipo || "portal",
+      page_path: location.pathname
+    });
+  }
   else if (/instagram\.com/i.test(href)) record("instagram_click", { ...resource, destino: href });
+  const ownerCta = link.closest("[data-guide-owner-cta]");
+  if (ownerCta) {
+    const ctaTarget = ownerCta.dataset.guideOwnerCta || "divulgue";
+    record("guia_proprietario_cta_clique", { ...resource, destino: href, metadados: { destino_cta: ctaTarget } });
+    window.euamTrackGA4?.("guide_owner_cta_click", {
+      cta_target: ctaTarget,
+      page_path: location.pathname
+    });
+  }
   else if (/^https?:/i.test(href) && new URL(href).origin !== location.origin) record("external_click", { ...resource, destino: href });
 });
 
