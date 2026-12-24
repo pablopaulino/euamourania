@@ -3,7 +3,7 @@ import { getAdminModule } from "./admin-modules.js";
 // Each section opens the first tab available to the signed-in administrator.
 export const sections = [
   ["Visão geral", ["dashboard"]],
-  ["Audiência & Métricas", ["audiencia"]],
+  ["Audiência & Métricas", ["audiencia", "saude_seo"]],
   ["Notícias", ["noticias", "noticia_editor", "aprovacoes", "automacao_editorial"]],
   ["Agenda & Eventos", ["eventos", "eventos_principais", "eventos_edicoes"]],
   ["Categorias", ["categorias"]],
@@ -22,6 +22,7 @@ export const sections = [
 ];
 
 const labels = {
+  audiencia: "Audiência", saude_seo: "Saúde SEO",
   automacao_editorial: "Automação (indisponível)",
   noticias: "Todas as matérias", aprovacoes: "Fila de aprovação", eventos: "Agenda simples",
   noticia_editor: "Editor", eventos_principais: "Eventos principais", eventos_edicoes: "Edições históricas",

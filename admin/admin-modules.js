@@ -3,6 +3,7 @@ const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 export const ADMIN_MODULE_ICONS = {
   dashboard: icon(`<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.5V19h11v-8.5"/><path d="M10 19v-4h4v4"/>`),
   audience: icon(`<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4"/><path d="M12 16V8"/><path d="M16 16v-7"/><path d="M7 9l4-3 4 2 4-5"/>`),
+  seo: icon(`<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="m8 11.5 1.8-1.8 1.5 1.3 2.2-2.5"/>`),
   news: icon(`<path d="M5 5.5h10.5a2.5 2.5 0 0 1 2.5 2.5v10.5H7.5A2.5 2.5 0 0 1 5 16V5.5Z"/><path d="M18 8h1.8v8.4a2.1 2.1 0 0 1-1.8 2.1"/><path d="M8.5 9h5.5"/><path d="M8.5 12h5.5"/><path d="M8.5 15h3.5"/>`),
   approval: icon(`<path d="m5 12 4 4 10-10"/><path d="M4 6h8"/><path d="M4 18h12"/>`),
   calendar: icon(`<path d="M7 3.5v3"/><path d="M17 3.5v3"/><rect x="4.5" y="5.5" width="15" height="15" rx="3"/><path d="M4.5 10h15"/><path d="M8.5 14h.01"/><path d="M12 14h.01"/><path d="M15.5 14h.01"/>`),
@@ -39,6 +40,7 @@ export const ADMIN_MODULES = {
   banners: { label: "Banners", description: "Gerencie as peças exibidas nos espaços públicos.", route: "/admin/banners", group: "Comercial", icon: "ads", permission: "publicidade", action: "acessar" },
   dashboard: { label: "Visão geral", description: "Central de operação do portal, aplicativo e módulos administrativos.", route: "/admin", group: "Operação", icon: "dashboard", keywords: ["home", "dashboard", "central"], dashboard: { domain: "Operação", indicator: "Saúde geral" } },
   audiencia: { label: "Audiência", description: "Leitura de acessos, cliques e desempenho real do portal e app.", route: "/admin/audiencia", group: "Operação", permission: "insights", icon: "audience", keywords: ["analytics", "dados", "visualizações"], dashboard: { domain: "Operação", indicator: "Interações" } },
+  saude_seo: { label: "Saúde SEO", description: "Search Console, tráfego orgânico no GA4 e auditoria SEO de notícias, Guia e Turismo.", route: "/admin/saude-seo", group: "Operação", permission: "insights", icon: "seo", keywords: ["seo", "google", "search console", "ga4", "orgânico", "oportunidades", "ctr"], dashboard: { domain: "Operação", indicator: "Saúde SEO" } },
   noticias: { label: "Notícias", description: "Matérias, rascunhos, SEO e publicação editorial.", route: "/admin/noticias", group: "Conteúdo", icon: "news", keywords: ["editorial", "matérias", "conteúdo"], primaryAction: "Nova notícia", permission: "noticias", dashboard: { domain: "Conteúdo", indicator: "Publicadas" } },
   aprovacoes: { action: "publicar", label: "Aprovações", description: "Fila editorial de revisão e publicação.", route: "/admin/aprovacoes", group: "Conteúdo", icon: "approval", keywords: ["fila", "revisão"], permission: "noticias", dashboard: { domain: "Conteúdo", indicator: "Pendências" } },
   eventos: { label: "Agenda simples", description: "Eventos pontuais exibidos no site e aplicativo.", route: "/admin/agenda", group: "Conteúdo", icon: "calendar", keywords: ["agenda", "evento"], primaryAction: "Novo evento", permission: "eventos", dashboard: { domain: "Conteúdo", indicator: "Próximos" } },

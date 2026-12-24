@@ -68,6 +68,7 @@ const moduleRoutes = {
   categorias: { module: cmsModule },
   aprovacoes: { module: editorialModule },
   audiencia: { module: editorialModule },
+  saude_seo: { module: () => import("./seo-health.js") },
   newsletters: { module: communicationModule },
   assinantes: { module: communicationModule },
   configuracoes_site: { module: () => import("./site-settings.js") },
@@ -2245,7 +2246,7 @@ async function openView(view, options) {
   try {
     const styleFiles = {
       noticias: ["cms-v2"], noticia_editor: ["cms-v2","news-editor","editorial-audience"],
-      categorias: ["cms-v2"], configuracoes_site: ["cms-v2"], audiencia: ["editorial-audience"], aprovacoes: ["editorial-audience"]
+      categorias: ["cms-v2"], configuracoes_site: ["cms-v2"], audiencia: ["editorial-audience"], saude_seo: ["seo-health"], aprovacoes: ["editorial-audience"]
     };
     for (const name of styleFiles[view] || []) {
       const href = "/admin/" + name + ".css";

@@ -67,27 +67,46 @@ function reportRows(report){
     ...metrics.map((name,index)=>[name,Number(row.metricValues?.[index]?.value||0)])
   ]));
 }
-async function analyticsReport(startDate,endDate,token,prefix=""){
+async function analyticsReport(startDate,endDate,token,prefix="",isSeo=false){
   if(!/^\d+$/.test(PROPERTY_ID))throw Object.assign(new Error("GA4_PROPERTY_ID não configurada."),{status:503});
   const dateRanges=[{startDate,endDate}],metricOrder=name=>[{metric:{metricName:name},desc:true}];
   const dimensionFilter=prefix?{filter:{fieldName:"pagePath",stringFilter:{matchType:"BEGINS_WITH",value:prefix}}}:undefined;
-  const pageLimit=prefix?"50":"10";
+  const pageLimit=prefix?"50":(isSeo?"30":"10");
   const withFilter=req=>dimensionFilter?{...req,dimensionFilter}:req;
-  const body={requests:[
+  const requests=[
     withFilter({dateRanges,metrics:["activeUsers","sessions","screenPageViews","eventCount","averageSessionDuration","engagementRate"].map(name=>({name}))}),
     withFilter({dateRanges,dimensions:[{name:"date"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"}],orderBys:[{dimension:{dimensionName:"date"}}],limit:"400"}),
     withFilter({dateRanges,dimensions:[{name:"pagePath"}],metrics:[{name:"screenPageViews"},{name:"activeUsers"},{name:"userEngagementDuration"}],orderBys:metricOrder("screenPageViews"),limit:pageLimit}),
     withFilter({dateRanges,dimensions:[{name:"sessionDefaultChannelGroup"}],metrics:[{name:"sessions"},{name:"activeUsers"}],orderBys:metricOrder("sessions"),limit:"10"}),
     withFilter({dateRanges,dimensions:[{name:"deviceCategory"}],metrics:[{name:"activeUsers"}],orderBys:metricOrder("activeUsers"),limit:"10"})
-  ]};
-  const data=await googleFetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY_ID}:batchRunReports`,{method:"POST",body,token});
+  ];
+  if(isSeo&&!prefix){
+    requests.push({
+      dateRanges,
+      dimensions:[{name:"pagePath"}],
+      metrics:[{name:"sessions"},{name:"activeUsers"},{name:"screenPageViews"}],
+      dimensionFilter:{filter:{fieldName:"sessionDefaultChannelGroup",stringFilter:{matchType:"EXACT",value:"Organic Search"}}},
+      orderBys:metricOrder("sessions"),
+      limit:"30"
+    });
+  }
+  const data=await googleFetch(`https://analyticsdata.googleapis.com/v1beta/properties/${PROPERTY_ID}:batchRunReports`,{method:"POST",body:{requests},token});
   const reports=data.reports||[],summary=reportRows(reports[0]||{})[0]||{};
+  const channels=reportRows(reports[3]||{});
+  const organicChannel=channels.find(item=>String(item.sessionDefaultChannelGroup||"").toLowerCase()==="organic search")||null;
+  const totalSessions=channels.reduce((sum,item)=>sum+Number(item.sessions||0),0)||Number(summary.sessions||0);
+  const organicSummary=organicChannel?{
+    sessions:Number(organicChannel.sessions||0),
+    activeUsers:Number(organicChannel.activeUsers||0),
+    share:totalSessions>0?Number(organicChannel.sessions||0)/totalSessions:0
+  }:{sessions:0,activeUsers:0,share:0};
   return{
     summary,
     daily:reportRows(reports[1]||{}).map(item=>({...item,date:item.date?`${item.date.slice(0,4)}-${item.date.slice(4,6)}-${item.date.slice(6,8)}`:""})),
     pages:reportRows(reports[2]||{}),
-    channels:reportRows(reports[3]||{}),
-    devices:reportRows(reports[4]||{})
+    channels,
+    devices:reportRows(reports[4]||{}),
+    ...(isSeo?{organicSummary,organicPages:reportRows(reports[5]||{})}:{})
   };
 }
 async function searchQuery(startDate,endDate,dimensions,token,rowLimit=10){
@@ -100,16 +119,34 @@ const normalizeSearchRows=data=>(data.rows||[]).map(row=>({
   item:row.keys?.join(" · ")||"Total",clicks:Number(row.clicks||0),impressions:Number(row.impressions||0),
   ctr:Number(row.ctr||0),position:Number(row.position||0)
 }));
-async function searchConsoleReport(startDate,endDate,token){
+function pickSeoOpportunities(rows=[]){
+  return rows
+    .filter(row=>row.impressions>=10&&(row.ctr<0.04||(row.position>=4&&row.position<=25)))
+    .sort((a,b)=>b.impressions-a.impressions)
+    .slice(0,25)
+    .map(row=>{
+      let reason="Melhorar título e descrição SEO";
+      if(row.position>=4&&row.position<=12&&row.ctr<0.035)reason="Na 1ª página com CTR baixo: otimize título/descrição para atrair cliques";
+      else if(row.position>12&&row.position<=25)reason="Na 2ª página do Google: reforce conteúdo, subtítulos e links internos";
+      else if(row.ctr<0.04)reason="Muitas impressões e CTR baixo: melhore chamada do título SEO";
+      else reason="Posição próxima ao Top 3: refine cobertura e links internos";
+      return{...row,reason};
+    });
+}
+async function searchConsoleReport(startDate,endDate,token,isSeo=false){
+  const limit=isSeo?50:10;
   const [summary,queries,pages]=await Promise.all([
     searchQuery(startDate,endDate,[],token,1),
-    searchQuery(startDate,endDate,["query"],token,10),
-    searchQuery(startDate,endDate,["page"],token,10)
+    searchQuery(startDate,endDate,["query"],token,limit),
+    searchQuery(startDate,endDate,["page"],token,limit)
   ]);
+  const queryRows=normalizeSearchRows(queries);
+  const pageRows=normalizeSearchRows(pages);
   return{
     summary:normalizeSearchRows(summary)[0]||{clicks:0,impressions:0,ctr:0,position:0},
-    queries:normalizeSearchRows(queries),
-    pages:normalizeSearchRows(pages)
+    queries:queryRows,
+    pages:pageRows,
+    ...(isSeo?{opportunities:{pages:pickSeoOpportunities(pageRows),queries:pickSeoOpportunities(queryRows)}}:{})
   };
 }
 function validDate(value){return/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(new Date(`${value}T12:00:00Z`).getTime())}
@@ -123,13 +160,14 @@ module.exports=async(req,res)=>{
   const startDate=String(req.query.start||""),endDate=String(req.query.end||"");
   if(!validDate(startDate)||!validDate(endDate)||startDate>endDate)return res.status(400).json({error:"Período inválido."});
   if((new Date(endDate)-new Date(startDate))/864e5>366)return res.status(400).json({error:"O período máximo é de 367 dias."});
-  const cacheKey=`${startDate}:${endDate}:${prefix}`,cached=reportCache.get(cacheKey);
+  const isSeo=String(req.query.seo||"")==="1";
+  const cacheKey=`${startDate}:${endDate}:${prefix}:${isSeo?"seo":"std"}`,cached=reportCache.get(cacheKey);
   if(cached&&cached.expiresAt>Date.now())return res.status(200).json(cached.data);
   try{
     const token=await googleToken();
     const results=await Promise.allSettled([
-      analyticsReport(startDate,endDate,token,prefix),
-      prefix?Promise.resolve(null):searchConsoleReport(startDate,endDate,token)
+      analyticsReport(startDate,endDate,token,prefix,isSeo),
+      prefix?Promise.resolve(null):searchConsoleReport(startDate,endDate,token,isSeo)
     ]);
     const data={
       ga4:results[0].status==="fulfilled"?results[0].value:{error:results[0].reason.message},

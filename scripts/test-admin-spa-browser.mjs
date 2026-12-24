@@ -32,7 +32,7 @@ function mockClient() {
     });
   }
   const db = {
-    auth: {onAuthStateChange() {}, async getSession() { return {data:{session:{user:{id:"user"}}}}; }},
+    auth: {onAuthStateChange() {}, async getSession() { return {data:{session:{access_token:"mock-token",user:{id:"user"}}}}; }},
     from: query,
     async rpc(name, args) {
       if (name !== "obter_resumo_dashboard_audiencia") return {data:[], error:null};
@@ -61,6 +61,24 @@ async function fixture(route) {
     if (url.pathname.endsWith("/supabaseClient.js")) {
       return route.fulfill({contentType:"text/javascript",
         body:"export const supabaseConfigurado=()=>true;export const getSupabase=(" + mockClient.toString() + ")();"});
+    }
+    if (url.pathname === "/api/google-audience") {
+      return route.fulfill({json:{
+        ga4:{
+          summary:{activeUsers:120,sessions:180,screenPageViews:410,engagementRate:0.62},
+          organicSummary:{sessions:95,activeUsers:78,share:0.527},
+          organicPages:[{pagePath:"/noticias/materia-local",sessions:42,activeUsers:36,screenPageViews:58}]
+        },
+        searchConsole:{
+          summary:{clicks:84,impressions:2640,ctr:0.0318,position:8.4},
+          queries:[{item:"urania sp noticias",clicks:31,impressions:820,ctr:0.0378,position:6.2}],
+          pages:[{item:"https://euamourania.com.br/noticias/materia-local",clicks:22,impressions:790,ctr:0.0278,position:7.1}],
+          opportunities:{
+            pages:[{item:"https://euamourania.com.br/noticias/materia-local",clicks:22,impressions:790,ctr:0.0278,position:7.1,reason:"Na 1ª página com CTR baixo: otimize título/descrição para atrair cliques"}],
+            queries:[{item:"guia comercial urania",clicks:9,impressions:410,ctr:0.022,position:8.9,reason:"Na 1ª página com CTR baixo: otimize título/descrição para atrair cliques"}]
+          }
+        }
+      }});
     }
     if (url.pathname.startsWith("/rest/v1/")) {
       queries.push([request.method(), url.pathname, url.search]);
@@ -201,6 +219,15 @@ try {
   await page.locator('#section-tabs [data-view="natal_premiado"]').click();
   await page.locator('button[data-new="prizes"]').click();
   await page.locator('#natal-form [name="name"]').waitFor();
+  await nav.locator('[data-view="audiencia"]').click();
+  await page.locator('#section-tabs [data-view="saude_seo"]').click();
+  await page.waitForURL("**/admin/saude-seo");
+  await page.locator(".seo-kpi-strip .seo-kpi-value").first().waitFor();
+  assert.match(await page.locator(".seo-health").innerText(), /Páginas com maior potencial/);
+  await page.locator('[data-seo-tab="news"]').click();
+  await page.locator('[data-edit-target="noticia"]').first().waitFor();
+  await page.locator('[data-seo-tab="local"]').click();
+  await page.locator('[data-edit-target="guia_comercial"]').first().waitFor();
   await nav.locator('[data-view="configuracoes_site"]').click();
   await page.locator("#settings-group").selectOption({label:"Informações principais"});
   const name = page.locator("#cfg-nome_site");

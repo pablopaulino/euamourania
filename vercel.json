@@ -2038,6 +2038,10 @@
       "destination": "/admin/index.html"
     },
     {
+      "source": "/admin/saude-seo",
+      "destination": "/admin/index.html"
+    },
+    {
       "source": "/admin/configuracoes",
       "destination": "/admin/index.html"
     },
