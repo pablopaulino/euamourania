@@ -51,7 +51,7 @@ body.viva-partners-page {
   font-size: clamp(3.5rem, 6vw, 5.8rem);
   font-weight: 750;
   line-height: .88;
-  letter-spacing: -.078em;
+  letter-spacing: -.045em;
 }
 
 .viva-partners-hero h1 span {
@@ -144,13 +144,13 @@ body.viva-partners-page {
   margin: 0;
   color: var(--landing-ink);
   font-weight: 750;
-  letter-spacing: -.065em;
+  letter-spacing: -.04em;
 }
 
 .viva-partners-directory-head h2 { font-size: clamp(3rem, 6vw, 5.5rem); line-height: .94; }
 
 .viva-partners-directory-head > p,
-.viva-partners-group-head > p { margin: 0; color: #74777d; line-height: 1.55; }
+.viva-partners-group-head > p { margin: 0; color: #565a61; line-height: 1.55; }
 
 .viva-partners-tools {
   display: grid;
@@ -168,8 +168,8 @@ body.viva-partners-page {
 
 .viva-partners-tools label > span {
   padding-left: .55rem;
-  color: #8a8d92;
-  font-size: .62rem;
+  color: #565a61;
+  font-size: .75rem;
   font-weight: 750;
   letter-spacing: .11em;
   text-transform: uppercase;
@@ -197,7 +197,7 @@ body.viva-partners-page {
   box-shadow: 0 0 0 4px rgba(245, 0, 25, .07);
 }
 
-.viva-partners-status { min-height: 1.4rem; margin: .75rem .2rem 0; color: #888b90; font-size: .74rem; }
+.viva-partners-status { min-height: 1.4rem; margin: .75rem .2rem 0; color: #565a61; font-size: .78rem; }
 .viva-featured-partners, .viva-all-partners { padding-top: clamp(3.5rem, 7vw, 6rem); }
 .viva-partners-group-head { margin-bottom: 1.25rem; }
 .viva-partners-group-head h2 { font-size: clamp(2.3rem, 4.5vw, 4rem); line-height: .96; }
@@ -249,7 +249,7 @@ body.viva-partners-page {
   color: #222428;
   background: rgba(255, 255, 255, .88);
   border-radius: 999px;
-  font-size: .62rem;
+  font-size: .75rem;
   font-weight: 750;
   letter-spacing: .08em;
   text-transform: uppercase;

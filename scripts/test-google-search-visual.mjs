@@ -65,7 +65,7 @@ const [home, homeApi, newsApi, sitemapApi, vercelSource] = await Promise.all([
 ]);
 const vercel = JSON.parse(vercelSource);
 
-must(home.includes('"@type": "Organization"'), "Home não possui Organization.");
+must(home.includes('"@type": "NewsMediaOrganization"') || home.includes('"@type": "Organization"'), "Home não possui Organization/NewsMediaOrganization.");
 must(home.includes('"@type": "WebSite"'), "Home não possui WebSite.");
 const homeJsonLd = [...home.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
   .map(([, content]) => JSON.parse(content));

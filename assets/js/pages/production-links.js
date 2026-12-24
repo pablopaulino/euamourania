@@ -1,5 +1,4 @@
 import { awardFromPreview, awardPath, awardPreviewBase } from "../melhoresRoutes.mjs";
-import "./natal-premiado-popup.js";
 
 const routeMap = new Map([
   ["/preview/home/", "/"], ["/preview/noticias/", "/news/"], ["/preview/guia/", "/guia.html"],
@@ -54,9 +53,58 @@ function rewriteLinks(root = document) {
     const next = productionUrl(form.getAttribute("action"));
     if (next !== form.getAttribute("action")) form.setAttribute("action", next);
   });
+  root.querySelectorAll?.("a .viva-verified[tabindex]").forEach(badge => {
+    badge.removeAttribute("tabindex");
+  });
 }
 
 rewriteLinks();
 new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
   if (node.nodeType === Node.ELEMENT_NODE) rewriteLinks(node);
 }))).observe(document.documentElement, { childList: true, subtree: true });
+
+function enhancePortalHeader() {
+  const header = document.querySelector(".site-header");
+  if (!header || header.dataset.portalHeaderEnhanced) return;
+  header.dataset.portalHeaderEnhanced = "1";
+  const menu = header.querySelector(".main-nav");
+  if (menu && header.querySelector(".app-shortcut") && !menu.querySelector(".mobile-nav-app")) {
+    const appLink = document.createElement("a");
+    appLink.className = "mobile-nav-app";
+    appLink.href = "/app";
+    appLink.innerHTML = '<img src="/assets/viva-origem-colorido.svg" alt="" width="20" height="20"><span>Viva Urânia</span>';
+    menu.append(appLink);
+  }
+  const desktopQuery = window.matchMedia?.("(min-width: 1021px)");
+  const syncSrOnlyNavLinks = () => {
+    const hideFromTab = Boolean(desktopQuery?.matches && !menu?.classList.contains("is-open"));
+    menu?.querySelectorAll("a.sr-only").forEach(link => {
+      if (hideFromTab) {
+        link.tabIndex = -1;
+        link.setAttribute("aria-hidden", "true");
+      } else {
+        link.removeAttribute("tabindex");
+        link.removeAttribute("aria-hidden");
+      }
+    });
+  };
+  syncSrOnlyNavLinks();
+  desktopQuery?.addEventListener?.("change", syncSrOnlyNavLinks);
+  if (menu) new MutationObserver(syncSrOnlyNavLinks).observe(menu, { attributes: true, attributeFilter: ["class"] });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (header.classList.contains("search-open")) {
+      header.classList.remove("search-open");
+      const trigger = header.querySelector(".search-trigger");
+      trigger?.setAttribute("aria-expanded", "false");
+      trigger?.focus();
+    } else if (menu?.classList.contains("is-open")) {
+      menu.classList.remove("is-open");
+      const toggle = header.querySelector(".menu-toggle");
+      toggle?.setAttribute("aria-expanded", "false");
+      toggle?.focus();
+    }
+  });
+}
+
+enhancePortalHeader();

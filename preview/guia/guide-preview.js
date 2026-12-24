@@ -69,17 +69,9 @@ async function aplicarFiltros() {
   renderizar(filtrados);
 }
 
-function mobileTags(item) {
-  const tags = [];
-  if (item.whatsapp) tags.push('<span class="tag-whatsapp">WhatsApp</span>');
-  if (item.endereco) tags.push('<span>Endereço</span>');
-  if (item.horario) tags.push('<span data-guide-hours-tag>Horário</span>');
-  return tags.length ? `<div class="guide-mobile-tags">${tags.slice(0, 3).join("")}</div>` : "";
-}
-
 function cardMarkup(item) {
   const detalhes = `/guia/${encodeURIComponent(item.slug || item.id)}`;
-  return `<article class="card-guia" id="guia-${esc(item.id)}" data-guide-id="${esc(item.id)}"${item.recomendado ? ' data-guide-featured="true"' : ""}>${item.recomendado ? '<span class="badge-destaque">Recomendado</span>' : ""}<a class="card-media guide-card-link" href="${detalhes}" aria-label="Ver detalhes de ${esc(item.nome)}">${safeImage(cardImage(item.imagem_url)) ? `<img src="${safeImage(cardImage(item.imagem_url))}" class="card-img-top" alt="${esc(item.nome)}" width="420" height="320" loading="lazy" decoding="async">` : placeholder}</a><div class="card-body">${guideAwardMeta(item, item.categoria_nome ? `<p class="guide-category">${esc(item.categoria_nome)}</p>` : "")}<h2 class="card-title"><a href="${detalhes}">${verifiedName(esc(item.nome), item.verificado)}</a></h2><p class="card-text">${esc(item.descricao || "Conheça este estabelecimento no Guia de Urânia.")}</p>${mobileTags(item)}<div class="guide-card-actions"><a href="${detalhes}" class="btn-guide-details">Ver detalhes <span aria-hidden="true">→</span></a>${item.whatsapp ? `<a href="https://wa.me/${String(item.whatsapp).replace(/\D/g, "")}" target="_blank" rel="noopener" class="btn-whatsapp" aria-label="Falar com ${esc(item.nome)} pelo WhatsApp">WhatsApp</a>` : ""}</div></div></article>`;
+  return `<article class="card-guia" id="guia-${esc(item.id)}" data-guide-id="${esc(item.id)}"${item.recomendado ? ' data-guide-featured="true"' : ""}>${item.recomendado ? '<span class="badge-destaque">Recomendado</span>' : ""}<a class="card-media guide-card-link" href="${detalhes}" aria-label="Ver detalhes de ${esc(item.nome)}">${safeImage(cardImage(item.imagem_url)) ? `<img src="${safeImage(cardImage(item.imagem_url))}" class="card-img-top" alt="${esc(item.nome)}" width="420" height="320" loading="lazy" decoding="async">` : placeholder}</a><div class="card-body">${guideAwardMeta(item, item.categoria_nome ? `<p class="guide-category">${esc(item.categoria_nome)}</p>` : "")}<h2 class="card-title"><a href="${detalhes}">${verifiedName(esc(item.nome), item.verificado)}</a></h2><p class="card-text">${esc(item.descricao || "Conheça este estabelecimento no Guia de Urânia.")}</p><div class="guide-card-actions"><a href="${detalhes}" class="btn-guide-details">Ver detalhes <span aria-hidden="true">→</span></a>${item.whatsapp ? `<a href="https://wa.me/${String(item.whatsapp).replace(/\D/g, "")}" target="_blank" rel="noopener" class="btn-whatsapp" aria-label="Falar com ${esc(item.nome)} pelo WhatsApp">WhatsApp</a>` : ""}</div></div></article>`;
 }
 
 function prepararImagens(root = container) {
@@ -97,9 +89,18 @@ function atualizarControles(dados, visiveis) {
 function renderizar(dados) {
   itensFiltrados = dados;
   if (!dados.length) {
-    container.innerHTML = "";
-    status.hidden = false;
-    status.textContent = "Nenhum item cadastrado no guia.";
+    const hasFilter = Boolean(categoriaAtual || termoAtual);
+    status.hidden = true;
+    container.innerHTML = hasFilter
+      ? `<div class="guide-empty-state"><h3>Nenhuma empresa encontrada.</h3><p>Não encontramos resultados para os filtros atuais${termoAtual ? ` (“${esc(searchInput?.value.trim() || termoAtual)}”)` : ""}.</p><button type="button" class="guide-clear-filters">Limpar filtros</button></div>`
+      : '<div class="guide-empty-state"><h3>Nenhum estabelecimento disponível agora.</h3><p>Volte em instantes ou cadastre sua empresa no Guia.</p></div>';
+    container.querySelector(".guide-clear-filters")?.addEventListener("click", () => {
+      categoriaAtual = "";
+      termoAtual = "";
+      if (searchInput) searchInput.value = "";
+      filters?.querySelectorAll(".btn-filtro").forEach(item => item.classList.toggle("ativo", item.dataset.category === ""));
+      aplicarFiltros();
+    });
     loadMore.hidden = true;
     loadStatus.textContent = "";
     return;
@@ -190,11 +191,15 @@ async function carregarMais(scroll = false) {
 loadMore.addEventListener("click", () => carregarMais(true));
 
 if ("IntersectionObserver" in window) {
-  document.body.classList.add("guia-auto-load");
+  let userHasScrolled = false;
+  const markScrolled = () => { if (window.scrollY > 40) userHasScrolled = true; };
+  window.addEventListener("scroll", markScrolled, { passive: true });
+  window.addEventListener("wheel", () => { userHasScrolled = true; }, { passive: true, once: true });
+  window.addEventListener("touchmove", () => { userHasScrolled = true; }, { passive: true, once: true });
   const observer = new IntersectionObserver(entries => {
-    if (!entries.some(entry => entry.isIntersecting) || carregandoAutomatico || loadMore.hidden) return;
+    if (!userHasScrolled || !entries.some(entry => entry.isIntersecting) || carregandoAutomatico || loadMore.hidden) return;
     carregarMais(false);
-  }, { rootMargin: "420px 0px" });
+  }, { rootMargin: "180px 0px" });
   observer.observe(loadMore);
 }
 
@@ -329,7 +334,7 @@ async function configureAppLinks() {
   try {
     const app = await getAppDownloadConfig();
     const href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html";
-    document.querySelectorAll("[data-app-download]").forEach(link => { link.href = href; });
+    document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link => { link.href = href; });
   } catch {}
 }
 
@@ -343,8 +348,8 @@ function configureNewsletter() {
   if (title) title.textContent = "Urânia direto no seu e-mail.";
   if (description) description.textContent = "Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
   if (name) {
-    name.placeholder = "Seu nome";
-    name.required = true;
+    name.placeholder = "Seu nome (opcional)";
+    name.required = false;
   }
   return true;
 }

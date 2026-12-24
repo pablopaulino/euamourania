@@ -165,9 +165,32 @@ function campaignsForPositions(items, preferences) {
 }
 function trackCampaign(item, type) { if (item?.id) callPublicRpc("registrar_evento_publicidade", { p_campanha: item.id, p_tipo: type }, { timeout: 4000, keepalive: true }).catch(() => {}); }
 function renderAdMedia(root, item, variant = "small") {
-  const image = safeUrl(item?.imagem_url || item?.logo_empresa_url);
+  if (!root) return;
+  const container = variant === "partner" ? root.closest(".partner-grid") : root.closest(".small-ad-inner");
+  const primary = safeUrl(item?.imagem_url);
+  const logo = safeUrl(item?.logo_empresa_url);
+  const sources = [
+    ...(primary ? [{ url: primary, isLogo: false }] : []),
+    ...(logo && logo !== primary ? [{ url: logo, isLogo: true }] : [])
+  ];
   const dims = variant === "partner" ? 'width="640" height="360"' : 'width="108" height="78"';
-  root.innerHTML = image ? `<img src="${esc(image)}" alt="${esc(item.empresa_anunciante || item.nome || "Publicidade")}" ${dims} loading="lazy" decoding="async">` : "";
+  const alt = esc(item?.empresa_anunciante || item?.nome || "Publicidade");
+  const collapse = () => {
+    root.innerHTML = "";
+    root.hidden = true;
+    container?.classList.add("is-text-only");
+  };
+  const mount = index => {
+    const source = sources[index];
+    if (!source) { collapse(); return; }
+    root.hidden = false;
+    container?.classList.remove("is-text-only");
+    root.classList.toggle("is-logo", source.isLogo);
+    root.innerHTML = `<img src="${esc(source.url)}" alt="${alt}" ${dims} decoding="async">`;
+    const img = root.querySelector("img");
+    img?.addEventListener("error", () => mount(index + 1), { once: true });
+  };
+  mount(0);
 }
 
 async function renderAds() {
@@ -185,8 +208,10 @@ async function renderAds() {
         const campaign = smallCampaigns[activeIndex];
         if (animate) root.classList.add("is-switching");
         window.setTimeout(() => {
-          document.getElementById("small-ad-title").textContent = campaign.empresa_anunciante || campaign.nome || "Parceiro local";
-          document.getElementById("small-ad-text").textContent = campaign.nome && campaign.nome !== campaign.empresa_anunciante ? campaign.nome : "Conheça esta iniciativa.";
+          const titleText = String(campaign.empresa_anunciante || campaign.nome || "Parceiro local").trim();
+          const campaignName = String(campaign.nome || "").trim();
+          document.getElementById("small-ad-title").textContent = titleText;
+          document.getElementById("small-ad-text").textContent = campaignName && campaignName.toLowerCase() !== titleText.toLowerCase() ? campaignName : "Conheça esta iniciativa.";
           renderAdMedia(document.getElementById("small-ad-media"), campaign);
           const link = document.getElementById("small-ad-link");
           link.href = safeUrl(campaign.link_destino) || "#";
@@ -212,8 +237,10 @@ async function renderAds() {
         const campaign = largeCampaigns[activeIndex];
         if (animate) root.classList.add("is-switching");
         window.setTimeout(() => {
-          document.getElementById("partner-title").textContent = campaign.empresa_anunciante || campaign.nome || "Parceiro de Urânia";
-          document.getElementById("partner-text").textContent = campaign.nome && campaign.nome !== campaign.empresa_anunciante ? campaign.nome : "Uma iniciativa que também faz parte da cidade.";
+          const titleText = String(campaign.empresa_anunciante || campaign.nome || "Parceiro de Urânia").trim();
+          const campaignName = String(campaign.nome || "").trim();
+          document.getElementById("partner-title").textContent = titleText;
+          document.getElementById("partner-text").textContent = campaignName && campaignName.toLowerCase() !== titleText.toLowerCase() ? campaignName : "Uma iniciativa que também faz parte da cidade.";
           renderAdMedia(document.getElementById("partner-media"), campaign, "partner");
           const link = document.getElementById("partner-link");
           link.href = safeUrl(campaign.link_destino) || "#";
@@ -233,15 +260,44 @@ async function renderAds() {
   } catch (error) { console.warn("Publicidade da prévia:", error.message); }
 }
 
+function formatAwardText(item) {
+  const description = shorten(item?.descricao, 180);
+  if (description) return description;
+  const name = String(item?.nome || "Melhores de Urânia").trim();
+  const year = item?.ano ? String(item.ano).trim() : "";
+  const title = year && !name.includes(year) ? `${name} ${year}` : name;
+  return `${title} — acompanhe a premiação que destaca empresas, serviços e profissionais escolhidos por Urânia.`;
+}
+
+function renderAwardsMedia(root, item) {
+  if (!root) return;
+  const title = item?.nome || "Melhores de Urânia";
+  const showFallback = () => {
+    root.innerHTML = `<img class="awards-signature-fallback" src="/assets/melhores/assinatura-2026.png" alt="${esc(title)}" width="640" height="380" decoding="async">`;
+    const fallbackImg = root.querySelector("img");
+    fallbackImg?.addEventListener("error", () => {
+      root.innerHTML = "<span>Melhores<br>de Urânia</span>";
+    }, { once: true });
+  };
+  const cover = safeUrl(item?.imagem_capa_url);
+  if (!cover) { showFallback(); return; }
+  root.innerHTML = `<img src="${esc(cover)}" alt="${esc(title)}" width="640" height="380" decoding="async">`;
+  const img = root.querySelector("img");
+  img?.addEventListener("error", showFallback, { once: true });
+}
+
+const SHOW_HOME_AWARDS = false;
+
 async function renderAwards() {
+  if (!SHOW_HOME_AWARDS) return;
   try {
     const rows = await fetchPublicRows("melhores_edicoes", { select: "id,nome,ano,slug,descricao,imagem_capa_url,status", status: "in.(indicacoes_abertas,votacao_aberta,votacao_encerrada,resultado_publicado)", order: "ano.desc", limit: "1" }, { ttl: 180000 });
     const item = rows[0]; if (!item) return;
     const root = document.getElementById("home-awards");
-    document.getElementById("awards-text").textContent = shorten(item.descricao, 180) || `${item.nome || "Melhores de Urânia"} ${item.ano || ""}`.trim();
+    document.getElementById("awards-text").textContent = formatAwardText(item);
     const link = document.getElementById("awards-link");
     if (item.ano) link.href = awardPath("edition", { year: item.ano });
-    if (safeUrl(item.imagem_capa_url)) document.getElementById("awards-media").innerHTML = `<img src="${esc(safeUrl(item.imagem_capa_url))}" alt="${esc(item.nome || "Melhores de Urânia")}" width="640" height="380" loading="lazy" decoding="async">`;
+    renderAwardsMedia(document.getElementById("awards-media"), item);
     root.hidden = false;
   } catch {}
 }
@@ -259,13 +315,21 @@ async function init() {
       signup.querySelector("h2").textContent = "Urânia direto no seu e-mail.";
       signup.querySelector(".newsletter-box > div > p:last-child").textContent = "Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
       const name = signup.querySelector('input[name="nome"]');
-      if (name) { name.placeholder = "Seu nome"; name.required = true; }
+      if (name) { name.placeholder = "Seu nome (opcional)"; name.required = false; }
     }
   }).catch(() => {});
   getAppDownloadConfig().then(app => {
-    const href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html";
-    document.getElementById("app-download").href = href;
-    document.getElementById("header-app").href = href;
+    const downloadLink = document.getElementById("app-download");
+    const storeHref = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app";
+    if (downloadLink) {
+      downloadLink.href = storeHref;
+      if (/^https?:\/\//i.test(storeHref) && !storeHref.startsWith(location.origin)) {
+        downloadLink.target = "_blank";
+        downloadLink.rel = "noopener noreferrer";
+      }
+    }
+    const headerApp = document.getElementById("header-app");
+    if (headerApp) headerApp.href = "/app";
   }).catch(() => {});
   if (!publicSupabaseConfigured()) return;
   await Promise.allSettled([renderNews(), renderBusinesses(), renderAgenda(), renderTourism(), renderAds(), renderAwards()]);

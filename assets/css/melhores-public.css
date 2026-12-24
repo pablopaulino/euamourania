@@ -436,6 +436,7 @@
   #results-list .awards-winners-hall { grid-template-columns: 1fr; }
 }
 
+.award-mobile-controls { display: none; }
 .award-menu-toggle { display: none; }
 #award-navigation { display: contents; }
 
@@ -451,6 +452,15 @@
     min-height: 4rem; padding-block: .5rem;
   }
   .award-wordmark img { width: 6.5rem; }
+  .award-mobile-controls {
+    display: inline-flex; align-items: center; gap: .4rem;
+  }
+  .award-portal-quick {
+    display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .75rem;
+    border-radius: 9999px; color: var(--award-muted); font-size: .85rem; font-weight: 650;
+    text-decoration: none;
+  }
+  .award-portal-quick:hover { color: var(--award-ink); }
   .award-menu-toggle {
     display: inline-flex; align-items: center; gap: .5rem; min-height: 44px;
     padding: .45rem 1rem; border: 1px solid var(--award-line); border-radius: 9999px;
@@ -462,6 +472,7 @@
     border-radius: 1rem; background: white; box-shadow: 0 .6rem 1.5rem rgb(24 22 21 / .1);
     max-height: calc(100dvh - 5rem); overflow-y: auto;
   }
+  .award-mobile-controls:has(.award-menu-toggle[aria-expanded="true"]) + #award-navigation,
   .award-menu-toggle[aria-expanded="true"] + #award-navigation { display: grid; gap: .65rem; }
   #award-navigation .award-nav { display: grid; grid-area: auto; gap: .2rem; }
   #award-navigation .award-nav a { padding-inline: .9rem; min-height: 44px; border-radius: .75rem; }
@@ -496,6 +507,7 @@
   .award-help summary, .award-document-index a { min-height: 44px; }
 }
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .award-mobile-controls:has(.award-menu-toggle[aria-expanded="true"]) + #award-navigation,
   .award-menu-toggle[aria-expanded="true"] + #award-navigation { animation: award-menu-in .16s ease-out; }
 }
 @keyframes award-menu-in { from { opacity: 0; transform: translateY(-.3rem); } }

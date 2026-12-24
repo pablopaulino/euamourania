@@ -42,7 +42,7 @@ function form() {
 }
 function renderList(type, title, description, rows, itemMarkup) {
   const actionLabel = { prizes: 'Adicionar prêmio', supporters: 'Adicionar loja', results: 'Adicionar resultado' }[type];
-  const drawAction = type === 'prizes' ? (item) => !state.results.some(result => result.prize_id === item.id) && item.published ? `<button type="button" class="admin-button" data-draw="${esc(item.id)}">Apurar prêmio</button>` : '' : type === 'results' ? (item) => `<button type="button" class="admin-button secondary" data-replay="${esc(item.id)}">Ver apresentação</button>` : () => '';
+  const drawAction = type === 'prizes' ? (item) => `<button type="button" class="admin-button secondary" data-test-draw="${esc(item.id)}">Testar</button>${!state.results.some(result => result.prize_id === item.id) && item.published ? `<button type="button" class="admin-button" data-draw="${esc(item.id)}">Apurar prêmio</button>` : ''}` : type === 'results' ? (item) => `<button type="button" class="admin-button secondary" data-replay="${esc(item.id)}">Ver apresentação</button>` : () => '';
   return `<section class="panel natal-list"><div class="natal-list-head"><div><h3>${title}</h3><p>${description}</p></div><button class="admin-button secondary" data-new="${type}">${actionLabel}</button></div><div>${rows.map(item => `<div class="natal-row"><div>${itemMarkup(item)}<small>${item.published ? 'Publicado' : 'Rascunho'}</small></div><div class="natal-actions">${drawAction(item)}<button type="button" class="admin-button secondary" data-edit="${type}" data-id="${esc(item.id)}">Editar</button><button type="button" class="admin-button secondary" data-delete="${type}" data-id="${esc(item.id)}">Excluir</button></div></div>`).join('') || '<p class="natal-empty">Nenhum cadastro nesta edição.</p>'}</div></section>`;
 }
 function renderTickets() {
@@ -68,7 +68,7 @@ async function loadTickets() {
 }
 function render() {
   if (!root) return;
-  root.innerHTML = `<section class="admin-page natal-admin"><header class="natal-period"><label>Ano da edição<input id="natal-year" type="number" min="2026" max="2100" value="${state.year}"></label></header>${state.message ? `<p class="form-message" role="status">${esc(state.message)}</p>` : ''}${form()}${renderList('prizes', 'Prêmios', 'Cadastre cada presente e a empresa responsável.', state.prizes, item => `<strong>${esc(item.name)}</strong><span>${esc(companyName(item.company_id))}</span>`)}${renderList('supporters', 'Lojas apoiadoras', 'Apoios são independentes dos prêmios.', state.supporters, item => `<strong>${esc(companyName(item.company_id))}</strong>`)}${renderList('results', 'Resultados do sorteio', 'Divulgue um ganhador por prêmio após conferir o sorteio.', state.results, item => `<strong>${esc(prizeName(item.prize_id))}</strong><span>#${esc(item.ticket_number)} · ${esc(item.winner_name)}</span>`)}</section>`;
+  root.innerHTML = `<section class="admin-page natal-admin"><header class="natal-period"><label>Ano da edição<input id="natal-year" type="number" min="2026" max="2100" value="${state.year}"></label><div class="natal-period-actions"><button type="button" class="admin-button secondary" data-test-sample>Testar tela do sorteio</button></div></header>${state.message ? `<p class="form-message" role="status">${esc(state.message)}</p>` : ''}${form()}${renderList('prizes', 'Prêmios', 'Cadastre cada presente e a empresa responsável.', state.prizes, item => `<strong>${esc(item.name)}</strong><span>${esc(companyName(item.company_id))}</span>`)}${renderList('supporters', 'Lojas apoiadoras', 'Apoios são independentes dos prêmios.', state.supporters, item => `<strong>${esc(companyName(item.company_id))}</strong>`)}${renderList('results', 'Resultados do sorteio', 'Divulgue um ganhador por prêmio após conferir o sorteio.', state.results, item => `<strong>${esc(prizeName(item.prize_id))}</strong><span>#${esc(item.ticket_number)} · ${esc(item.winner_name)}</span>`)}</section>`;
   root.querySelector('.natal-admin').insertAdjacentHTML('beforeend', renderTickets());
   bind();
 }
@@ -80,13 +80,67 @@ function bind() {
   root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.new }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.edit, item: state[button.dataset.edit].find(item => item.id === button.dataset.id) }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.edit = null; render(); });
-  const present = (prize, existingResult = null) => {
+  const simulateRealTicket = () => {
+    let cachedActive = null;
+    const usedNames = new Set();
+    const usedTickets = new Set();
+    return async () => {
+      if (!cachedActive) {
+        const active = [];
+        for (let page = 0; page < 40; page++) {
+          const { data, error } = await getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: '', p_pagina: page });
+          if (error) throw error;
+          const rows = data || [];
+          for (const ticket of rows) {
+            const name = String(ticket?.participant_name || '').trim();
+            if (ticket?.status === 'active' && ticket?.ticket_number && name) {
+              active.push({ ticket_number: String(ticket.ticket_number), winner_name: name });
+            }
+          }
+          const total = Number(rows[0]?.total || 0);
+          if (rows.length < 50 || (page + 1) * 50 >= total) break;
+        }
+        if (!active.length) {
+          throw new Error('Nenhum bilhete ativo com nome de exibição encontrado para simulação.');
+        }
+        cachedActive = active;
+      }
+      let pool = cachedActive.filter(t => !usedTickets.has(t.ticket_number) && !usedNames.has(t.winner_name.toLowerCase()));
+      if (!pool.length) {
+        usedTickets.clear();
+        usedNames.clear();
+        pool = cachedActive;
+      }
+      const pick = new Uint32Array(1);
+      crypto.getRandomValues(pick);
+      const chosen = pool[pick[0] % pool.length];
+      usedTickets.add(chosen.ticket_number);
+      usedNames.add(chosen.winner_name.toLowerCase());
+      return chosen;
+    };
+  };
+  const present = (prize, existingResult = null, { isTest = false, company = null } = {}) => {
     if (disposePresentation) return;
-    disposePresentation = openDrawPresentation({ prize, company: companyName(prize.company_id), existingResult,
-      draw: async () => { const { data, error } = await getSupabase().rpc('natal_sortear_premio', { p_prize_id: prize.id }); if (error) throw error; return data?.[0]; },
-      onClose: () => { disposePresentation = null; void safeLoad(); },
+    disposePresentation = openDrawPresentation({
+      prize,
+      company: company || companyName(prize.company_id),
+      existingResult,
+      isTest,
+      draw: isTest
+        ? simulateRealTicket()
+        : async () => { const { data, error } = await getSupabase().rpc('natal_sortear_premio', { p_prize_id: prize.id }); if (error) throw error; return data?.[0]; },
+      onClose: () => { disposePresentation = null; if (!isTest) void safeLoad(); },
     });
   };
+  root.querySelector('[data-test-sample]')?.addEventListener('click', () => {
+    const firstPrize = state.prizes[0];
+    if (firstPrize) {
+      present(firstPrize, null, { isTest: true });
+      return;
+    }
+    present({ name: 'Vale-compras R$ 500 (Exemplo)', image_url: '' }, null, { isTest: true, company: 'Empresa Parceira (Exemplo)' });
+  });
+  root.querySelectorAll('[data-test-draw]').forEach(button => button.addEventListener('click', () => { const prize = state.prizes.find(item => item.id === button.dataset.testDraw); if (prize) present(prize, null, { isTest: true }); }));
   root.querySelectorAll('[data-draw]').forEach(button => button.addEventListener('click', () => { const prize = state.prizes.find(item => item.id === button.dataset.draw); if (prize) present(prize); }));
   root.querySelectorAll('[data-replay]').forEach(button => button.addEventListener('click', () => { const result = state.results.find(item => item.id === button.dataset.replay); const prize = state.prizes.find(item => item.id === result?.prize_id); if (result && prize) present(prize, result); }));
   root.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', async () => {

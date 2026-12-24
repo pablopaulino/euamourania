@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Viva Urânia | O app da cidade</title>
   <meta name="description" content="Baixe o Viva Urânia. Comércio, turismo, eventos, notícias, benefícios e serviços locais em um só aplicativo.">
+  <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://euamourania.com.br/app">
   <meta name="theme-color" content="#ffffff">
   <meta property="og:type" content="website">
@@ -20,7 +21,6 @@
   <meta name="twitter:description" content="Urânia na palma da sua mão.">
   <meta name="twitter:image" content="https://euamourania.com.br/assets/app/viva-urania-home.jpeg">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Viva Urânia","url":"https://euamourania.com.br/app","downloadUrl":"https://play.google.com/store/apps/details?id=br.com.euamourania.app","operatingSystem":"Android","applicationCategory":"LifestyleApplication","description":"Aplicativo local com guia comercial, turismo, eventos, notícias, benefícios e serviços de Urânia.","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"publisher":{"@type":"Organization","name":"Eu Amo Urânia","url":"https://euamourania.com.br/"},"inLanguage":"pt-BR"}</script>
-  <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/assets/css/app-landing-v2.css">
   <link rel="stylesheet" href="/assets/css/viva-verified.css">
   <link rel="preload" as="image" href="/assets/app/viva-urania-home.jpeg" fetchpriority="high">
@@ -44,7 +44,10 @@
       <a href="#recursos" data-scroll-target>Recursos</a>
       <a href="#parceiros" data-scroll-target>Parceiros</a>
     </nav>
-    <a class="viva-header-cta" href="https://play.google.com/store/apps/details?id=br.com.euamourania.app" target="_blank" rel="noopener" data-google-play>Baixar o app</a>
+    <div class="viva-header-actions">
+      <a class="viva-portal-link" href="/">Portal</a>
+      <a class="viva-header-cta" href="https://play.google.com/store/apps/details?id=br.com.euamourania.app" target="_blank" rel="noopener" data-google-play>Baixar o app</a>
+    </div>
   </header>
 
   <main id="conteudo">
@@ -222,5 +225,5 @@
   </footer>
 
   <script type="module" src="/assets/js/pages/app-page.js"></script>
-<script type="module" src="/assets/js/pages/natal-premiado-popup.js"></script></body>
+</body>
 </html>

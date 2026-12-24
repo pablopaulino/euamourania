@@ -15,6 +15,7 @@ const fallbackImage = "/assets/1505 - Urania - Logo Horizontal - 1.png";
 const params = new URLSearchParams(location.search);
 const isPreview = location.pathname.startsWith("/preview/");
 const guideListUrl = isPreview ? "/preview/guia/" : "/guia.html";
+const guideDetailUrl = slug => isPreview ? `/preview/guia/empresa/?slug=${encodeURIComponent(slug)}` : `/guia/${encodeURIComponent(slug)}`;
 const guideCategoryUrl = category => isPreview ? `/preview/guia/?busca=${encodeURIComponent(category)}` : `/guia/categoria/${encodeURIComponent(gerarSlug(category))}`;
 const requestedSlug = params.get("slug") || location.pathname.match(/^\/guia\/([^/]+)\/?$/)?.[1] || "";
 const nowIso = () => new Date().toISOString();
@@ -141,11 +142,13 @@ function hydrateServerBusiness(item) {
     root.querySelectorAll(".gallery-thumb").forEach(other=>other.classList.toggle("active",other===button));
   }));
   root.querySelector("#share-business")?.addEventListener("click",async event=>{
+    const button = event.currentTarget;
     try {
       if(navigator.share)return await navigator.share({title:`${item.nome} | Guia Eu Amo Urânia`,text:item.descricao || `Conheça ${item.nome}.`,url:canonical});
       await navigator.clipboard.writeText(canonical);
-      event.currentTarget.classList.add("copied");
-      event.currentTarget.setAttribute("aria-label","Link copiado");
+      button.classList.add("copied");
+      const label = button.querySelector("span");
+      if (label) { label.textContent = "Copiado!"; window.setTimeout(() => { label.textContent = "Compartilhar"; button.classList.remove("copied"); }, 2500); }
     } catch { location.href=`https://wa.me/?text=${encodeURIComponent(`${item.nome} no Guia Eu Amo Urânia: ${canonical}`)}`; }
   });
   window.dispatchEvent(new CustomEvent("guia:renderizado",{detail:{id:item.id}}));
@@ -183,6 +186,7 @@ async function render() {
     addStructuredData(item, absoluteImage, canonical);
 
     root.innerHTML = `<article class="business-page" data-guide-id="${esc(item.id)}">
+      <nav class="business-breadcrumb detail-container" aria-label="Navegação estrutural"><a href="/">Início</a><span aria-hidden="true">/</span><a href="${guideListUrl}">Guia</a><span aria-hidden="true">/</span><span aria-current="page">${esc(item.nome)}</span></nav>
       <section class="business-hero detail-container">
         <div class="business-media">
           <img id="business-main-image" src="${mainImage}" alt="${esc(item.nome)}" width="850" height="700" fetchpriority="high" decoding="async">
@@ -197,7 +201,7 @@ async function render() {
           ${item.endereco ? `<p class="business-address">${icons.pin}<span>${esc(item.endereco)}</span></p>` : ""}
           <div class="business-actions">
             ${whatsapp ? `<a class="primary-action" href="${whatsapp}" target="_blank" rel="noopener">${icons.whatsapp}<span>Chamar no WhatsApp</span>${icons.arrow}</a>` : phoneDigits ? `<a class="primary-action phone-primary" href="tel:${esc(phoneDigits)}">${icons.phone}<span>Ligar agora</span>${icons.arrow}</a>` : ""}
-            <div class="secondary-actions">${instagram ? `<a href="${instagram}" target="_blank" rel="noopener" aria-label="Instagram">${icons.instagram}</a>` : ""}${map ? `<a href="${map}" target="_blank" rel="noopener" aria-label="Abrir no mapa">${icons.map}</a>` : ""}${phoneDigits ? `<a href="tel:${esc(phoneDigits)}" aria-label="Ligar">${icons.phone}</a>` : ""}<button id="share-business" type="button" aria-label="Compartilhar">${icons.share}</button></div>
+            <div class="secondary-actions">${instagram ? `<a href="${instagram}" target="_blank" rel="noopener">${icons.instagram}<span>Instagram</span></a>` : ""}${map ? `<a href="${map}" target="_blank" rel="noopener">${icons.map}<span>Mapa</span></a>` : ""}${phoneDigits ? `<a href="tel:${esc(phoneDigits)}">${icons.phone}<span>Ligar</span></a>` : ""}<button id="share-business" type="button">${icons.share}<span>Compartilhar</span></button></div>
           </div>
         </div>
       </section>
@@ -223,11 +227,13 @@ async function render() {
       root.querySelectorAll(".gallery-thumb").forEach(item => item.classList.toggle("active", item === button));
     }));
     document.getElementById("share-business")?.addEventListener("click", async event => {
+      const button = event.currentTarget;
       try {
         if (navigator.share) return await navigator.share({ title:`${item.nome} | Guia Eu Amo Urânia`, text:item.descricao || `Conheça ${item.nome}.`, url:canonical });
         await navigator.clipboard.writeText(canonical);
-        event.currentTarget.classList.add("copied");
-        event.currentTarget.setAttribute("aria-label", "Link copiado");
+        button.classList.add("copied");
+        const label = button.querySelector("span");
+        if (label) { label.textContent = "Copiado!"; window.setTimeout(() => { label.textContent = "Compartilhar"; button.classList.remove("copied"); }, 2500); }
       } catch { location.href = `https://wa.me/?text=${encodeURIComponent(`${item.nome} no Guia Eu Amo Urânia: ${canonical}`)}`; }
     });
     window.dispatchEvent(new CustomEvent("guia:renderizado", { detail:{ id:item.id } }));
@@ -249,7 +255,7 @@ menuButton?.addEventListener("click", () => { const open = menuButton.getAttribu
 header?.querySelector(".header-search-close")?.addEventListener("click", closeSearch);
 document.addEventListener("keydown", event => { if (event.key === "Escape") closeSearch(); });
 document.querySelectorAll("#year").forEach(element => { element.textContent = new Date().getFullYear(); });
-getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]").forEach(link => { link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html"; })).catch(() => {});
+getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link => { link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html"; })).catch(() => {});
 
 function configureNewsletter() {
   const signup = document.querySelector(".newsletter-signup");
@@ -260,7 +266,7 @@ function configureNewsletter() {
   const name = signup.querySelector('input[name="nome"]');
   if (title) title.textContent = "Urânia direto no seu e-mail.";
   if (description) description.textContent = "Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
-  if (name) { name.placeholder = "Seu nome"; name.required = true; }
+  if (name) { name.placeholder = "Seu nome (opcional)"; name.required = false; }
   return true;
 }
 

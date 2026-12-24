@@ -39,10 +39,20 @@ async function findNews(){
   return news||null;
 }
 
+function smartNewsTitle(news){
+  const curated=String(news.seo_titulo||"").replace(/\s+/g," ").trim();
+  const base=curated||String(news.titulo||"").replace(/\s+/g," ").trim();
+  const norm=base.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if(norm.includes("eu amo urania"))return base;
+  const suffix=" | Eu Amo Urânia";
+  if(curated)return base.length+suffix.length<=65?`${base}${suffix}`:base;
+  return base.length+suffix.length<=68?`${base}${suffix}`:base;
+}
+
 function structuredData(news,canonical,description,image){
   if(document.getElementById("news-structured-data"))return;
   const node=document.createElement("script"); node.type="application/ld+json"; node.id="news-structured-data";
-  node.textContent=JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","@id":`${canonical}#newsarticle`,headline:news.titulo,description,image:image?[image]:undefined,datePublished:news.publicado_em,dateModified:news.publicado_em,author:{"@type":"Organization",name:news.autor||"Redação Eu Amo Urânia",url:"https://euamourania.com.br/quem-somos.html"},publisher:{"@type":"Organization",name:"Eu Amo Urânia",url:"https://euamourania.com.br"},mainEntityOfPage:{"@type":"WebPage","@id":canonical},articleSection:news.categoria_nome||"Notícias",articleBody:textoPuro(news.conteudo_html||news.resumo||"")||undefined,isAccessibleForFree:true,inLanguage:"pt-BR"},{"@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Início",item:"https://euamourania.com.br/"},{"@type":"ListItem",position:2,name:"Notícias",item:"https://euamourania.com.br/news/"},{"@type":"ListItem",position:3,name:news.titulo,item:canonical}]}]});
+  node.textContent=JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","@id":`${canonical}#newsarticle`,headline:String(news.titulo||"").slice(0,110),description,image:image?[{"@type":"ImageObject",url:image,width:1200}]:undefined,thumbnailUrl:image||undefined,datePublished:news.publicado_em,dateModified:news.atualizado_em||news.publicado_em,author:{"@type":"Organization",name:"Redação Eu Amo Urânia",url:"https://euamourania.com.br/quem-somos.html"},publisher:{"@type":"NewsMediaOrganization",name:"Eu Amo Urânia",url:"https://euamourania.com.br/",publishingPrinciples:"https://euamourania.com.br/news/politica-editorial/",correctionsPolicy:"https://euamourania.com.br/news/correcoes-transparencia-contato/"},mainEntityOfPage:{"@type":"WebPage","@id":canonical},articleSection:news.categoria_nome||"Notícias",dateline:"Urânia, SP",articleBody:textoPuro(news.conteudo_html||news.resumo||"")||undefined,isAccessibleForFree:true,inLanguage:"pt-BR"},{"@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Início",item:"https://euamourania.com.br/"},{"@type":"ListItem",position:2,name:"Notícias",item:"https://euamourania.com.br/news/"},{"@type":"ListItem",position:3,name:news.titulo,item:canonical}]}]});
   document.head.appendChild(node);
 }
 
@@ -87,7 +97,7 @@ async function loadRelated(news){
 
 function render(news){
   const canonical=`https://euamourania.com.br/noticias/${encodeURIComponent(news.slug)}`,description=news.seo_descricao||summary(news).slice(0,160),image=news.imagem_url?.trim()||document.querySelector('meta[property="og:image"]')?.content;
-  definirMeta({titulo:`${news.seo_titulo||news.titulo} | Eu Amo Urânia`,descricao:description,imagem:image,url:canonical}); structuredData(news,canonical,description,image);
+  definirMeta({titulo:smartNewsTitle(news),descricao:description,imagem:image,url:canonical}); structuredData(news,canonical,description,image);
   const content=sanitizeArticleHtml(news.conteudo_html)||`<p>${esc(summary(news))}</p>`,words=textoPuro(content).split(/\s+/).filter(Boolean).length,minutes=Math.max(1,Math.ceil(words/220));
   const category=news.categoria_nome||"Notícias",hero=safeImage(news.imagem_url,{width:1600,height:960,quality:84});
   const serverArticle=container.querySelector('.article-reading[data-server-rendered="true"]');
@@ -117,7 +127,7 @@ const closeSearch=()=>{header?.classList.remove("search-open");searchTrigger?.se
 searchTrigger?.addEventListener("click",()=>{menu?.classList.remove("is-open");menuButton?.setAttribute("aria-expanded","false");header?.classList.add("search-open");searchTrigger.setAttribute("aria-expanded","true");setTimeout(()=>headerSearchInput?.focus(),180);});
 menuButton?.addEventListener("click",()=>{closeSearch();const open=menuButton.getAttribute("aria-expanded")!=="true";menuButton.setAttribute("aria-expanded",String(open));menu?.classList.toggle("is-open",open);});
 header?.querySelector(".header-search-close")?.addEventListener("click",closeSearch); addEventListener("keydown",event=>{if(event.key==="Escape")closeSearch();});
-document.getElementById("year").textContent=new Date().getFullYear(); getAppDownloadConfig().then(app=>document.querySelectorAll("[data-app-download]").forEach(link=>{link.href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";})).catch(()=>{});
+document.getElementById("year").textContent=new Date().getFullYear(); getAppDownloadConfig().then(app=>document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link=>{link.href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";})).catch(()=>{});
 
 async function load(){
   const hasServerContent=Boolean(container.querySelector('.article-reading[data-server-rendered="true"]'));
@@ -125,5 +135,5 @@ async function load(){
   try{const news=await findNews();if(!news)throw new Error("not-found");render(news);await Promise.allSettled([analyticsReady,import("/assets/js/pages/site-config-page.js"),import("/assets/js/pages/newsletter-public.js"),import("/assets/js/pages/smart-app-banner.js"),import("/assets/js/pages/error-monitor.js")]);configureNewsletter();}
   catch(error){console.error(error);if(!hasServerContent)container.innerHTML=`<div class="article-empty"><strong>Notícia não encontrada.</strong><p>Ela pode ter sido removida ou ainda não está disponível.</p><a href="${newsListUrl()}">Voltar às notícias</a></div>`;}
 }
-function configureNewsletter(){const signup=document.querySelector(".newsletter-signup");if(!signup)return;const title=signup.querySelector("h2"),description=signup.querySelector(".newsletter-box > div > p:last-child"),name=signup.querySelector('input[name="nome"]');if(title)title.textContent="Urânia direto no seu e-mail.";if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";if(name){name.placeholder="Seu nome";name.required=true;}}
+function configureNewsletter(){const signup=document.querySelector(".newsletter-signup");if(!signup)return;const title=signup.querySelector("h2"),description=signup.querySelector(".newsletter-box > div > p:last-child"),name=signup.querySelector('input[name="nome"]');if(title)title.textContent="Urânia direto no seu e-mail.";if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";if(name){name.placeholder = "Seu nome (opcional)";name.required = false;}}
 load();

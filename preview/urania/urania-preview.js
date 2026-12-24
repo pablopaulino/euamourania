@@ -11,7 +11,7 @@ document.getElementById("year").textContent=new Date().getFullYear();
 async function init(){
   await Promise.allSettled([import("/assets/js/pages/site-config-page.js"),import("/assets/js/pages/analytics-page.js"),import("/assets/js/pages/newsletter-public.js"),import("/assets/js/pages/google-analytics-page.js"),import("/assets/js/pages/smart-app-banner.js"),import("/assets/js/pages/error-monitor.js")]);
   const signup=document.querySelector(".newsletter-signup");
-  if(signup){const title=signup.querySelector("h2"),description=signup.querySelector(".newsletter-box > div > p:last-child"),name=signup.querySelector('input[name="nome"]');if(title)title.textContent="Urânia direto no seu e-mail.";if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";if(name){name.placeholder="Seu nome";name.required=true;}}
-  try{const app=await getAppDownloadConfig();const href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";document.querySelectorAll("[data-app-download]").forEach(link=>link.href=href);}catch{}
+  if(signup){const title=signup.querySelector("h2"),description=signup.querySelector(".newsletter-box > div > p:last-child"),name=signup.querySelector('input[name="nome"]');if(title)title.textContent="Urânia direto no seu e-mail.";if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";if(name){name.placeholder = "Seu nome (opcional)";name.required = false;}}
+  try{const app=await getAppDownloadConfig();const href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link=>link.href=href);}catch{}
 }
 init();

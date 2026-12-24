@@ -6,16 +6,18 @@
   left: 12px;
   z-index: 1200;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto 30px;
+  grid-template-columns: 44px minmax(0, 1fr) auto 36px;
   align-items: center;
   gap: 10px;
   max-width: 640px;
   margin: 0 auto;
-  padding: 9px 8px 9px 12px;
-  border: 1px solid rgba(7, 59, 76, .1);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, .98);
-  box-shadow: 0 8px 24px rgba(7, 59, 76, .12);
+  padding: 10px 10px 10px 12px;
+  border: 1px solid rgba(17, 18, 20, .1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 12px 32px rgba(24, 20, 16, .12);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   opacity: 0;
   transform: translateY(12px);
   transition: opacity .18s ease, transform .18s ease, bottom .18s ease;
@@ -42,21 +44,21 @@
 
 .viva-app-banner__copy {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .viva-app-banner__copy strong {
-  color: #073b4c;
+  color: #111214;
   font-size: .92rem;
   line-height: 1.2;
 }
 
 .viva-app-banner__copy span {
   overflow: hidden;
-  color: #657780;
-  font-size: .73rem;
-  line-height: 1.25;
+  color: #5a5d57;
+  font-size: .78rem;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -64,19 +66,19 @@
 .viva-app-banner__actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .viva-app-banner__open,
 .viva-app-banner__download {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
-  padding: 0 11px;
+  padding: 0 13px;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: .7rem;
+  font-size: .78rem;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
@@ -84,46 +86,47 @@
 
 .viva-app-banner__open {
   color: #fff;
-  background: #f50019;
+  background: var(--cta-gradient, linear-gradient(100deg, #e21414, #ff8a00));
 }
 
 .viva-app-banner__download {
-  border-color: rgba(245, 0, 25, .14);
-  color: #c90015;
-  background: #fff4f1;
+  border-color: rgba(179, 71, 0, .2);
+  color: var(--orange-text, #b34700);
+  background: #fff6ed;
 }
 
 .viva-app-banner__close {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   place-items: center;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  color: #75858b;
+  color: #5a5d57;
   background: transparent;
-  font-size: 1.3rem;
+  font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .viva-app-banner__close:hover {
-  background: rgba(7, 59, 76, .06);
+  color: #111214;
+  background: rgba(17, 18, 20, .06);
 }
 
 .viva-app-banner__close:focus-visible,
 .viva-app-banner__open:focus-visible,
 .viva-app-banner__download:focus-visible {
-  outline: 3px solid rgba(255, 137, 0, .42);
+  outline: 2.5px solid #111214;
   outline-offset: 2px;
 }
 
 @media (max-width: 520px) {
   .viva-app-banner {
-    grid-template-columns: 40px minmax(0, 1fr) 30px;
+    grid-template-columns: 40px minmax(0, 1fr) 36px;
     gap: 8px;
-    padding: 9px 8px 9px 10px;
+    padding: 10px 10px 10px 12px;
   }
 
   .viva-app-banner__icon {
@@ -138,43 +141,13 @@
 
   .viva-app-banner__open,
   .viva-app-banner__download {
-    min-height: 34px;
-    padding-inline: 12px;
+    min-height: 40px;
+    padding-inline: 14px;
   }
 
   .viva-app-banner__close {
     grid-column: 3;
     grid-row: 1;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .viva-app-banner {
-    border-color: rgba(255, 255, 255, .1);
-    background: rgba(14, 26, 30, .98);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
-  }
-
-  .viva-app-banner__copy strong {
-    color: #f3f7f8;
-  }
-
-  .viva-app-banner__copy span {
-    color: #a8b8bd;
-  }
-
-  .viva-app-banner__download {
-    border-color: rgba(255, 137, 0, .22);
-    color: #ffb04a;
-    background: rgba(255, 137, 0, .09);
-  }
-
-  .viva-app-banner__close {
-    color: #b4c1c5;
-  }
-
-  .viva-app-banner__close:hover {
-    background: rgba(255, 255, 255, .06);
   }
 }
 

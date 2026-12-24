@@ -23,12 +23,14 @@
 .guide-award-meta { display: contents; }
 .guide-award-meta.has-award {
   display: flex;
+  flex-wrap: nowrap;
   min-width: 0;
   max-width: 100%;
   align-items: center;
   gap: 5px;
   margin-bottom: 6px;
   white-space: nowrap;
+  overflow: hidden;
 }
 .tourism-card-content .guide-award-meta.has-award {
   width: 100%;
@@ -40,26 +42,30 @@
 }
 .guide-award-meta.has-award > * { flex: none; }
 .guide-award-meta.has-award > p { margin: 0 !important; max-width: none; }
-.guide-award-meta[data-fit] > p, .guide-award-meta[data-fit="icon"] .guide-award-pill span,
+.guide-award-meta[data-fit="no-hours"] .guide-hours-pill,
+.guide-award-meta[data-fit="award-only"] .guide-hours-pill,
+.guide-award-meta[data-fit="award-only"] > p,
 .card-guia[data-recognition]:not([data-recognition=""]) [data-guide-hours-tag] { display: none !important; }
 .guide-award-pill, .guide-hours-pill {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding: 3px 7px;
+  gap: 3px;
+  min-height: 20px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.2;
   font-weight: 700;
 }
-.guide-award-pill { color: #813f12; background: #fff0da; text-decoration: none; }
-.guide-award-pill svg { flex: none; width: 14px; height: 14px; }
+.guide-award-pill { color: #813f12; background: #fff0da; text-decoration: none; flex: none; }
+.guide-award-meta[data-fit="award-only"] .guide-award-pill { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.guide-award-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-award-pill svg { flex: none; width: 12px; height: 12px; }
 .guide-hours-pill { color: #555047; background: #f2f0ec; }
 .guide-award-meta[data-hours="Aberto agora"] .guide-hours-pill { color: #206340; background: #e9f5ed; }
-.guide-award-meta[data-fit="icon"] .guide-award-pill { width: 24px; height: 24px; justify-content: center; padding: 0; }
 @media (max-width: 650px) {
-  .guide-award-pill, .guide-hours-pill { font-size: 10px; padding-inline: 6px; }
-  .guide-page #guia-container .card-guia[data-guide-featured][data-recognition]:not([data-recognition=""]) .card-body { padding-top: 30px; }
+  .guide-award-meta.has-award { gap: 4px; margin-bottom: 4px; }
+  .guide-award-pill, .guide-hours-pill { min-height: 18px; font-size: 9.5px; padding: 2px 6px; }
+  .guide-award-pill svg { width: 11px; height: 11px; }
 }

@@ -69,8 +69,37 @@ function whatsappUrl(plan) {
   return `https://wa.me/5517976005583?text=${encodeURIComponent(message)}`;
 }
 
+function activeAnnualPlan() {
+  if (offerSlots > 0) {
+    return {
+      ...plans.annual,
+      duration: "Oferta de lançamento · 1º ano (renovação anual por R$ 459,00)",
+      price: 199.9,
+      priceLabel: "199,90",
+      period: "/1º ano",
+      equivalent: "Equivale a R$ 16,66 por mês no 1º ano (regular: R$ 598,80/ano).",
+      savings: 398.9,
+      savingsCopy: "em relação ao anual regular de R$ 598,80",
+      badge: "Oferta · 1º ano"
+    };
+  }
+  return { ...plans.annual, savingsCopy: "em comparação com o mensal" };
+}
+
+function getPlan(id) {
+  if (id === "annual") return activeAnnualPlan();
+  const plan = plans[id] || plans.monthly;
+  return { ...plan, savingsCopy: "em comparação com o mensal" };
+}
+
+function syncAnnualSelectorCopy() {
+  const annualBtn = selector?.querySelector('[data-plan="annual"] small');
+  if (!annualBtn) return;
+  annualBtn.textContent = offerSlots > 0 ? "1º ano por R$ 199,90" : "Economize R$ 240,00";
+}
+
 function selectPlan(id, shouldTrack = true) {
-  const selected = plans[id] || plans.monthly;
+  const selected = getPlan(id);
 
   selector?.querySelectorAll("[data-plan]").forEach(button => {
     const active = button.dataset.plan === id;
@@ -84,9 +113,11 @@ function selectPlan(id, shouldTrack = true) {
   if (duration) duration.textContent = selected.duration;
   if (equivalent) equivalent.textContent = selected.equivalent;
 
+  const savingsCopy = document.querySelector("[data-plan-savings-copy]");
   if (savings && savingsValue) {
     savings.hidden = !selected.savings;
     savingsValue.textContent = selected.savings ? currency(selected.savings) : "";
+    if (savingsCopy && selected.savingsCopy) savingsCopy.textContent = selected.savingsCopy;
   }
 
   if (badge) {
@@ -167,13 +198,16 @@ async function refreshOfferAvailability() {
     if (offer) offer.hidden = data === 0;
     const availability = document.querySelector('[data-offer-availability]');
     if (availability && data > 0) availability.textContent = data === 1 ? 'Resta 1 vaga.' : `Restam ${data} vagas.`;
-    if (contact) contact.href = whatsappUrl(plans[contact.dataset.selectedPlan] || plans.monthly);
+    syncAnnualSelectorCopy();
+    selectPlan(contact?.dataset.selectedPlan || "monthly", false);
   } catch {
     offerSlots = null;
     const offer = document.querySelector('.viva-launch-offer');
     if (offer) offer.hidden = true;
     const availability = document.querySelector('[data-offer-availability]');
     if (availability) availability.textContent = 'Sujeito à confirmação de disponibilidade.';
+    syncAnnualSelectorCopy();
+    selectPlan(contact?.dataset.selectedPlan || "monthly", false);
   }
 }
 refreshOfferAvailability();

@@ -60,7 +60,7 @@ body.viva-subscription-page {
   margin: 0;
   color: var(--landing-ink);
   font-weight: 750;
-  letter-spacing: -.072em;
+  letter-spacing: -.045em;
 }
 
 .viva-subscription-hero h1 {
@@ -89,7 +89,7 @@ body.viva-subscription-page {
 
 .viva-subscription-actions { display: flex; flex-wrap: wrap; gap: .72rem; margin-top: 1.7rem; }
 .viva-subscription-actions .viva-button { font-size: .92rem; font-weight: 700; }
-.viva-subscription-note { max-width: 560px; margin: 1rem 0 0; color: #83868b; font-size: .76rem; line-height: 1.5; }
+.viva-subscription-note { max-width: 560px; margin: 1rem 0 0; color: #595d64; font-size: .82rem; line-height: 1.5; }
 
 .viva-subscription-visual { position: relative; display: grid; min-height: 650px; place-items: center; }
 
@@ -126,7 +126,7 @@ body.viva-subscription-page {
 }
 
 .viva-subscription-float strong { font-size: .8rem; letter-spacing: -.02em; }
-.viva-subscription-float span { margin-top: .18rem; color: #777a80; font-size: .67rem; }
+.viva-subscription-float span { margin-top: .18rem; color: #595d64; font-size: .75rem; }
 .viva-subscription-float-top { top: 20%; left: -10%; }
 .viva-subscription-float-bottom { right: -9%; bottom: 18%; }
 
@@ -238,7 +238,7 @@ body.viva-subscription-page {
 
 .viva-subscription-benefit-grid article:nth-child(2) .viva-benefit-icon { background: var(--subscription-blue); }
 .viva-subscription-benefit-grid article:nth-child(3) .viva-benefit-icon { background: linear-gradient(135deg, var(--landing-red), var(--landing-orange)); }
-.viva-benefit-kicker { margin: 2.3rem 0 .7rem; color: #8a8d92; font-size: .68rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.viva-benefit-kicker { margin: 2.3rem 0 .7rem; color: #595d64; font-size: .75rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
 .viva-subscription-benefit-grid h3 { margin: 0; font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.08; letter-spacing: -.052em; }
 .viva-subscription-benefit-grid ul { display: grid; gap: .72rem; margin: 1.45rem 0 0; padding: 0; list-style: none; }
 .viva-subscription-benefit-grid li { position: relative; padding-left: 1.1rem; color: #686b71; font-size: .86rem; line-height: 1.5; }
@@ -332,8 +332,8 @@ body.viva-subscription-page {
 .viva-plan-selector button:hover { color: #fff; background: rgba(255, 255, 255, .09); transform: translateX(3px); }
 .viva-plan-selector button.is-active { color: #111214; background: #fff; border-color: #fff; box-shadow: 0 15px 34px rgba(0, 0, 0, .2); }
 .viva-plan-selector button span { font-size: 1rem; font-weight: 750; letter-spacing: -.025em; }
-.viva-plan-selector button small { align-self: center; font-size: .68rem; font-weight: 650; opacity: .68; }
-.viva-plan-selector button.is-active::after { content: "Selecionado"; grid-column: 1 / -1; color: var(--subscription-blue); font-size: .58rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.viva-plan-selector button small { align-self: center; font-size: .75rem; font-weight: 650; opacity: .82; }
+.viva-plan-selector button.is-active::after { content: "Selecionado"; grid-column: 1 / -1; color: var(--subscription-blue); font-size: .69rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 
 .viva-plan-card {
   position: relative;
@@ -350,34 +350,34 @@ body.viva-subscription-page {
 
 .viva-plan-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .viva-plan-name { margin: 0; font-size: 1.05rem; font-weight: 780; letter-spacing: -.03em; }
-.viva-plan-duration { margin: .3rem 0 0; color: #85888e; font-size: .74rem; }
-.viva-plan-badge { padding: .5rem .65rem; color: #fff; background: linear-gradient(110deg, var(--landing-red), var(--landing-orange)); border-radius: 999px; font-size: .61rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.viva-plan-duration { margin: .3rem 0 0; color: #565a61; font-size: .78rem; }
+.viva-plan-badge { padding: .5rem .75rem; color: #fff; background: linear-gradient(95deg, #e21414, #ff8a00); border-radius: 999px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 
 .viva-plan-price { display: flex; align-items: flex-start; margin-top: 2rem; line-height: 1; }
-.viva-plan-price > span { margin: .65rem .35rem 0 0; color: #6d7076; font-size: 1rem; font-weight: 700; }
-.viva-plan-price strong { font-size: clamp(4rem, 8vw, 7rem); font-weight: 760; letter-spacing: -.08em; }
-.viva-plan-price small { align-self: flex-end; margin: 0 0 .75rem .45rem; color: #777a80; font-size: .8rem; font-weight: 650; }
-.viva-plan-equivalent { margin: .35rem 0 0; color: #73767c; font-size: .82rem; line-height: 1.5; }
+.viva-plan-price > span { margin: .65rem .35rem 0 0; color: #565a61; font-size: 1rem; font-weight: 700; }
+.viva-plan-price strong { font-size: clamp(3.8rem, 7.6vw, 6.6rem); font-weight: 760; letter-spacing: -.045em; }
+.viva-plan-price small { align-self: flex-end; margin: 0 0 .75rem .45rem; color: #565a61; font-size: .88rem; font-weight: 650; }
+.viva-plan-equivalent { margin: .35rem 0 0; color: #565a61; font-size: .84rem; line-height: 1.5; }
 
 .viva-plan-savings { display: grid; grid-template-columns: 1fr auto; gap: .18rem 1rem; margin-top: 1.1rem; padding: .85rem 1rem; color: #0e5d42; background: #e9f8f1; border: 1px solid rgba(14, 93, 66, .1); border-radius: 15px; }
 .viva-plan-savings span { font-size: .7rem; font-weight: 700; }
 .viva-plan-savings strong { grid-row: 1 / 3; grid-column: 2; align-self: center; font-size: 1.1rem; letter-spacing: -.035em; }
-.viva-plan-savings small { font-size: .62rem; opacity: .72; }
+.viva-plan-savings small { font-size: .75rem; opacity: .86; }
 
 .viva-plan-includes { margin-top: 1.45rem; padding-top: 1.35rem; border-top: 1px solid rgba(17, 18, 20, .09); }
-.viva-plan-includes > p { margin: 0; color: #85888e; font-size: .66rem; font-weight: 780; letter-spacing: .1em; text-transform: uppercase; }
+.viva-plan-includes > p { margin: 0; color: #595d64; font-size: .75rem; font-weight: 780; letter-spacing: .08em; text-transform: uppercase; }
 .viva-plan-includes ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .72rem 1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .viva-plan-includes li { position: relative; padding-left: 1.2rem; color: #4f5257; font-size: .78rem; line-height: 1.45; }
 .viva-plan-includes li::before { content: ""; position: absolute; top: .52em; left: 0; width: 6px; height: 6px; background: var(--landing-orange); border-radius: 50%; }
 .viva-plan-cta { width: 100%; margin-top: 1.55rem; font-size: .9rem; font-weight: 750; }
-.viva-plan-footnote { margin: .7rem 0 0; color: #92959a; font-size: .64rem; text-align: center; }
+.viva-plan-footnote { margin: .7rem 0 0; color: #595d64; font-size: .76rem; text-align: center; }
 
 .viva-subscription-steps ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 2.3rem 0 0; padding: 0; border-top: 1px solid var(--landing-line); list-style: none; }
 .viva-subscription-steps li { position: relative; display: grid; gap: 2rem; min-height: 245px; padding: 1.4rem 1.25rem 1.4rem 0; border-bottom: 1px solid var(--landing-line); }
 .viva-subscription-steps li + li { padding-left: 1.25rem; border-left: 1px solid var(--landing-line); }
-.viva-subscription-steps li > span { color: #a1a3a8; font-size: .68rem; font-weight: 750; letter-spacing: .1em; }
+.viva-subscription-steps li > span { color: #595d64; font-size: .75rem; font-weight: 750; letter-spacing: .08em; }
 .viva-subscription-steps h3 { margin: 0; font-size: 1.28rem; letter-spacing: -.045em; }
-.viva-subscription-steps p { margin: .55rem 0 0; color: #73767c; font-size: .84rem; line-height: 1.55; }
+.viva-subscription-steps p { margin: .55rem 0 0; color: #565a61; font-size: .86rem; line-height: 1.55; }
 
 .viva-subscription-clarity {
   display: grid;
@@ -413,9 +413,9 @@ body.viva-subscription-page {
 .viva-subscription-contact-mark { position: relative; z-index: 1; display: grid; width: 92px; aspect-ratio: 1; place-items: center; background: #fff; border-radius: 27px; }
 .viva-subscription-contact-mark img { width: 72%; }
 .viva-subscription-contact > div:nth-child(2) { position: relative; z-index: 1; }
-.viva-subscription-contact .viva-eyebrow { color: rgba(255, 255, 255, .52); }
+.viva-subscription-contact .viva-eyebrow { color: rgba(255, 255, 255, .78); }
 .viva-subscription-contact h2 { color: #fff; font-size: clamp(2rem, 4vw, 3.7rem); }
-.viva-subscription-contact > div > p:last-child { color: rgba(255, 255, 255, .64); }
+.viva-subscription-contact > div > p:last-child { color: rgba(255, 255, 255, .82); }
 .viva-subscription-contact > .viva-button { position: relative; z-index: 1; color: #111214 !important; background: #fff; box-shadow: none; font-size: .86rem; font-weight: 750; }
 
 @media (max-width: 980px) {
@@ -471,7 +471,7 @@ body.viva-subscription-page {
   .viva-subscription-float { min-width: 0; max-width: 154px; padding: .7rem .75rem; text-align: left; }
   .viva-subscription-float-top { left: 0; }
   .viva-subscription-float-bottom { right: 0; }
-  .viva-subscription-proof span { padding: 1rem .4rem; font-size: .6rem; line-height: 1.4; }
+  .viva-subscription-proof span { padding: 1rem .4rem; font-size: .75rem; line-height: 1.4; }
   .viva-subscription-section { padding-block: 3.7rem; }
   .viva-subscription-heading h2, .viva-subscription-showcase h2 { font-size: clamp(2.45rem, 13vw, 3.65rem); }
   .viva-subscription-benefit-grid article { padding: 1.35rem; border-radius: 24px; }
@@ -517,14 +517,14 @@ body.viva-subscription-page {
   border-radius: 26px;
   box-shadow: 0 15px 40px rgba(24, 28, 34, .045);
 }
-.viva-launch-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .8rem; color: #74777d; font-size: .67rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.viva-launch-label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .8rem; color: #595d64; font-size: .75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .viva-launch-label span { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: linear-gradient(135deg, var(--landing-red), var(--landing-orange)); }
-.viva-launch-main h3 { margin: 0; color: var(--landing-ink); font-size: clamp(2.1rem, 3.5vw, 3.2rem); line-height: 1; letter-spacing: -.065em; }
-.viva-launch-main h3 small { color: #85888e; font-size: .85rem; font-weight: 650; letter-spacing: 0; }
-.viva-launch-main > p:last-child { margin: .7rem 0 0; color: #5f6268; font-size: .88rem; line-height: 1.45; }
+.viva-launch-main h3 { margin: 0; color: var(--landing-ink); font-size: clamp(2.1rem, 3.5vw, 3.2rem); line-height: 1.04; letter-spacing: -.04em; }
+.viva-launch-main h3 small { color: #565a61; font-size: .88rem; font-weight: 650; letter-spacing: 0; }
+.viva-launch-main > p:last-child { margin: .7rem 0 0; color: #4f535a; font-size: .9rem; line-height: 1.48; }
 .viva-launch-details { padding-left: 1.6rem; border-left: 1px solid var(--landing-line); }
-.viva-launch-details p { margin: 0; color: #696c72; font-size: .77rem; line-height: 1.6; }
-.viva-launch-details span { display: block; margin-top: .65rem; color: #92959a; font-size: .7rem; line-height: 1.45; }
+.viva-launch-details p { margin: 0; color: #4f535a; font-size: .8rem; line-height: 1.6; }
+.viva-launch-details span { display: block; margin-top: .65rem; color: #565a61; font-size: .78rem; line-height: 1.45; }
 .viva-launch-offer + .viva-plan-shell { margin-top: 1rem; }
 .viva-launch-offer[hidden] { display: none; }
 @media (max-width: 780px) {

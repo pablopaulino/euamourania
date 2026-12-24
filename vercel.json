@@ -14,7 +14,10 @@
     {
       "source": "/",
       "has": [
-        { "type": "host", "value": "melhores.euamourania.com.br" }
+        {
+          "type": "host",
+          "value": "melhores.euamourania.com.br"
+        }
       ],
       "destination": "https://euamourania.com.br/melhores-de-urania/",
       "permanent": true
@@ -22,7 +25,10 @@
     {
       "source": "/:path*",
       "has": [
-        { "type": "host", "value": "melhores.euamourania.com.br" }
+        {
+          "type": "host",
+          "value": "melhores.euamourania.com.br"
+        }
       ],
       "destination": "https://euamourania.com.br/melhores-de-urania/:path*",
       "permanent": true
@@ -30,7 +36,10 @@
     {
       "source": "/",
       "has": [
-        { "type": "host", "value": "melhoresdeurania.euamourania.com.br" }
+        {
+          "type": "host",
+          "value": "melhoresdeurania.euamourania.com.br"
+        }
       ],
       "destination": "https://euamourania.com.br/melhores-de-urania/",
       "permanent": true
@@ -38,66 +47,184 @@
     {
       "source": "/:path*",
       "has": [
-        { "type": "host", "value": "melhoresdeurania.euamourania.com.br" }
+        {
+          "type": "host",
+          "value": "melhoresdeurania.euamourania.com.br"
+        }
       ],
       "destination": "https://euamourania.com.br/melhores-de-urania/:path*",
       "permanent": true
     },
     {
       "source": "/parceiro/index.html",
-      "has": [{ "type": "host", "value": "euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/",
       "permanent": true
     },
     {
       "source": "/parceiro/:page.html",
-      "has": [{ "type": "host", "value": "euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/:page",
       "permanent": true
     },
     {
       "source": "/parceiro",
-      "has": [{ "type": "host", "value": "euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/",
       "permanent": true
     },
     {
       "source": "/parceiro/:path*",
-      "has": [{ "type": "host", "value": "euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/:path*",
       "permanent": true
     },
     {
       "source": "/parceiro/index.html",
-      "has": [{ "type": "host", "value": "www.euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/",
       "permanent": true
     },
     {
       "source": "/parceiro/:page.html",
-      "has": [{ "type": "host", "value": "www.euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/:page",
       "permanent": true
     },
     {
       "source": "/parceiro",
-      "has": [{ "type": "host", "value": "www.euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/",
       "permanent": true
     },
     {
       "source": "/parceiro/:path*",
-      "has": [{ "type": "host", "value": "www.euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
       "destination": "https://parceiros.euamourania.com.br/:path*",
       "permanent": true
     },
-    { "source": "/index.html", "destination": "/", "permanent": true },
-    { "source": "/urania.html", "destination": "/urania/", "permanent": true },
-    { "source": "/links/", "destination": "/links", "permanent": true },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "destination": "https://euamourania.com.br/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "destination": "https://euamourania.com.br/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.vercel.app"
+        }
+      ],
+      "destination": "https://euamourania.com.br/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.vercel.app"
+        }
+      ],
+      "destination": "https://euamourania.com.br/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/urania.html",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/urania",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/news",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/eventos",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/links/",
+      "destination": "/links",
+      "permanent": true
+    },
     {
       "source": "/news-detalhes.html",
       "has": [
-        { "type": "query", "key": "slug", "value": "(?<slug>[a-z0-9-]+)" }
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
       ],
       "destination": "/noticias/:slug",
       "permanent": true
@@ -105,26 +232,50 @@
     {
       "source": "/news-details.html",
       "has": [
-        { "type": "query", "key": "slug", "value": "(?<slug>[a-z0-9-]+)" }
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
       ],
       "destination": "/noticias/:slug",
       "permanent": true
     },
-    { "source": "/news-detalhes.html", "destination": "/news/", "permanent": true },
-    { "source": "/news-details.html", "destination": "/news/", "permanent": true },
+    {
+      "source": "/news-detalhes.html",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/news-details.html",
+      "destination": "/news/",
+      "permanent": true
+    },
     {
       "source": "/guia-details.html",
       "has": [
-        { "type": "query", "key": "slug", "value": "(?<empresa>[a-z0-9-]+)" }
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<empresa>[a-z0-9-]+)"
+        }
       ],
       "destination": "/guia/:empresa",
       "permanent": true
     },
-    { "source": "/guia-details.html", "destination": "/guia.html", "permanent": true },
+    {
+      "source": "/guia-details.html",
+      "destination": "/guia.html",
+      "permanent": true
+    },
     {
       "source": "/turismo-details.html",
       "has": [
-        { "type": "query", "key": "slug", "value": "(?<slug>[a-z0-9-]+)" }
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
       ],
       "destination": "/turismo/:slug",
       "permanent": true
@@ -132,154 +283,1956 @@
     {
       "source": "/eventos/detalhes.html",
       "has": [
-        { "type": "query", "key": "slug", "value": "(?<slug>[a-z0-9-]+)" }
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
       ],
       "destination": "/eventos/agenda/:slug",
       "permanent": true
     },
-    { "source": "/turismo-details.html", "destination": "/turismo.html", "permanent": true },
-    { "source": "/app.html", "destination": "/app", "permanent": true },
-    { "source": "/abrir", "destination": "https://play.google.com/store/apps/details?id=br.com.euamourania.app", "permanent": false },
-    { "source": "/abrir/", "destination": "https://play.google.com/store/apps/details?id=br.com.euamourania.app", "permanent": false },
-    { "source": "/app/", "destination": "/app", "permanent": true },
-    { "source": "/app/parceiros.html", "destination": "/app/parceiros", "permanent": true },
-    { "source": "/app/parceiros/", "destination": "/app/parceiros", "permanent": true },
-    { "source": "/app/seja-parceiro.html", "destination": "/app/seja-parceiro", "permanent": true },
-    { "source": "/app/seja-parceiro/", "destination": "/app/seja-parceiro", "permanent": true },
-    { "source": "/pt/parceiros", "destination": "/app/parceiros", "permanent": true },
-    { "source": "/pt/parceiros/", "destination": "/app/parceiros", "permanent": true },
-    { "source": "/pt/parceiros.html", "destination": "/app/parceiros", "permanent": true },
-    { "source": "/divulgue.html", "destination": "/divulgue", "permanent": true },
-    { "source": "/divulgue/", "destination": "/divulgue", "permanent": true },
-    { "source": "/iniciativas", "destination": "/iniciativas/", "permanent": true },
-    { "source": "/categorias/:categoria", "destination": "/news/:categoria", "permanent": true },
-    { "source": "/categorias/:categoria/", "destination": "/news/:categoria", "permanent": true }
+    {
+      "source": "/turismo-details.html",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/app.html",
+      "destination": "/app",
+      "permanent": true
+    },
+    {
+      "source": "/abrir",
+      "destination": "https://play.google.com/store/apps/details?id=br.com.euamourania.app",
+      "permanent": false
+    },
+    {
+      "source": "/abrir/",
+      "destination": "https://play.google.com/store/apps/details?id=br.com.euamourania.app",
+      "permanent": false
+    },
+    {
+      "source": "/app/",
+      "destination": "/app",
+      "permanent": true
+    },
+    {
+      "source": "/app/parceiros.html",
+      "destination": "/app/parceiros",
+      "permanent": true
+    },
+    {
+      "source": "/app/parceiros/",
+      "destination": "/app/parceiros",
+      "permanent": true
+    },
+    {
+      "source": "/app/seja-parceiro.html",
+      "destination": "/app/seja-parceiro",
+      "permanent": true
+    },
+    {
+      "source": "/app/seja-parceiro/",
+      "destination": "/app/seja-parceiro",
+      "permanent": true
+    },
+    {
+      "source": "/pt/parceiros",
+      "destination": "/app/parceiros",
+      "permanent": true
+    },
+    {
+      "source": "/pt/parceiros/",
+      "destination": "/app/parceiros",
+      "permanent": true
+    },
+    {
+      "source": "/pt/parceiros.html",
+      "destination": "/app/parceiros",
+      "permanent": true
+    },
+    {
+      "source": "/divulgue.html",
+      "destination": "/divulgue",
+      "permanent": true
+    },
+    {
+      "source": "/divulgue/",
+      "destination": "/divulgue",
+      "permanent": true
+    },
+    {
+      "source": "/iniciativas",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/categorias/:categoria",
+      "destination": "/news/:categoria",
+      "permanent": true
+    },
+    {
+      "source": "/categorias/:categoria/",
+      "destination": "/news/:categoria",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/noticias/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/noticias/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/noticias/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<empresa>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/guia/:empresa",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<empresa>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/guia/:empresa",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<empresa>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/guia/:empresa",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/turismo/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/turismo/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/turismo/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/iniciativas/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/iniciativas/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/iniciativas/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/agenda/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/agenda/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/agenda/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        },
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/eventos/:slug/:ano",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        },
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/eventos/:slug/:ano",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        },
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/eventos/:slug/:ano",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/eventos/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias",
+      "has": [
+        {
+          "type": "query",
+          "key": "categoria",
+          "value": "(?<categoria>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/news/:categoria/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias/",
+      "has": [
+        {
+          "type": "query",
+          "key": "categoria",
+          "value": "(?<categoria>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/news/:categoria/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "categoria",
+          "value": "(?<categoria>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/news/:categoria/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        },
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        },
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        },
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente/",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "slug",
+          "value": "(?<slug>[a-z0-9-]+)"
+        }
+      ],
+      "destination": "/melhores-de-urania/categorias/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/resultados/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/resultados/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/resultados/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/regulamento/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/regulamento/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/regulamento/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/metodologia/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/metodologia/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/metodologia/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/votacao/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao/",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/votacao/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao/index.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "ano",
+          "value": "(?<ano>\\d{4})"
+        }
+      ],
+      "destination": "/melhores-de-urania/:ano/votacao/",
+      "permanent": true
+    },
+    {
+      "source": "/preview",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/home",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/home/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/home/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/index.html",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia/",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/materia/index.html",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/sobre-publicacoes",
+      "destination": "/news/sobre-publicacoes/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/sobre-publicacoes/",
+      "destination": "/news/sobre-publicacoes/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/sobre-publicacoes/index.html",
+      "destination": "/news/sobre-publicacoes/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/politica-editorial",
+      "destination": "/news/politica-editorial/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/politica-editorial/",
+      "destination": "/news/politica-editorial/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/politica-editorial/index.html",
+      "destination": "/news/politica-editorial/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/correcoes-transparencia-contato",
+      "destination": "/news/correcoes-transparencia-contato/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/correcoes-transparencia-contato/",
+      "destination": "/news/correcoes-transparencia-contato/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/noticias/correcoes-transparencia-contato/index.html",
+      "destination": "/news/correcoes-transparencia-contato/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/index.html",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa/",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/guia/empresa/index.html",
+      "destination": "/guia.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/index.html",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local/",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/turismo/local/index.html",
+      "destination": "/turismo.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/index.html",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento/",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/evento/index.html",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao/",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/edicao/index.html",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao/",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/agenda/tradicao/index.html",
+      "destination": "/eventos/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/urania",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/urania/",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/urania/index.html",
+      "destination": "/urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/index.html",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe/",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/iniciativas/detalhe/index.html",
+      "destination": "/iniciativas/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/busca",
+      "destination": "/buscar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/busca/",
+      "destination": "/buscar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/busca/index.html",
+      "destination": "/buscar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias/",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/categorias/index.html",
+      "destination": "/news/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/quem-somos",
+      "destination": "/quem-somos.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/quem-somos/",
+      "destination": "/quem-somos.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/quem-somos/index.html",
+      "destination": "/quem-somos.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/colabore",
+      "destination": "/colabore/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/colabore/",
+      "destination": "/colabore/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/colabore/index.html",
+      "destination": "/colabore/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/divulgue",
+      "destination": "/divulgue",
+      "permanent": true
+    },
+    {
+      "source": "/preview/divulgue/",
+      "destination": "/divulgue",
+      "permanent": true
+    },
+    {
+      "source": "/preview/divulgue/index.html",
+      "destination": "/divulgue",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-empresa",
+      "destination": "/cadastrar-empresa.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-empresa/",
+      "destination": "/cadastrar-empresa.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-empresa/index.html",
+      "destination": "/cadastrar-empresa.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-evento",
+      "destination": "/cadastrar-evento.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-evento/",
+      "destination": "/cadastrar-evento.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/cadastrar-evento/index.html",
+      "destination": "/cadastrar-evento.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/links",
+      "destination": "/links",
+      "permanent": true
+    },
+    {
+      "source": "/preview/links/",
+      "destination": "/links",
+      "permanent": true
+    },
+    {
+      "source": "/preview/links/index.html",
+      "destination": "/links",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/categoria-permanente/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/edicao/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/metodologia/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/regulamento/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/resultados/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao/",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/melhores/votacao/index.html",
+      "destination": "/melhores-de-urania/",
+      "permanent": true
+    },
+    {
+      "source": "/preview/termos",
+      "destination": "/termos-de-servico.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/termos/",
+      "destination": "/termos-de-servico.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/termos/index.html",
+      "destination": "/termos-de-servico.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/privacidade",
+      "destination": "/politica-de-privacidade.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/privacidade/",
+      "destination": "/politica-de-privacidade.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/privacidade/index.html",
+      "destination": "/politica-de-privacidade.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/descadastrar",
+      "destination": "/descadastrar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/descadastrar/",
+      "destination": "/descadastrar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/descadastrar/index.html",
+      "destination": "/descadastrar.html",
+      "permanent": true
+    },
+    {
+      "source": "/preview/:path((?!.*\\.css$|.*\\.js$|.*\\.mjs$|.*\\.png$|.*\\.jpg$|.*\\.jpeg$|.*\\.webp$|.*\\.svg$|.*\\.woff$|.*\\.woff2$|.*\\.ico$|.*\\.json$).*)",
+      "destination": "/",
+      "permanent": true
+    }
   ],
   "routes": [
-    { "src": "^/$", "has": [{ "type": "host", "value": "melhores.euamourania.com.br" }], "headers": { "Location": "https://euamourania.com.br/melhores-de-urania/" }, "status": 308 },
-    { "src": "^/(?<path>.+)$", "has": [{ "type": "host", "value": "melhores.euamourania.com.br" }], "headers": { "Location": "https://euamourania.com.br/melhores-de-urania/$path" }, "status": 308 },
-    { "src": "^/$", "has": [{ "type": "host", "value": "melhoresdeurania.euamourania.com.br" }], "headers": { "Location": "https://euamourania.com.br/melhores-de-urania/" }, "status": 308 },
-    { "src": "^/(?<path>.+)$", "has": [{ "type": "host", "value": "melhoresdeurania.euamourania.com.br" }], "headers": { "Location": "https://euamourania.com.br/melhores-de-urania/$path" }, "status": 308 },
-    { "src": "^/$", "methods": ["GET", "HEAD"], "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "dest": "/parceiro/index.html" },
-    { "src": "^/$", "methods": ["GET", "HEAD"], "dest": "/api/home" },
-    { "src": "^/melhores-de-urania/(?:index\\.html)?$|^/melhores-de-urania$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=social&mode=award-home" },
-    { "src": "^/news/?$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=news-list" },
-    { "src": "^/guia\\.html$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=guide-list" },
-    { "src": "^/turismo\\.html$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=tourism-list" },
-    { "src": "^/eventos/?$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=agenda-list" },
-    { "src": "^/iniciativas/?$", "methods": ["GET", "HEAD"], "dest": "/api/noticia?tipo=initiatives-list" }
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "melhores.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/melhores-de-urania/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/(?<path>.+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "melhores.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/melhores-de-urania/$path"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "melhoresdeurania.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/melhores-de-urania/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/(?<path>.+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "melhoresdeurania.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/melhores-de-urania/$path"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "dest": "/parceiro/index.html"
+    },
+    {
+      "src": "^/parceiro/index\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://parceiros.euamourania.com.br/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/parceiro/(?<page>[^/]+)\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://parceiros.euamourania.com.br/$page"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/parceiro/?$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://parceiros.euamourania.com.br/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/parceiro/(?<path>.+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://parceiros.euamourania.com.br/$path"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/(?<path>.+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.euamourania.com.br"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/$path"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.vercel.app"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/(?<path>.+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.vercel.app"
+        }
+      ],
+      "headers": {
+        "Location": "https://euamourania.com.br/$path"
+      },
+      "status": 308
+    },
+    {
+      "src": "^/$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/home"
+    },
+    {
+      "src": "^/melhores-de-urania/(?:index\\.html)?$|^/melhores-de-urania$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=social&mode=award-home"
+    },
+    {
+      "src": "^/news/?$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=news-list"
+    },
+    {
+      "src": "^/guia\\.html$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=guide-list"
+    },
+    {
+      "src": "^/turismo\\.html$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=tourism-list"
+    },
+    {
+      "src": "^/eventos/?$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=agenda-list"
+    },
+    {
+      "src": "^/iniciativas/?$",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "dest": "/api/noticia?tipo=initiatives-list"
+    }
   ],
   "rewrites": [
-    { "source": "/divulgacao", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/divulgacao.html" },
-    { "source": "/parceiro/divulgacao", "destination": "/parceiro/divulgacao.html" },
-    { "source": "/plano", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/plano.html" },
-    { "source": "/parceiro/plano", "destination": "/parceiro/plano.html" },
-    { "source": "/api/admin-criar-parceiro", "destination": "/api/admin-users?operacao=criar-parceiro" },
-    { "source": "/api/parceiro-impacto", "destination": "/api/admin-users?operacao=impacto-parceiro" },
-    { "source": "/", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/index.html" },
-    { "source": "/login", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/login.html" },
-    { "source": "/perfil", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/perfil.html" },
-    { "source": "/resultados", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/resultados.html" },
-    { "source": "/horarios", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/horarios.html" },
-    { "source": "/galeria", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/galeria.html" },
-    { "source": "/vantagens", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/vantagens.html" },
-    { "source": "/vantagem-form", "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }], "destination": "/parceiro/vantagem-form.html" },
-    { "source": "/", "destination": "/api/home" },
-    { "source": "/news", "destination": "/api/noticia?tipo=news-list" },
-    { "source": "/news/", "destination": "/api/noticia?tipo=news-list" },
-    { "source": "/guia.html", "destination": "/api/noticia?tipo=guide-list" },
-    { "source": "/turismo.html", "destination": "/api/noticia?tipo=tourism-list" },
-    { "source": "/eventos", "destination": "/api/noticia?tipo=agenda-list" },
-    { "source": "/eventos/", "destination": "/api/noticia?tipo=agenda-list" },
-    { "source": "/iniciativas/", "destination": "/api/noticia?tipo=initiatives-list" },
-    { "source": "/melhores-de-urania", "destination": "/api/noticia?tipo=social&mode=award-home" },
-    { "source": "/melhores-de-urania/", "destination": "/api/noticia?tipo=social&mode=award-home" },
-    { "source": "/admin", "destination": "/admin/index.html" },
-    { "source": "/admin/viva-assinaturas", "destination": "/admin/index.html" },
-    { "source": "/parceiro", "destination": "/parceiro/index.html" },
-    { "source": "/parceiro/", "destination": "/parceiro/index.html" },
-    { "source": "/parceiro/login", "destination": "/parceiro/login.html" },
-    { "source": "/parceiro/perfil", "destination": "/parceiro/perfil.html" },
-    { "source": "/parceiro/resultados", "destination": "/parceiro/resultados.html" },
-    { "source": "/parceiro/horarios", "destination": "/parceiro/horarios.html" },
-    { "source": "/parceiro/galeria", "destination": "/parceiro/galeria.html" },
-    { "source": "/parceiro/vantagens", "destination": "/parceiro/vantagens.html" },
-    { "source": "/parceiro/vantagem-form", "destination": "/parceiro/vantagem-form.html" },
-    { "source": "/admin/motoristas", "destination": "/admin/index.html" },
-    { "source": "/admin/vantagens", "destination": "/admin/index.html" },
-    { "source": "/admin/noticia-editor", "destination": "/admin/index.html" },
-    { "source": "/admin/newsletters", "destination": "/admin/index.html" },
-    { "source": "/admin/assinantes", "destination": "/admin/index.html" },
-    { "source": "/admin/parceiros-log", "destination": "/admin/index.html" },
-    { "source": "/admin/automacao-editorial", "destination": "/admin/index.html" },
-    { "source": "/admin/", "destination": "/admin/index.html" },
-    { "source": "/admin/noticias", "destination": "/admin/index.html" },
-    { "source": "/admin/aprovacoes", "destination": "/admin/index.html" },
-    { "source": "/admin/colaboracoes", "destination": "/admin/index.html" },
-    { "source": "/admin/guia", "destination": "/admin/index.html" },
-    { "source": "/admin/catalogos", "destination": "/admin/index.html" },
-    { "source": "/admin/guia-comercial", "destination": "/admin/index.html" },
-    { "source": "/admin/guia-verificacao", "destination": "/admin/index.html" },
-    { "source": "/admin/turismo", "destination": "/admin/index.html" },
-    { "source": "/admin/turismo-verificacao", "destination": "/admin/index.html" },
-    { "source": "/admin/telefones-uteis", "destination": "/admin/index.html" },
-    { "source": "/admin/iniciativas", "destination": "/admin/index.html" },
-    { "source": "/admin/links", "destination": "/admin/index.html" },
-    { "source": "/admin/agenda", "destination": "/admin/index.html" },
-    { "source": "/admin/eventos", "destination": "/admin/index.html" },
-    { "source": "/admin/eventos-principais", "destination": "/admin/index.html" },
-    { "source": "/admin/edicoes", "destination": "/admin/index.html" },
-    { "source": "/admin/categorias", "destination": "/admin/index.html" },
-    { "source": "/admin/audiencia", "destination": "/admin/index.html" },
-    { "source": "/admin/configuracoes", "destination": "/admin/index.html" },
-    { "source": "/admin/midia", "destination": "/admin/index.html" },
-    { "source": "/admin/banners", "destination": "/admin/index.html" },
-    { "source": "/admin/publicidade", "destination": "/admin/index.html" },
-    { "source": "/admin/comunicacao", "destination": "/admin/index.html" },
-    { "source": "/admin/viva-urania", "destination": "/admin/index.html" },
-    { "source": "/admin/natal-premiado", "destination": "/admin/index.html" },
-    { "source": "/admin/sugestoes-momento", "destination": "/admin/index.html" },
-    { "source": "/admin/notificacoes", "destination": "/admin/index.html" },
-    { "source": "/admin/melhores", "destination": "/admin/index.html" },
-    { "source": "/admin/achados-perdidos", "destination": "/admin/index.html" },
-    { "source": "/admin/submissoes", "destination": "/admin/index.html" },
-    { "source": "/admin/usuarios", "destination": "/admin/index.html" },
-    { "source": "/admin/importacao", "destination": "/admin/index.html" },
-    { "source": "/melhores-de-urania/hall", "destination": "/api/noticia?tipo=social&mode=award-hall" },
-    { "source": "/melhores-de-urania/hall/", "destination": "/api/noticia?tipo=social&mode=award-hall" },
-    { "source": "/melhores-de-urania/categorias/:categoria", "destination": "/api/noticia?tipo=social&mode=award-permanent-category&slug=:categoria" },
-    { "source": "/melhores-de-urania/categorias/:categoria/", "destination": "/api/noticia?tipo=social&mode=award-permanent-category&slug=:categoria" },
-    { "source": "/melhores-de-urania/:ano/votacao", "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/votacao/", "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/votacao/:categoria", "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano&categoria=:categoria" },
-    { "source": "/melhores-de-urania/:ano/votacao/:categoria/", "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano&categoria=:categoria" },
-    { "source": "/melhores-de-urania/:ano/regulamento", "destination": "/api/noticia?tipo=social&mode=award-rules&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/regulamento/", "destination": "/api/noticia?tipo=social&mode=award-rules&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/metodologia", "destination": "/api/noticia?tipo=social&mode=award-method&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/metodologia/", "destination": "/api/noticia?tipo=social&mode=award-method&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/categorias/:categoria", "destination": "/api/noticia?tipo=social&mode=award-category&ano=:ano&slug=:categoria" },
-    { "source": "/melhores-de-urania/:ano/categorias/:categoria/", "destination": "/api/noticia?tipo=social&mode=award-category&ano=:ano&slug=:categoria" },
-    { "source": "/melhores-de-urania/:ano/resultados", "destination": "/api/noticia?tipo=social&mode=award-results&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/resultados/", "destination": "/api/noticia?tipo=social&mode=award-results&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/vencedores/:indicado", "destination": "/api/noticia?tipo=social&mode=award-winner&ano=:ano&slug=:indicado" },
-    { "source": "/melhores-de-urania/:ano/vencedores/:indicado/", "destination": "/api/noticia?tipo=social&mode=award-winner&ano=:ano&slug=:indicado" },
-    { "source": "/melhores-de-urania/:ano", "destination": "/api/noticia?tipo=social&mode=award-edition&ano=:ano" },
-    { "source": "/melhores-de-urania/:ano/", "destination": "/api/noticia?tipo=social&mode=award-edition&ano=:ano" },
-    { "source": "/eventos/agenda/:slug", "destination": "/api/noticia?tipo=social&mode=event-detail&slug=:slug" },
-    { "source": "/eventos/agenda/:slug/", "destination": "/api/noticia?tipo=social&mode=event-detail&slug=:slug" },
-    { "source": "/eventos/:slug/:ano", "destination": "/api/noticia?tipo=social&mode=event-edition&slug=:slug&ano=:ano" },
-    { "source": "/eventos/:slug/:ano/", "destination": "/api/noticia?tipo=social&mode=event-edition&slug=:slug&ano=:ano" },
-    { "source": "/eventos/:slug", "destination": "/api/noticia?tipo=social&mode=event-main&slug=:slug" },
-    { "source": "/eventos/:slug/", "destination": "/api/noticia?tipo=social&mode=event-main&slug=:slug" },
-    { "source": "/links", "destination": "/links/index.html" },
-    { "source": "/app", "destination": "/app.html" },
-    { "source": "/app/redefinir-senha", "destination": "/app/redefinir-senha.html" },
-    { "source": "/app/parceiros", "destination": "/app/parceiros.html" },
-    { "source": "/app/seja-parceiro", "destination": "/app/seja-parceiro.html" },
-    { "source": "/divulgue", "destination": "/divulgue.html" },
-    { "source": "/api/newsletter-open", "destination": "/api/newsletter-track?event=open" },
-    { "source": "/api/newsletter-click", "destination": "/api/newsletter-track?event=click" },
-    { "source": "/noticias/feed.xml", "destination": "/api/rss" },
+    {
+      "source": "/divulgacao",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/divulgacao.html"
+    },
+    {
+      "source": "/parceiro/divulgacao",
+      "destination": "/parceiro/divulgacao.html"
+    },
+    {
+      "source": "/plano",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/plano.html"
+    },
+    {
+      "source": "/parceiro/plano",
+      "destination": "/parceiro/plano.html"
+    },
+    {
+      "source": "/api/admin-criar-parceiro",
+      "destination": "/api/admin-users?operacao=criar-parceiro"
+    },
+    {
+      "source": "/api/parceiro-impacto",
+      "destination": "/api/admin-users?operacao=impacto-parceiro"
+    },
+    {
+      "source": "/api/seo-assist",
+      "destination": "/api/admin-users?operacao=seo-assist"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/index.html"
+    },
+    {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/login.html"
+    },
+    {
+      "source": "/perfil",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/perfil.html"
+    },
+    {
+      "source": "/resultados",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/resultados.html"
+    },
+    {
+      "source": "/horarios",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/horarios.html"
+    },
+    {
+      "source": "/galeria",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/galeria.html"
+    },
+    {
+      "source": "/vantagens",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/vantagens.html"
+    },
+    {
+      "source": "/vantagem-form",
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
+      "destination": "/parceiro/vantagem-form.html"
+    },
+    {
+      "source": "/",
+      "destination": "/api/home"
+    },
+    {
+      "source": "/news/",
+      "destination": "/api/noticia?tipo=news-list"
+    },
+    {
+      "source": "/guia.html",
+      "destination": "/api/noticia?tipo=guide-list"
+    },
+    {
+      "source": "/turismo.html",
+      "destination": "/api/noticia?tipo=tourism-list"
+    },
+    {
+      "source": "/eventos/",
+      "destination": "/api/noticia?tipo=agenda-list"
+    },
+    {
+      "source": "/iniciativas/",
+      "destination": "/api/noticia?tipo=initiatives-list"
+    },
+    {
+      "source": "/melhores-de-urania",
+      "destination": "/api/noticia?tipo=social&mode=award-home"
+    },
+    {
+      "source": "/melhores-de-urania/",
+      "destination": "/api/noticia?tipo=social&mode=award-home"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/viva-assinaturas",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/parceiro",
+      "destination": "/parceiro/index.html"
+    },
+    {
+      "source": "/parceiro/",
+      "destination": "/parceiro/index.html"
+    },
+    {
+      "source": "/parceiro/login",
+      "destination": "/parceiro/login.html"
+    },
+    {
+      "source": "/parceiro/perfil",
+      "destination": "/parceiro/perfil.html"
+    },
+    {
+      "source": "/parceiro/resultados",
+      "destination": "/parceiro/resultados.html"
+    },
+    {
+      "source": "/parceiro/horarios",
+      "destination": "/parceiro/horarios.html"
+    },
+    {
+      "source": "/parceiro/galeria",
+      "destination": "/parceiro/galeria.html"
+    },
+    {
+      "source": "/parceiro/vantagens",
+      "destination": "/parceiro/vantagens.html"
+    },
+    {
+      "source": "/parceiro/vantagem-form",
+      "destination": "/parceiro/vantagem-form.html"
+    },
+    {
+      "source": "/admin/motoristas",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/vantagens",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/noticia-editor",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/newsletters",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/assinantes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/parceiros-log",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/automacao-editorial",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/noticias",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/aprovacoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/colaboracoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/guia",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/catalogos",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/guia-comercial",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/guia-verificacao",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/turismo",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/turismo-verificacao",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/telefones-uteis",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/iniciativas",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/links",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/agenda",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/eventos",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/eventos-principais",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/edicoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/categorias",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/audiencia",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/configuracoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/midia",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/banners",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/publicidade",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/comunicacao",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/viva-urania",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/natal-premiado",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/sugestoes-momento",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/notificacoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/melhores",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/achados-perdidos",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/submissoes",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/usuarios",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/admin/importacao",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/melhores-de-urania/hall",
+      "destination": "/api/noticia?tipo=social&mode=award-hall"
+    },
+    {
+      "source": "/melhores-de-urania/hall/",
+      "destination": "/api/noticia?tipo=social&mode=award-hall"
+    },
+    {
+      "source": "/melhores-de-urania/categorias/:categoria",
+      "destination": "/api/noticia?tipo=social&mode=award-permanent-category&slug=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/categorias/:categoria/",
+      "destination": "/api/noticia?tipo=social&mode=award-permanent-category&slug=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/votacao",
+      "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/votacao/",
+      "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/votacao/:categoria",
+      "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano&categoria=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/votacao/:categoria/",
+      "destination": "/api/noticia?tipo=social&mode=award-voting&ano=:ano&categoria=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/regulamento",
+      "destination": "/api/noticia?tipo=social&mode=award-rules&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/regulamento/",
+      "destination": "/api/noticia?tipo=social&mode=award-rules&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/metodologia",
+      "destination": "/api/noticia?tipo=social&mode=award-method&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/metodologia/",
+      "destination": "/api/noticia?tipo=social&mode=award-method&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/categorias/:categoria",
+      "destination": "/api/noticia?tipo=social&mode=award-category&ano=:ano&slug=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/categorias/:categoria/",
+      "destination": "/api/noticia?tipo=social&mode=award-category&ano=:ano&slug=:categoria"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/resultados",
+      "destination": "/api/noticia?tipo=social&mode=award-results&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/resultados/",
+      "destination": "/api/noticia?tipo=social&mode=award-results&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/vencedores/:indicado",
+      "destination": "/api/noticia?tipo=social&mode=award-winner&ano=:ano&slug=:indicado"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/vencedores/:indicado/",
+      "destination": "/api/noticia?tipo=social&mode=award-winner&ano=:ano&slug=:indicado"
+    },
+    {
+      "source": "/melhores-de-urania/:ano",
+      "destination": "/api/noticia?tipo=social&mode=award-edition&ano=:ano"
+    },
+    {
+      "source": "/melhores-de-urania/:ano/",
+      "destination": "/api/noticia?tipo=social&mode=award-edition&ano=:ano"
+    },
+    {
+      "source": "/eventos/agenda/:slug",
+      "destination": "/api/noticia?tipo=social&mode=event-detail&slug=:slug"
+    },
+    {
+      "source": "/eventos/agenda/:slug/",
+      "destination": "/api/noticia?tipo=social&mode=event-detail&slug=:slug"
+    },
+    {
+      "source": "/eventos/:slug/:ano",
+      "destination": "/api/noticia?tipo=social&mode=event-edition&slug=:slug&ano=:ano"
+    },
+    {
+      "source": "/eventos/:slug/:ano/",
+      "destination": "/api/noticia?tipo=social&mode=event-edition&slug=:slug&ano=:ano"
+    },
+    {
+      "source": "/eventos/:slug",
+      "destination": "/api/noticia?tipo=social&mode=event-main&slug=:slug"
+    },
+    {
+      "source": "/eventos/:slug/",
+      "destination": "/api/noticia?tipo=social&mode=event-main&slug=:slug"
+    },
+    {
+      "source": "/links",
+      "destination": "/links/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/app/redefinir-senha",
+      "destination": "/app/redefinir-senha.html"
+    },
+    {
+      "source": "/app/parceiros",
+      "destination": "/app/parceiros.html"
+    },
+    {
+      "source": "/app/seja-parceiro",
+      "destination": "/app/seja-parceiro.html"
+    },
+    {
+      "source": "/divulgue",
+      "destination": "/divulgue.html"
+    },
+    {
+      "source": "/api/newsletter-open",
+      "destination": "/api/newsletter-track?event=open"
+    },
+    {
+      "source": "/api/newsletter-click",
+      "destination": "/api/newsletter-track?event=click"
+    },
+    {
+      "source": "/noticias/feed.xml",
+      "destination": "/api/rss"
+    },
     {
       "source": "/news/:categoria((?!sobre-publicacoes$|politica-editorial$|correcoes-transparencia-contato$|feed\\.xml$)[a-z0-9-]+)",
       "destination": "/api/noticia?tipo=news-category&categoria=:categoria"
@@ -288,80 +2241,184 @@
       "source": "/news/:categoria((?!sobre-publicacoes$|politica-editorial$|correcoes-transparencia-contato$|feed\\.xml$)[a-z0-9-]+)/",
       "destination": "/api/noticia?tipo=news-category&categoria=:categoria"
     },
-    { "source": "/noticias/:slug", "destination": "/api/noticia?slug=:slug" },
-    { "source": "/guia/categoria/:slug", "destination": "/api/noticia?tipo=guia-categoria&slug=:slug" },
-    { "source": "/guia/categoria/:slug/", "destination": "/api/noticia?tipo=guia-categoria&slug=:slug" },
-    { "source": "/guia/:slug", "destination": "/api/noticia?tipo=guia&slug=:slug" },
-    { "source": "/turismo/:slug", "destination": "/api/noticia?tipo=turismo&slug=:slug" },
-    { "source": "/turismo/:slug/", "destination": "/api/noticia?tipo=turismo&slug=:slug" },
-    { "source": "/iniciativas/:slug", "destination": "/api/noticia?tipo=iniciativa&slug=:slug" },
-    { "source": "/iniciativas/:slug/", "destination": "/api/noticia?tipo=iniciativa&slug=:slug" },
-    { "source": "/sitemap.xml", "destination": "/api/sitemaps?type=standard" },
-    { "source": "/news-sitemap.xml", "destination": "/api/sitemaps?type=news" },
-    { "source": "/rss.xml", "destination": "/api/rss" }
+    {
+      "source": "/noticias/:slug",
+      "destination": "/api/noticia?slug=:slug"
+    },
+    {
+      "source": "/guia/categoria/:slug",
+      "destination": "/api/noticia?tipo=guia-categoria&slug=:slug"
+    },
+    {
+      "source": "/guia/categoria/:slug/",
+      "destination": "/api/noticia?tipo=guia-categoria&slug=:slug"
+    },
+    {
+      "source": "/guia/:slug",
+      "destination": "/api/noticia?tipo=guia&slug=:slug"
+    },
+    {
+      "source": "/turismo/:slug",
+      "destination": "/api/noticia?tipo=turismo&slug=:slug"
+    },
+    {
+      "source": "/turismo/:slug/",
+      "destination": "/api/noticia?tipo=turismo&slug=:slug"
+    },
+    {
+      "source": "/iniciativas/:slug",
+      "destination": "/api/noticia?tipo=iniciativa&slug=:slug"
+    },
+    {
+      "source": "/iniciativas/:slug/",
+      "destination": "/api/noticia?tipo=iniciativa&slug=:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemaps?type=standard"
+    },
+    {
+      "source": "/news-sitemap.xml",
+      "destination": "/api/sitemaps?type=news"
+    },
+    {
+      "source": "/rss.xml",
+      "destination": "/api/rss"
+    }
   ],
   "headers": [
     {
       "source": "/app/redefinir-senha(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/preview/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
       "source": "/.well-known/assetlinks.json",
       "headers": [
-        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
-        { "key": "Cache-Control", "value": "public, max-age=3600" }
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
       ]
     },
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        }
       ]
     },
     {
       "source": "/admin/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/parceiro/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "parceiros.euamourania.com.br" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "parceiros.euamourania.com.br"
+        }
+      ],
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     },
     {
       "source": "/(favicon.ico|favicon.svg|favicon.png|apple-touch-icon.png|manifest.webmanifest)",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "euamourania.vercel.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     }
   ]

@@ -1,3 +1,4 @@
+const { ROBOTS_LARGE_IMAGE, OFFICIAL_LOGO_WIDTH, OFFICIAL_LOGO_HEIGHT } = require("../lib/seo-helpers.js");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const { verifiedName } = require("../lib/viva-verified.js");
@@ -237,7 +238,7 @@ module.exports = async (req, res) => {
     const logo = absolute("/assets/1505 - Urania - Logo Horizontal - 1.png", domain);
     const graph = [
       {
-        "@type": "Organization",
+        "@type": "NewsMediaOrganization",
         "@id": `${domain}/#organization`,
         "name": "Eu Amo Urânia",
         "alternateName": ["Portal Eu Amo Urânia", "Eu Amo Urania"],
@@ -245,13 +246,16 @@ module.exports = async (req, res) => {
         "logo": {
           "@type": "ImageObject",
           "url": logo,
-          "contentUrl": logo
+          "contentUrl": logo,
+          "width": OFFICIAL_LOGO_WIDTH,
+          "height": OFFICIAL_LOGO_HEIGHT
         },
         "sameAs": [
           "https://www.instagram.com/euamourania/",
           "https://www.facebook.com/euamourania"
         ],
         "publishingPrinciples": `${domain}/news/politica-editorial/`,
+        "correctionsPolicy": `${domain}/news/correcoes-transparencia-contato/`,
         "contactPoint": {
           "@type": "ContactPoint",
           "contactType": "editorial",
@@ -330,7 +334,8 @@ module.exports = async (req, res) => {
 
     let output = content.html.replace(/<title>[^<]*<\/title>/i, `<title>${esc(title)}</title>`);
     output = meta(output, "description", description);
-    output = meta(output, "keywords", "Urânia, Urânia SP, Urania, Eu Amo Urânia, notícias de Urânia, guia comercial de Urânia, turismo em Urânia, eventos em Urânia, história de Urânia");
+    output = meta(output, "robots", ROBOTS_LARGE_IMAGE);
+    output = output.replace(/<meta[^>]+name=["']keywords["'][^>]*>\s*/gi, "");
     output = meta(output, "og:site_name", "Eu Amo Urânia", true);
     output = meta(output, "og:title", title, true);
     output = meta(output, "og:description", description, true);

@@ -164,8 +164,14 @@ loadMore.addEventListener("click", () => loadNext(true));
 document.addEventListener("click", event => { if(!event.target.closest("#news-clear-filters,[data-clear-news]"))return; selectedCategory=""; search.value=""; visibleCount=PAGE_SIZE; filters.querySelectorAll("button").forEach((item,index) => { item.classList.toggle("active",index===0); item.setAttribute("aria-pressed",String(index===0)); }); renderFeed(); search.focus(); });
 
 if ("IntersectionObserver" in window) {
-  document.body.classList.add("has-auto-load");
-  new IntersectionObserver(entries => { if(entries.some(entry => entry.isIntersecting)) loadNext(false); },{rootMargin:"500px 0px"}).observe(loadMore);
+  let userHasScrolled = false;
+  const markScrolled = () => { if (window.scrollY > 40) userHasScrolled = true; };
+  window.addEventListener("scroll", markScrolled, { passive: true });
+  window.addEventListener("wheel", () => { userHasScrolled = true; }, { passive: true, once: true });
+  window.addEventListener("touchmove", () => { userHasScrolled = true; }, { passive: true, once: true });
+  new IntersectionObserver(entries => {
+    if (userHasScrolled && entries.some(entry => entry.isIntersecting)) loadNext(false);
+  }, { rootMargin: "180px 0px" }).observe(loadMore);
 }
 
 const header=document.querySelector(".site-header"), menu=document.getElementById("menu-principal"), menuButton=header?.querySelector(".menu-toggle"), searchTrigger=header?.querySelector(".search-trigger"), headerSearchInput=document.getElementById("header-search-input");
@@ -175,14 +181,14 @@ menuButton?.addEventListener("click",()=>{closeHeaderSearch();const open=menuBut
 header?.querySelector(".header-search-close")?.addEventListener("click",closeHeaderSearch);
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeHeaderSearch();});
 document.querySelectorAll("#year").forEach(element=>{element.textContent=new Date().getFullYear();});
-getAppDownloadConfig().then(app=>document.querySelectorAll("[data-app-download]").forEach(link=>{link.href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";})).catch(()=>{});
+getAppDownloadConfig().then(app=>document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link=>{link.href=app.googlePlayUrl||app.appStoreUrl||app.appPageUrl||"/app.html";})).catch(()=>{});
 
 function configureNewsletter() {
   const signup=document.querySelector(".newsletter-signup"); if(!signup)return false;
   const title=signup.querySelector("h2"), description=signup.querySelector(".newsletter-box > div > p:last-child"), name=signup.querySelector('input[name="nome"]');
   if(title)title.textContent="Urânia direto no seu e-mail.";
   if(description)description.textContent="Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
-  if(name){name.placeholder="Seu nome";name.required=true;}
+  if(name){name.placeholder = "Seu nome (opcional)";name.required = false;}
   return true;
 }
 
