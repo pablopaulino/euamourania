@@ -48,8 +48,11 @@ function fitRow(row) {
   if (!row.clientWidth) return;
   delete row.dataset.fit;
   if (row.scrollWidth <= row.clientWidth) return;
-  row.dataset.fit = "pills";
-  if (row.scrollWidth > row.clientWidth) row.dataset.fit = "icon";
+  if (row.querySelector(".guide-hours-pill")) {
+    row.dataset.fit = "no-hours";
+    if (row.scrollWidth <= row.clientWidth) return;
+  }
+  row.dataset.fit = "award-only";
 }
 
 export function watchGuideRecognitions(root) {
@@ -88,6 +91,7 @@ export function watchGuideRecognitions(root) {
       }
       if (award && row) {
         fitRow(row);
+        requestAnimationFrame(() => fitRow(row));
         observer.observe(row);
       }
     }
@@ -132,6 +136,7 @@ export function watchTourismRecognitions(root) {
       }
       if (award) {
         fitRow(row);
+        requestAnimationFrame(() => fitRow(row));
         observer.observe(row);
       }
     }
