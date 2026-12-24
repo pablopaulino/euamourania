@@ -111,10 +111,10 @@ function metrics() {
   const actions = state.items.filter(item => item.tipo === "acao").length;
   return `
     <div class="initiatives-metrics" aria-label="Resumo das iniciativas">
-      <article><span>Cadastradas</span><strong>${state.items.length}</strong></article>
-      <article><span>Publicadas</span><strong>${published}</strong></article>
-      <article><span>Em destaque</span><strong>${featured}</strong></article>
-      <article><span>Ações</span><strong>${actions}</strong></article>
+      <article><strong>${state.items.length}</strong><span>cadastradas</span></article>
+      <article><strong>${published}</strong><span>publicadas</span></article>
+      <article><strong>${featured}</strong><span>em destaque</span></article>
+      <article><strong>${actions}</strong><span>ações</span></article>
     </div>
   `;
 }
@@ -141,7 +141,8 @@ function listItems() {
     <aside class="initiatives-sidebar-card">
       <div class="initiatives-card-head">
         <div>
-          <h3>Acervo</h3>
+          <p class="eyebrow">Acervo</p>
+          <h3>Iniciativas</h3>
         </div>
         <span>${state.items.length}</span>
       </div>
@@ -241,10 +242,37 @@ function form(item) {
 }
 
 function dashboardPanel() {
+  const published = state.items.filter(item => item.status === "publicado");
   const drafts = state.items.filter(item => item.status === "rascunho");
+  const featured = state.items.filter(item => item.destaque);
+  const actions = state.items.filter(item => item.tipo === "acao");
+  const projects = state.items.filter(item => item.tipo === "projeto");
   const latest = state.items.slice(0, 5);
   return `
     <section class="initiatives-dashboard">
+      <div class="initiatives-dashboard-hero">
+        <div>
+          <p class="eyebrow">Central de iniciativas</p>
+          <h3>Projetos e ações da comunidade, organizados em um só lugar.</h3>
+          <p>Escolha uma iniciativa do acervo para editar ou cadastre uma nova quando precisar publicar um projeto permanente ou uma ação pontual.</p>
+        </div>
+      </div>
+
+      <div class="initiatives-dashboard-grid">
+        <article>
+          <strong>${published.length}</strong>
+          <span>publicadas no site</span>
+        </article>
+        <article>
+          <strong>${projects.length}</strong>
+          <span>projetos permanentes</span>
+        </article>
+        <article>
+          <strong>${actions.length}</strong>
+          <span>ações pontuais</span>
+        </article>
+      </div>
+
       <div class="initiatives-quick-actions">
         <button type="button" data-select="${esc(latest[0]?.id || "")}" ${latest[0]?.id ? "" : "disabled"}>
           <strong>Editar recente</strong>
@@ -263,6 +291,7 @@ function dashboardPanel() {
       <div class="initiatives-recent">
         <div class="initiatives-card-head">
           <div>
+            <p class="eyebrow">Leitura rápida</p>
             <h3>Últimas iniciativas</h3>
           </div>
           <span>${latest.length}</span>
@@ -363,23 +392,24 @@ function render() {
   const item = state.creating ? blank() : state.selected;
   root.innerHTML = `
     <section class="admin-page initiatives-admin-page">
+      <header class="admin-page-header initiatives-page-header">
+        <div>
+          <p class="eyebrow">Comunidade</p>
+          <h2>Iniciativas da Comunidade</h2>
+          <p>Organize projetos permanentes, ações pontuais e formas de ajuda que aparecem para o público.</p>
+        </div>
+      </header>
       ${metrics()}
       ${state.message ? `<p class="form-message">${esc(state.message)}</p>` : ""}
-      ${!item && !state.items.length ? `<div class="admin-panel admin-empty-state">
-        <strong>Nenhuma iniciativa cadastrada.</strong>
-        <span>Cadastre uma ação ou um projeto. Depois de salvar, indique como a comunidade pode ajudar.</span>
-        <button type="button" class="admin-button secondary" data-new-initiative>Nova iniciativa</button>
-        <a href="/iniciativas" target="_blank" rel="noopener">Ver página pública</a>
-      </div>` : `<div class="initiatives-layout">
+      <div class="initiatives-layout">
         ${listItems()}
-        <section class="initiatives-editor-card">
+        <main class="initiatives-editor-card">
           ${item ? `${selectedSummary(item)}${form(item)}${helps()}` : dashboardPanel()}
-        </section>
-      </div>`}
+        </main>
+      </div>
     </section>
   `;
   bind(root);
-  if (item) root.querySelector(".initiatives-editor-card")?.scrollIntoView({block:"nearest"});
 }
 
 function bind(root) {

@@ -37,7 +37,7 @@
 }
 
 .cock-header h2 {
-  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
   font-weight: 800;
   letter-spacing: -0.04em;
   color: var(--navy, #0e2736);
@@ -106,7 +106,15 @@
   font-weight: 700;
 }
 
-
+.cock-btn-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 7px 14px;
+}
 
 /* --------------------------------------------------------------------------
    Top 5 Executive KPI Cards
@@ -120,20 +128,22 @@
 .cock-kpi {
   background: var(--admin-surface, #ffffff);
   border: 1px solid var(--admin-border, #dbe3e8);
-  border-radius: var(--admin-radius);
+  border-radius: 16px;
   padding: 16px 18px;
-  box-shadow: var(--admin-shadow-sm);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
   position: relative;
   overflow: hidden;
 }
 
-
+.cock-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
 
 .cock-kpi-head {
   display: flex;
@@ -143,8 +153,10 @@
 }
 
 .cock-kpi-title {
-  font-size: var(--admin-label-size);
-  font-weight: 600;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--admin-text-secondary, #526571);
 }
 
@@ -191,14 +203,12 @@
 
 .cock-kpi-footer {
   display: flex;
-  flex-wrap: wrap;
-  margin-top: auto;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   font-size: 0.76rem;
+  margin-top: 2px;
 }
-.cock-kpi-footer small { color: var(--admin-text-secondary); font-size: var(--admin-helper-size); }
 
 .cock-trend-pill {
   display: inline-flex;
@@ -207,7 +217,7 @@
   padding: 2px 7px;
   border-radius: 6px;
   font-weight: 700;
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
 }
 .cock-trend-pill.positive {
   background: #e6f6ee;
@@ -224,7 +234,7 @@
 
 .cock-kpi.attention-active {
   border-color: #f7ceb2;
-  background: var(--admin-warning-soft);
+  background: linear-gradient(180deg, #fffaf6 0%, #ffffff 100%);
 }
 .cock-kpi.attention-active .cock-kpi-val {
   color: #a44816;
@@ -242,9 +252,9 @@
 .cock-panel {
   background: var(--admin-surface, #ffffff);
   border: 1px solid var(--admin-border, #dbe3e8);
-  border-radius: var(--admin-radius);
+  border-radius: 16px;
   padding: clamp(18px, 2.2vw, 24px);
-  box-shadow: var(--admin-shadow-sm);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -586,7 +596,7 @@
   justify-items: start;
 }
 .guide-access-note {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   color: var(--admin-text-secondary, #526571);
 }
 .guide-access-note.ativo {
@@ -688,7 +698,7 @@
 }
 
 .cock-stat-label {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--admin-text-secondary, #657783);
   text-transform: uppercase;
@@ -742,7 +752,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   color: var(--admin-text-secondary, #657783);
 }
 
@@ -750,7 +760,7 @@
   display: inline-block;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: var(--admin-helper-size);
+  font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
   background: #e3edf2;
@@ -800,7 +810,7 @@
   border: 1px solid var(--admin-border, #dce4e9);
   background: var(--admin-surface-secondary, #f5f8fa);
   color: var(--admin-text-secondary, #526571);
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -835,7 +845,7 @@
 }
 
 .cock-expiring-date {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   color: #a44816;
   font-weight: 600;
 }
@@ -901,7 +911,7 @@
 }
 
 .cock-event-venue {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   color: var(--admin-text-secondary, #657783);
   white-space: nowrap;
   overflow: hidden;
@@ -920,7 +930,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  background: var(--admin-info-soft);
+  background: linear-gradient(135deg, #f0f7fb 0%, #e6f1f8 100%);
   border: 1px solid #c9dfed;
   border-radius: 10px;
 }
@@ -932,7 +942,7 @@
 }
 
 .cock-melhores-status {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   font-weight: 800;
   padding: 3px 8px;
   border-radius: 6px;
@@ -1010,7 +1020,7 @@
 }
 
 .cock-log-time {
-  font-size: var(--admin-helper-size);
+  font-size: 0.74rem;
   color: var(--admin-text-secondary, #83949f);
   white-space: nowrap;
 }
@@ -1043,10 +1053,9 @@
 }
 
 @media (max-width: 600px) {
-  .cock-kpis .cock-kpi { padding: 12px; gap: 6px; }
-  .cock-kpi-title { line-height: 1.35; }
-  .cock-kpi-val { font-size: 1.55rem; }
-  .cock-panel { padding: 14px; }
+  .cock-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .cock-stats-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

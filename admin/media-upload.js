@@ -431,15 +431,10 @@ async function renderMediaLibrary(){
  try{
   mediaRows=await listarMidias();
   const unused=mediaRows.filter(item=>!item.em_uso),eligible=mediaRows.filter(item=>item.elegivel_limpeza);
-  app.innerHTML=`<section class="panel media-library" aria-label="Biblioteca de mídia">
+  app.innerHTML=`<section class="panel media-library">
+   <div class="cms-section-head"><div><h2>Biblioteca de mídia</h2><p>Visualize, pesquise e acompanhe onde cada arquivo pode ser usado.</p></div><button class="admin-button danger" data-media-clean ${eligible.length?"":"disabled"}>Limpar ${eligible.length} arquivo(s)</button></div>
    <div class="media-library-summary"><article><span>Total</span><strong>${mediaRows.length}</strong></article><article><span>Em uso</span><strong>${mediaRows.length-unused.length}</strong></article><article><span>Sem uso</span><strong>${unused.length}</strong></article><article><span>Prontas para limpeza</span><strong>${eligible.length}</strong></article></div>
-   <div class="media-library-toolbar">
-     <label>Buscar<input id="media-search" type="search" placeholder="Imagem ou pasta"></label>
-     <label>Versão<select id="media-variant"><option value="">Todas as versões</option><option value="otimizada">Otimizadas</option><option value="original">Originais</option></select></label>
-     <label>Uso<select id="media-status"><option value="">Todos os estados</option><option value="uso">Em uso</option><option value="protegida">Protegidas por 7 dias</option><option value="limpeza">Prontas para limpeza</option></select></label>
-   </div>
-   ${eligible.length ? `<button class="admin-button danger" type="button" data-media-clean>Limpar todos os arquivos elegíveis (${eligible.length})</button>` : ""}
-   <div role="status" id="media-empty" class="empty-state" hidden>Nenhum arquivo encontrado com esses filtros.</div>
+   <div class="media-library-toolbar"><input id="media-search" type="search" placeholder="Pesquisar imagem ou pasta…"><select id="media-variant"><option value="">Todas as versões</option><option value="otimizada">Otimizadas</option><option value="original">Originais</option></select><select id="media-status"><option value="">Todos os estados</option><option value="uso">Em uso</option><option value="protegida">Protegidas por 7 dias</option><option value="limpeza">Prontas para limpeza</option></select></div>
    <div class="media-library-grid">${mediaRows.map(item=>`<article class="media-library-card" data-search="${safe(`${item.nome_original||""} ${item.pasta||""}`.toLowerCase())}" data-variant="${item.variante}" data-status="${item.em_uso?"uso":item.elegivel_limpeza?"limpeza":"protegida"}">
     <img src="${safe(item.url)}" alt="${safe(item.nome_original||"Imagem do CMS")}" loading="lazy">
     <div class="media-library-info"><strong title="${safe(item.nome_original||item.caminho.split("/").pop())}">${safe(item.nome_original||item.caminho.split("/").pop())}</strong><small>${safe(item.pasta)}</small><small>${item.largura&&item.altura?`${item.largura}×${item.altura} · `:""}${formatSize(item.tamanho)} · ${new Date(item.criado_em).toLocaleDateString("pt-BR")}</small></div>
@@ -450,11 +445,9 @@ async function renderMediaLibrary(){
   const filter=()=>{
    const term=document.getElementById("media-search").value.trim().toLowerCase();
    const variant=document.getElementById("media-variant").value,status=document.getElementById("media-status").value;
-   const cards = app.querySelectorAll(".media-library-card");
-   cards.forEach(card=>{
+   document.querySelectorAll(".media-library-card").forEach(card=>{
     card.hidden=!(card.dataset.search.includes(term)&&(!variant||card.dataset.variant===variant)&&(!status||card.dataset.status===status));
    });
-   document.getElementById("media-empty").hidden = !cards.length || Boolean(app.querySelector(".media-library-card:not([hidden])"));
   };
   ["media-search","media-variant","media-status"].forEach(id=>document.getElementById(id).addEventListener("input",filter));
  }catch(error){

@@ -4,7 +4,6 @@ import { exigirAdministrador, obterAcessoAtual, temPermissao } from "./auth.js";
 import { adminPathForView, adminViewFromLocation } from "./admin-routes.js";
 import { ICONS, renderInteractiveChart, renderChannelDonut, renderPlatformBar, bindChartInteractions } from "./audience-charts.js";
 import { addCivilDays, diffCivilDays, editorialDateRange } from "./admin-dates.js";
-import { publicationIso } from "./news-publication-fields.js";
 
 const db=getSupabase();
 const app=document.getElementById("app-content");
@@ -70,39 +69,30 @@ async function renderApprovals(){
   if (owner?.signal.aborted) return;
   const pending=rows.filter(item=>item.status==="pendente").length;
   const authors=[...new Set(rows.map(item=>item.noticia.autor||"Sem autor"))].sort();
-  app.innerHTML=`<section class="panel editorial-panel" aria-label="Fila de aprovação">
+  app.innerHTML=`<section class="panel editorial-panel">
+   <div class="cms-section-head"><div><h2>Fila de aprovação</h2><p>Revise matérias, solicite ajustes ou aprove a publicação.</p></div><span class="approval-counter">${pending} aguardando</span></div>
    <div class="cms-toolbar-v2">
-    <label>Buscar<input id="approval-search" type="search" placeholder="Título da matéria"></label>
-    <label>Status<select id="approval-status"><option value="">Todos os status</option><option value="pendente">Aguardando revisão</option><option value="ajustes_solicitados">Ajustes solicitados</option><option value="aprovado">Aprovadas</option><option value="cancelado">Canceladas</option></select></label>
-    <label>Autor<select id="approval-author"><option value="">Todos os autores</option>${authors.map(author=>`<option>${esc(author)}</option>`).join("")}</select></label>
-    <label>Data de envio<input id="approval-date" type="date"></label>
-   </div>
-   <div class="approval-summary"><span id="approval-count" role="status"></span>
-    ${pending ? `<span class="status-pill pendente">${pending} aguardando revisão</span>` : ""}
+    <input id="approval-search" type="search" placeholder="Pesquisar matéria…">
+    <select id="approval-status"><option value="">Todos os status</option><option value="pendente">Aguardando revisão</option><option value="ajustes_solicitados">Ajustes solicitados</option><option value="aprovado">Aprovadas</option><option value="cancelado">Canceladas</option></select>
+    <select id="approval-author"><option value="">Todos os autores</option>${authors.map(author=>`<option>${esc(author)}</option>`).join("")}</select>
+    <input id="approval-date" type="date" aria-label="Filtrar por data de envio">
    </div>
    <div class="table-wrap"><table class="cms-table"><thead><tr><th>Matéria</th><th>Autor</th><th>Status</th><th>Enviada em</th><th>Revisão</th></tr></thead>
    <tbody id="approval-rows">${rows.map(item=>`<tr data-search="${esc(item.noticia.titulo.toLowerCase())}" data-author="${esc(item.noticia.autor||"Sem autor")}" data-status="${item.status}" data-date="${item.enviado_em.slice(0,10)}">
     <td class="cms-title-cell"><strong>${esc(item.noticia.titulo)}</strong><small>${esc(item.noticia.slug)}</small></td>
     <td>${esc(item.noticia.autor||"Sem autor")}</td>
-    <td><span class="status-pill ${esc(item.status)}">${esc(requestLabel(item.status))}</span></td>
+    <td><span class="editorial-status ${item.status}">${esc(requestLabel(item.status))}</span></td>
     <td>${fmtDate(item.enviado_em)}</td>
     <td><div class="cms-actions"><button data-approval-preview="${item.noticia.id}">Prévia</button>${item.status==="pendente"?`<button class="primary-action" data-approval-review="${item.noticia.id}" ${item.enviado_por===access()?.user?.id&&!isSuperAdmin()?'disabled title="Sua matéria deve ser revisada por outra pessoa"':""}>${item.enviado_por===access()?.user?.id&&!isSuperAdmin()?"Aguardando outro revisor":"Revisar"}</button>`:""}${item.comentario?`<button data-approval-comment="${item.id}">Comentário</button>`:""}</div></td>
-   </tr>`).join("")}</tbody></table></div>
+   </tr>`).join("")||'<tr><td colspan="5"><div class="empty-state">Nenhuma solicitação de aprovação.</div></td></tr>'}</tbody></table></div>
   </section><div id="editorial-dialog"></div>`;
   const filter=()=>{
    const term=document.getElementById("approval-search").value.toLowerCase(),status=document.getElementById("approval-status").value;
    const author=document.getElementById("approval-author").value,date=document.getElementById("approval-date").value;
-   let matches=0;
-   app.querySelectorAll("#approval-rows tr[data-search]").forEach(row=>{
+   document.querySelectorAll("#approval-rows tr[data-search]").forEach(row=>{
     row.hidden=!(row.dataset.search.includes(term)&&(!status||row.dataset.status===status)&&(!author||row.dataset.author===author)&&(!date||row.dataset.date===date));
-    if(!row.hidden) matches++;
    });
-   app.querySelector(".table-wrap").hidden=!matches;
-   app.querySelector("#approval-count").textContent=matches
-    ? `${matches} de ${rows.length} ${rows.length===1?"solicitação":"solicitações"}`
-    : rows.length?"Nenhum resultado. Revise a busca ou os filtros.":"Nenhuma solicitação de aprovação.";
   };
-  filter();
   ["approval-search","approval-status","approval-author","approval-date"].forEach(id=>document.getElementById(id).addEventListener("input",filter));
   app._approvalRows=rows;
  }catch(error){
@@ -175,55 +165,51 @@ async function decorateNews(){
  });
 }
 
-export async function decorateNewsForm(form, currentNewsId, news){
+export async function decorateNewsForm(form, currentNewsId){
  if(!form||form.dataset.editorialReady)return;
  form.dataset.editorialReady="1";
  const actions=form.querySelector(".cms-sticky-actions");
+ let news=null,latest=null;
+ if(currentNewsId){
+  const result=await db.from("noticias").select("id,titulo,status,status_editorial,criado_por").eq("id",currentNewsId).single();
+  news=result.data;
+  const request=await db.from("solicitacoes_aprovacao").select("status,comentario,revisado_em").eq("noticia_id",currentNewsId).order("enviado_em",{ascending:false}).limit(1).maybeSingle();
+  latest=request.data;
+ }
  const state=news?.status_editorial||"rascunho";
  const publishButton=actions.querySelector('[data-save-status="publicado"]');
  const directPublish=isSuperAdmin();
  if(publishButton){
-  publishButton.hidden=!directPublish&&(!canReview()||state!=="aprovado");
-  const updateAction=()=>{
-   const {publicacao_data,publicacao_hora}=form.elements;
-   const when=publicationIso(publicacao_data.value,publicacao_hora.value);
-   publishButton.textContent=when&&Date.parse(when)>Date.now()?"Agendar publicação":directPublish?"Publicar agora":"Publicar";
-  };
-  form.elements.publicacao_data.addEventListener("input",updateAction);
-  form.elements.publicacao_hora.addEventListener("input",updateAction);
-  updateAction();
+  publishButton.hidden=!directPublish&&state!=="aprovado";
+  if(directPublish)publishButton.textContent="Publicar agora";
  }
  const info=document.createElement("div");info.className="editorial-form-state";
- info.innerHTML=`<div><span>Fluxo editorial</span><strong>${esc(editorialLabel(state))}</strong></div>`;
+ info.innerHTML=`<div><span>Fluxo editorial</span><strong>${esc(editorialLabel(state))}</strong></div>${latest?.comentario?`<p><strong>Comentário da revisão:</strong> ${esc(latest.comentario)}</p>`:""}`;
  actions.before(info);
- const maySubmit=temPermissao(access()?.admin,"noticias","editar")&&
-  (!currentNewsId||access()?.admin?.funcao!=="redator"||news?.criado_por===access()?.user?.id);
- if(!directPublish&&maySubmit&&["rascunho","ajustes_solicitados"].includes(state)&&news?.status==="rascunho"){
-  const send=document.createElement("button");send.type="submit";send.className="admin-button";send.dataset.sendApproval=currentNewsId||"new";send.textContent="Enviar para aprovação";
+ if(!directPublish&&currentNewsId&&["rascunho","ajustes_solicitados"].includes(state)&&news?.status==="rascunho"){
+  const send=document.createElement("button");send.type="button";send.className="admin-button";send.dataset.sendApproval=currentNewsId;send.textContent="Enviar para aprovação";
   actions.insertBefore(send,actions.querySelector('[data-save-status="publicado"]'));
-  info.insertAdjacentHTML("beforeend","<p>O envio para aprovação também salva suas alterações.</p>");
+ }
+ if(directPublish){
+  info.insertAdjacentHTML("beforeend","<p>Como Super Admin, você pode publicar diretamente sem enviar para aprovação.</p>");
+ }else if(!currentNewsId){
+  info.insertAdjacentHTML("beforeend","<p>Salve o rascunho e abra-o novamente para enviar à aprovação.</p>");
+ }
+ if(!directPublish&&currentNewsId&&state!=="aprovado"){
+  info.insertAdjacentHTML("beforeend","<p>A publicação será liberada depois da aprovação editorial.</p>");
  }
  if(!directPublish&&news?.criado_por===access()?.user?.id&&state==="em_revisao"){
-  form.dataset.locked="true";
   form.querySelectorAll("input,textarea,select,button").forEach(field=>{if(!field.hasAttribute("data-back-news")&&!field.hasAttribute("data-preview"))field.disabled=true});
   form.querySelector("#editor")?.classList.add("editor-locked");
-  window.euamouraniaEditor?.disable?.();
-  form.querySelector("[data-back-news]").textContent="Voltar à lista";
-  form.prepend(info);
   info.insertAdjacentHTML("beforeend","<p>A edição está bloqueada enquanto a matéria estiver em revisão.</p>");
- }
- if(currentNewsId){
-  const {data:latest}=await db.from("solicitacoes_aprovacao").select("status,comentario,revisado_em").eq("noticia_id",currentNewsId).order("enviado_em",{ascending:false}).limit(1).maybeSingle();
-  if(latest?.comentario)info.insertAdjacentHTML("beforeend",`<p><strong>Comentário da revisão</strong> ${esc(latest.comentario)}</p>`);
  }
 }
 
-async function sendForApproval(newsId,{afterSave=false}={}){
+async function sendForApproval(newsId){
  const {error}=await db.rpc("enviar_noticia_revisao",{p_noticia:newsId});
- if(error){toast((afterSave?"Rascunho salvo. Não foi possível enviar para aprovação. ":"")+error.message,"error");return false}
+ if(error){toast(error.message,"error");return}
  toast("Matéria enviada para aprovação.");
- if(!afterSave)document.querySelector("[data-back-news]")?.click();
- return true;
+ document.querySelector("[data-back-news]")?.click();
 }
 
 function variation(current,previous){
@@ -542,11 +528,7 @@ function barRows(rows=[],label,value="total",limit=6){
 function metricKpi([label,value,change,help]){
  const current=String(change||"0%"),down=current.startsWith("-"),neutral=current==="0%"||current==="—"||current==="Novo";
  const formatted=typeof value==="string"?value:fmt(value);
- return`<article class="audience-kpi metric-card">
-  <span>${esc(label)}</span><strong${formatted==="Sem dados"?' class="no-data"':""}>${esc(formatted)}</strong>
-  ${current==="—"?"":`<small class="${down?"down":neutral?"":"up"}">${neutral?"":down?"↓":"↑"} ${esc(current)}</small>`}
-  ${help?`<em>${esc(help)}</em>`:""}
- </article>`;
+ return`<article class="audience-kpi" title="${esc(help||"")}"><strong>${esc(formatted)}</strong><span>${esc(label)}</span><small class="${down?"down":neutral?"":"up"}">${neutral?"•":down?"↓":"↑"} ${esc(current)}</small>${help?`<em>${esc(help)}</em>`:""}</article>`;
 }
 async function countRows(table,build=query=>query){
  const {count,error}=await build(db.from(table).select("*",{count:"exact",head:true}));
@@ -890,15 +872,14 @@ function strategicInsights({scope="all",summary={},previous={},fullSeries=[],con
 function scopeBarHtml(scope,siteViews,appViews){
  const totalViews=Number(siteViews||0)+Number(appViews||0);
  const items=[
-  ["all","Unificado (Site + App)","Total de visualizações",totalViews,"all"],
-  ["site","Somente Site","euamourania.com.br",siteViews,"site"],
-  ["app","Somente App","Viva Urânia",appViews,"app"]
+  ["all","Unificado (Site + App)","Tudo consolidado com comparativo",totalViews,"all"],
+  ["site","Somente Site","euamourania.com.br isolado",siteViews,"site"],
+  ["app","Somente App","Viva Urânia isolado",appViews,"app"]
  ];
  return`<div class="audience-scope-bar" id="audience-scope-bar" role="tablist" aria-label="Canal de visualização da audiência">
   ${items.map(([id,title,sub,count,icon])=>`<button type="button" class="audience-scope-btn is-${id} ${scope===id?"active":""}" data-audience-scope="${id}" role="tab" aria-selected="${scope===id?"true":"false"}">
    <span class="audience-scope-icon">${ICONS[icon]||""}</span>
    <span class="audience-scope-text"><strong>${esc(title)}</strong><small>${esc(sub)}</small></span>
-   <span class="audience-scope-short">${id==="all"?"Site + app":id==="site"?"Site":"App"}</span>
    <span class="audience-scope-count">${fmt(count)}</span>
   </button>`).join("")}
  </div>`;
@@ -1060,9 +1041,9 @@ function renderAudienceView(){
  const activeChartMode=["compare","total","site","app"].includes(rawMode)?rawMode:"compare";
 
  const subtitleByScope={
-  all:"Visualizações no site e no aplicativo",
-  site:"Visualizações no site",
-  app:"Visualizações no aplicativo"
+  all:"Visão consolidada do portal e do aplicativo Viva Urânia — alterne abaixo para isolar apenas o Site ou apenas o App.",
+  site:"Exibindo exclusivamente os dados do site euamourania.com.br (sem somar eventos do aplicativo).",
+  app:"Exibindo exclusivamente os dados do aplicativo Viva Urânia (aberturas, telas, empresas, buscas e push)."
  };
 
  const panelsHtml=scope==="app"
@@ -1107,8 +1088,8 @@ function renderAudienceView(){
    ${tabPanel("ads",`<div class="audience-mini-kpis"><article><span>Impressões</span><strong>${fmt(adsImpressions)}</strong></article><article><span>Cliques</span><strong>${fmt(adsClicks)}</strong></article><article><span>CTR médio</span><strong>${adsCtr}</strong></article><article><span>Campanhas</span><strong>${fmt(adsRows.length)}</strong></article></div><section class="panel"><header class="panel-header"><div><h2>Campanhas publicitárias</h2><p>Desempenho dos anúncios internos do site no período.</p></div></header>${audienceTable(["#","Campanha","Impressões","Cliques","CTR"],adsRows.slice(0,12).map((item,index)=>`<tr><td><span class="audience-position">${index+1}</span></td><td><strong class="audience-ellipsis">${esc(item.nome||"Campanha")}</strong></td><td>${fmt(item.impressoes)}</td><td>${fmt(item.cliques)}</td><td>${item.ctr||0}%</td></tr>`),"Sem campanhas no período.")}</section>`)}
   `;
 
- app.innerHTML=`<section class="audience-page-head" aria-label="Central de audiência">
-  <p>${esc(subtitleByScope[scope])} · ${esc(periodLabel)}</p>
+ app.innerHTML=`<section class="audience-page-head">
+  <div><h2>Central de audiência</h2><p>${esc(subtitleByScope[scope])}</p></div>
   <div class="audience-filters">
    <label><span>Período</span><select id="audience-period"><option value="7" ${!isCustomRange&&data.periodDays===7?"selected":""}>7 dias</option><option value="30" ${!isCustomRange&&data.periodDays===30?"selected":""}>30 dias</option><option value="90" ${!isCustomRange&&data.periodDays===90?"selected":""}>90 dias</option><option value="custom" ${isCustomRange?"selected":""}>Personalizado</option></select></label>
    <label data-custom-date ${isCustomRange?"":"hidden"}><span>Início</span><input id="audience-start" type="date" value="${esc(data.startString)}"></label>

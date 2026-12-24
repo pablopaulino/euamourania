@@ -525,6 +525,17 @@ function render() {
   app.innerHTML = `
     <section class="verification-shell">
       ${state.message ? `<div class="submissions-toast">${escapeHtml(state.message)}</div>` : ""}
+      <div class="verification-hero">
+        <div>
+          <p class="verification-eyebrow">Rotina de conferência</p>
+          <h2>Resumo da verificação</h2>
+          <p>Priorize cadastros vencidos, contatos sem retorno e informações comerciais que precisam de atualização. O ciclo padrão é de ${VERIFICATION_CYCLE_DAYS} dias.</p>
+        </div>
+        <div class="verification-actions">
+          <button class="admin-button secondary" type="button" data-refresh>Atualizar dados</button>
+        </div>
+      </div>
+
       <div class="verification-metrics">
         ${renderMetric("Pendentes", count.pending, "Vencidos ou nunca verificados")}
         ${renderMetric("Vence em breve", count.dueSoon, `${DUE_SOON_DAYS} dias`)}
@@ -535,8 +546,9 @@ function render() {
       <section class="verification-panel">
         <header class="verification-panel-header">
           <div>
-            <h2>Revisão de cadastros · ${state.filtered.length}</h2>
-            <p>O ciclo de verificação é de ${VERIFICATION_CYCLE_DAYS} dias.</p>
+            <p class="verification-section-eyebrow">Revisão de cadastros</p>
+            <h2>${state.filtered.length} cadastro(s)</h2>
+            <p>Use os filtros para priorizar contatos, revisão de horários e cadastros comerciais em destaque.</p>
           </div>
         </header>
         <div class="verification-filters">

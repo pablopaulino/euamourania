@@ -181,6 +181,12 @@ function ensureModuleStyle() {
 function renderShellFrame(container) {
   container.innerHTML = `
     <div class="ads-content push-shell-module">
+      <div class="push-heading">
+        <div>
+          <h2>Central de notificações</h2>
+          <p>Envie novidades para quem autorizou notificações no aplicativo.</p>
+        </div>
+      </div>
       <div id="push-app"><div class="skeleton"></div><div class="skeleton"></div></div>
     </div>`;
 }
@@ -199,9 +205,8 @@ async function load() {
     db.from("app_push_tokens").select("plataforma").eq("ativo", true),
     fetchDestinationOptions()
   ]);
-  if (!app) return;
   if (error || tokenError) {
-    app.innerHTML = `<section class="admin-card push-card"><h3>Não foi possível carregar as notificações</h3><p>${esc(error?.message || tokenError?.message)}</p></section>`;
+    app.innerHTML = `<section class="push-card"><h3>Não foi possível carregar</h3><p>${esc(error?.message || tokenError?.message)}</p></section>`;
     return;
   }
   notifications = rows || [];
@@ -216,7 +221,6 @@ async function load() {
 
 function render() {
   if (!app) return;
-  context.setPrimaryAction?.("Nova notificação", openForm);
   const sent = notifications.filter(item => item.status === "enviado").length;
   const drafts = notifications.filter(item => item.status === "rascunho").length;
   const accepted = notifications.reduce((sum, item) => sum + (item.total_aceitos || 0), 0);
@@ -228,37 +232,30 @@ function render() {
     const path = item.caminho || destinationPath(item.destino_tipo, item.destino_valor);
     return `<tr>
         <td class="push-copy"><strong>${esc(item.titulo)}</strong><small>${esc(item.mensagem)}</small>${/^https:\/\//i.test(item.imagem_url || "") ? `<img class="push-history-image" src="${esc(item.imagem_url)}" alt="Imagem da notificação" loading="lazy">` : ""}</td>
-        <td class="push-copy" data-label="Destino"><strong>${esc(destinationLabel(item))}</strong><small>${esc(destinationTypeLabel(item.destino_tipo))} · ${esc(topicLabel(item.tema))} · ${esc(path)}</small></td>
-        <td data-label="Público">${esc(item.plataforma)}</td>
-        <td data-label="Status"><span class="status-pill ${esc(item.status)}">${esc(statusLabel(item.status))}</span></td>
-        <td data-label="Resultado">${item.total_aceitos || 0} aceitos${item.total_erros ? ` · ${item.total_erros} erros` : ""}</td>
-        <td data-label="Cliques">${item.cliques || 0}<small class="push-muted">CTR ${ctr(item)}</small></td>
-        <td data-label="Data" data-full>${fmt(item.enviado_em || item.criado_em)}</td>
-        <td><div class="push-row-actions">${["rascunho", "falhou"].includes(item.status) ? `<button class="admin-button" data-send="${item.id}" type="button">Enviar</button>` : ""}${canDelete ? `<button class="admin-button danger" data-delete="${item.id}" type="button">Excluir</button>` : ""}</div></td>
+        <td class="push-copy"><strong>${esc(destinationLabel(item))}</strong><small>${esc(destinationTypeLabel(item.destino_tipo))} · ${esc(topicLabel(item.tema))} · ${esc(path)}</small></td>
+        <td>${esc(item.plataforma)}</td>
+        <td><span class="status-pill ${esc(item.status)}">${esc(statusLabel(item.status))}</span></td>
+        <td>${item.total_aceitos || 0} aceitos${item.total_erros ? ` · ${item.total_erros} erros` : ""}</td>
+        <td>${item.cliques || 0}<small class="push-muted">CTR ${ctr(item)}</small></td>
+        <td>${fmt(item.enviado_em || item.criado_em)}</td>
+        <td><div class="push-row-actions">${["rascunho", "falhou"].includes(item.status) ? `<button class="admin-button" data-send="${item.id}" type="button">Enviar</button>` : ""}${canDelete ? `<button class="admin-button secondary" data-delete="${item.id}" type="button">Excluir</button>` : ""}</div></td>
       </tr>`;
   }).join("");
   app.innerHTML = `
-    <section class="push-metrics" aria-label="Resumo das notificações">
-      <article class="metric-card">
-        <span>Aparelhos ativos</span><strong>${deviceCounts.total}</strong>
-        <small>${deviceCounts.android} Android · ${deviceCounts.ios} iPhone</small>
-      </article>
-      <article class="metric-card">
-        <span>Notificações enviadas</span><strong>${sent}</strong>
-        <small>${drafts} ${drafts === 1 ? "rascunho" : "rascunhos"}</small>
-      </article>
-      <article class="metric-card">
-        <span>Envios aceitos</span><strong>${accepted}</strong>
-        <small${errors ? ' class="push-failures"' : ""}>${errors} ${errors === 1 ? "falha" : "falhas"}</small>
-      </article>
-      <article class="metric-card">
-        <span>Cliques</span><strong>${clicks}</strong><small>CTR ${globalCtr}</small>
-      </article>
+    <section class="push-metrics">
+      <article class="metric-card"><span>Aparelhos ativos</span><strong>${deviceCounts.total}</strong><em>base atual</em></article>
+      <article class="metric-card"><span>Android</span><strong>${deviceCounts.android}</strong></article>
+      <article class="metric-card"><span>iPhone</span><strong>${deviceCounts.ios}</strong></article>
+      <article class="metric-card"><span>Rascunhos</span><strong>${drafts}</strong><em>aguardando envio</em></article>
+      <article class="metric-card"><span>Envios aceitos</span><strong>${accepted}</strong><em>${sent} campanhas</em></article>
+      <article class="metric-card"><span>Cliques</span><strong>${clicks}</strong><em>CTR ${globalCtr}</em></article>
+      <article class="metric-card"><span>Falhas</span><strong>${errors}</strong><em>tokens ou Expo</em></article>
+      <article class="metric-card"><span>Destinos</span><strong>${Object.values(destinationOptions).reduce((sum, rows) => sum + rows.length, 0)}</strong><em>conteúdos conectados</em></article>
     </section>
-    <section class="admin-card push-card table-card">
+    <section class="push-card table-card">
       <div class="push-history-head"><h3>Histórico</h3>${canDelete && notifications.length ? '<button class="admin-button secondary" id="clear-history" type="button">Limpar histórico</button>' : ""}</div>
-      ${rows ? `<div class="table-wrap"><table class="push-table admin-history-table"><thead><tr><th>Notificação</th><th>Destino</th><th>Público</th><th>Status</th><th>Resultado</th><th>Cliques</th><th>Data</th><th>Ações</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>` : '<p class="empty-state">Nenhuma notificação criada. Salve um rascunho para revisar antes de enviar.</p>'}
+      <table class="push-table"><thead><tr><th>Notificação</th><th>Destino</th><th>Público</th><th>Status</th><th>Resultado</th><th>Cliques</th><th>Data</th><th>Ações</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="8">Nenhuma notificação criada.</td></tr>'}</tbody></table>
     </section>`;
   bindClick("[data-send]", event => send(event.currentTarget.dataset.send, event.currentTarget));
   bindClick("[data-delete]", event => removeNotification(event.currentTarget.dataset.delete, event.currentTarget));
@@ -268,24 +265,22 @@ function render() {
 
 function openForm() {
   if (!app) return;
-  context.setPrimaryAction?.(null);
-  const destinations = Object.values(destinationOptions).reduce((sum, rows) => sum + rows.length, 0);
-  app.innerHTML = `<section class="admin-card push-card push-composer-card">
-    <div class="push-form-heading"><h3>Nova notificação</h3><p>Salve o rascunho para revisar. O envio exige uma confirmação.</p></div>
+  app.innerHTML = `<section class="push-card push-composer-card"><div class="push-form-heading"><div><h3>Nova notificação</h3><p>Monte uma campanha curta, com destino real e prévia antes de salvar.</p></div><span class="push-pro-pill">Push profissional</span></div>
     <form id="push-form" class="push-form">
+      <div class="push-notice full push-field">A mensagem será enviada somente após sua confirmação. Escolha um destino real para a notificação abrir direto no app.</div>
       <div class="push-template-row full">
         <button type="button" data-template-title="Novidade no Viva Urânia" data-template-body="Tem novidade publicada no aplicativo. Toque para conferir." data-template-type="home">Novidade geral</button>
         <button type="button" data-template-title="Evento em Urânia" data-template-body="Confira os detalhes, data e local deste evento no app." data-template-type="evento">Evento</button>
         <button type="button" data-template-title="Melhores de Urânia" data-template-body="Acompanhe a edição oficial do prêmio pelo aplicativo." data-template-type="melhores">Prêmio</button>
         <button type="button" data-template-title="Nova notícia" data-template-body="Uma nova publicação importante acabou de chegar no Viva Urânia." data-template-type="noticia">Notícia</button>
       </div>
-      <div class="push-field full"><label for="push-titulo">Título *</label><input id="push-titulo" name="titulo" maxlength="80" required placeholder="Ex.: Agenda do fim de semana"><small class="push-counter" id="title-count">0/80</small></div>
-      <div class="push-field full"><label for="push-mensagem">Mensagem *</label><textarea id="push-mensagem" name="mensagem" maxlength="220" required placeholder="Conte a novidade em poucas palavras."></textarea><small class="push-counter" id="body-count">0/220</small></div>
+      <div class="push-field full"><label>Título *</label><input name="titulo" maxlength="80" required placeholder="Ex.: Agenda do fim de semana"><small class="push-counter" id="title-count">0/80</small></div>
+      <div class="push-field full"><label>Mensagem *</label><textarea name="mensagem" maxlength="220" required placeholder="Conte a novidade em poucas palavras."></textarea><small class="push-counter" id="body-count">0/220</small></div>
       <div class="push-field full"><label for="push-image">Imagem da notificação (opcional)</label><input id="push-image" type="file" accept="image/jpeg,image/png"><button type="button" class="admin-button secondary" id="push-image-remove">Remover imagem</button><small>JPG ou PNG de até 1 MB. A imagem pode aparecer no Android; no iPhone depende de uma atualização do aplicativo.</small><small id="push-image-status" aria-live="polite"></small></div>
-      <div class="push-field"><label for="push-plataforma">Público</label><select id="push-plataforma" name="plataforma"><option value="todos">Android e iPhone</option><option value="android">Somente Android</option><option value="ios">Somente iPhone</option></select></div>
-      <div class="push-field"><label for="push-tema">Interesse</label><select id="push-tema" name="tema"><option value="geral">Informação geral (todos)</option><option value="agenda_eventos">Agenda e eventos</option><option value="noticias">Notícias importantes</option><option value="descobertas">Descobertas em Urânia</option><option value="comunidade">Comunidade</option><option value="melhores">Melhores de Urânia</option><option value="parceiros_ofertas">Novidades de parceiros</option></select><small>O envio respeita as escolhas feitas em Meu Viva.</small></div>
-      <div class="push-field"><label for="push-destino_tipo">Abrir ao tocar</label><select id="push-destino_tipo" name="destino_tipo"><option value="home">Página inicial</option><option value="empresa">Empresa do guia</option><option value="turismo">Ponto turístico</option><option value="evento">Evento ou edição</option><option value="noticia">Notícia</option><option value="melhores">Melhores de Urânia</option><option value="telefones_uteis">Telefones úteis</option></select><small>${destinations} ${destinations === 1 ? "destino disponível" : "destinos disponíveis"}</small></div>
-      <div class="push-field full" id="destination-field" hidden><label for="destination-select">Conteúdo</label><select id="destination-select"></select><small>Use um conteúdo publicado. A rota será criada automaticamente.</small></div>
+      <div class="push-field"><label>Público</label><select name="plataforma"><option value="todos">Android e iPhone</option><option value="android">Somente Android</option><option value="ios">Somente iPhone</option></select></div>
+      <div class="push-field"><label>Interesse</label><select name="tema"><option value="geral">Informação geral (todos)</option><option value="agenda_eventos">Agenda e eventos</option><option value="noticias">Notícias importantes</option><option value="descobertas">Descobertas em Urânia</option><option value="comunidade">Comunidade</option><option value="melhores">Melhores de Urânia</option><option value="parceiros_ofertas">Novidades de parceiros</option></select><small>O envio respeita as escolhas feitas em Meu Viva.</small></div>
+      <div class="push-field"><label>Ao tocar, abrir</label><select name="destino_tipo"><option value="home">Página inicial</option><option value="empresa">Empresa do guia</option><option value="turismo">Ponto turístico</option><option value="evento">Evento ou edição</option><option value="noticia">Notícia</option><option value="melhores">Melhores de Urânia</option><option value="telefones_uteis">Telefones úteis</option></select></div>
+      <div class="push-field full" id="destination-field" hidden><label>Conteúdo</label><select id="destination-select"></select><small>Use um conteúdo publicado. A rota será criada automaticamente.</small></div>
       <input type="hidden" name="destino_id"><input type="hidden" name="destino_valor"><input type="hidden" name="destino_label"><input type="hidden" name="caminho">
       <div class="push-composer-aside full">
         <div class="push-preview" id="destination-preview">Destino: Página inicial</div>
@@ -541,6 +536,7 @@ async function initModule(container, moduleContext = {}) {
   }
   renderShellFrame(container);
   app = container.querySelector("#push-app");
+  moduleContext.setPrimaryAction?.("Nova notificação", openForm);
   await load();
 }
 

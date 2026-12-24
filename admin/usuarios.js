@@ -96,46 +96,25 @@ function roleSummary(role) {
 
 function renderShell(container) {
   container.classList.add("ads-main");
-  container.innerHTML = `<div class="ads-content"><div id="users-app"><div class="skeleton"></div></div></div>`;
+  container.innerHTML = `<div class="ads-content"><div class="ads-heading"><div><h2>Equipe e permissões</h2><p>Crie contas individuais e atribua somente o acesso necessário.</p></div></div><div id="users-app"><div class="skeleton"></div></div></div>`;
 }
 
 function render() {
-  moduleContext.setPrimaryAction?.("Novo usuário", () => form());
-  app.innerHTML = `<section class="admin-card">
-    <div class="cms-toolbar-v2">
-      <label>Buscar<input id="user-search" type="search" placeholder="Nome ou e-mail"></label>
-      <label>Função<select id="role-filter"><option value="">Todas as funções</option>${roleOptions("")}</select></label>
-      <label>Status<select id="status-filter"><option value="">Todos os status</option><option value="ativo">Ativos</option><option value="inativo">Inativos</option></select></label>
-    </div>
-    <p id="users-count" role="status"></p>
-    <div class="table-wrap"><table class="cms-table admin-history-table"><thead><tr><th>Usuário</th><th>Função</th><th>Status</th><th>Último login</th><th>Criação</th><th>Ações</th></tr></thead><tbody id="user-rows">${state.users.map(user => `<tr data-search="${esc(`${user.nome || ""} ${user.email || ""}`.toLowerCase())}" data-role="${esc(user.funcao)}" data-status="${user.ativo ? "ativo" : "inativo"}"><td class="cms-title-cell"><strong>${esc(user.nome || "Sem nome")}</strong><small>${esc(user.email)}${user.id === access.user.id ? " · você" : ""}</small></td><td data-label="Função">${esc(rotulosFuncoes[user.funcao] || user.funcao)}</td><td data-label="Status"><span class="status-pill ${user.ativo ? "ativo" : "inativo"}">${user.ativo ? "ativo" : "inativo"}</span></td><td data-label="Último login">${fmt(user.ultimo_login)}</td><td data-label="Criação">${fmt(user.auth_criado_em || user.criado_em)}</td><td><div class="cms-actions"><button data-edit-user="${esc(user.id)}">Editar</button><button data-toggle-user="${esc(user.id)}" ${user.id === access.user.id ? "disabled" : ""}>${user.ativo ? "Desativar" : "Ativar"}</button><button class="danger" data-delete-user="${esc(user.id)}" ${user.id === access.user.id ? "disabled" : ""}>Excluir</button></div></td></tr>`).join("")}</tbody></table></div>
-    </section>
-    <details class="admin-card users-permissions">
-      <summary>Permissões por função</summary>
-      <dl>${roles.map(role => `<dt>${esc(rotulosFuncoes[role])}</dt><dd>${esc(roleSummary(role))}</dd>`).join("")}</dl>
-    </details>`;
+  app.innerHTML = `<section class="admin-card"><div class="cms-toolbar-v2"><input id="user-search" type="search" placeholder="Pesquisar nome ou e-mail…"><select id="role-filter"><option value="">Todas as funções</option>${roleOptions("")}</select><select id="status-filter"><option value="">Todos os status</option><option value="ativo">Ativos</option><option value="inativo">Inativos</option></select></div><div class="table-wrap"><table class="cms-table"><thead><tr><th>Usuário</th><th>Função</th><th>Status</th><th>Último login</th><th>Criação</th><th>Ações</th></tr></thead><tbody id="user-rows">${state.users.map(user => `<tr data-search="${esc(`${user.nome || ""} ${user.email || ""}`.toLowerCase())}" data-role="${esc(user.funcao)}" data-status="${user.ativo ? "ativo" : "inativo"}"><td class="cms-title-cell"><strong>${esc(user.nome || "Sem nome")}</strong><small>${esc(user.email)}${user.id === access.user.id ? " · você" : ""}</small></td><td><span class="status-pill ativo">${esc(rotulosFuncoes[user.funcao] || user.funcao)}</span></td><td><span class="status-pill ${user.ativo ? "ativo" : "inativo"}">${user.ativo ? "ativo" : "inativo"}</span></td><td>${fmt(user.ultimo_login)}</td><td>${fmt(user.auth_criado_em || user.criado_em)}</td><td><div class="cms-actions"><button data-edit-user="${esc(user.id)}">Editar</button><button data-toggle-user="${esc(user.id)}" ${user.id === access.user.id ? "disabled" : ""}>${user.ativo ? "Desativar" : "Ativar"}</button><button class="danger" data-delete-user="${esc(user.id)}" ${user.id === access.user.id ? "disabled" : ""}>Excluir</button></div></td></tr>`).join("") || '<tr><td colspan="6">Nenhum usuário.</td></tr>'}</tbody></table></div></section><section class="admin-card"><h3>Permissões por função</h3><div class="dashboard-grid">${roles.map(role => `<article class="metric-card"><span>${esc(rotulosFuncoes[role])}</span><small>${esc(roleSummary(role))}</small></article>`).join("")}</div></section>`;
   const filter = () => {
     const q = $("#user-search").value.toLowerCase();
     const role = $("#role-filter").value;
     const status = $("#status-filter").value;
-    let matches = 0;
     $$("#user-rows tr[data-search]").forEach(row => {
       row.hidden = !(row.dataset.search.includes(q) && (!role || row.dataset.role === role) && (!status || row.dataset.status === status));
-      if (!row.hidden) matches++;
     });
-    $(".table-wrap").hidden = !matches;
-    $("#users-count").textContent = matches
-      ? `${matches} de ${state.users.length} ${state.users.length === 1 ? "usuário" : "usuários"}`
-      : state.users.length ? "Nenhum resultado. Revise a busca ou os filtros." : "Nenhum usuário cadastrado.";
   };
-  filter();
   ["user-search", "role-filter", "status-filter"].forEach(id => addListener($("#" + id), "input", filter));
 }
 
 function form(user = null) {
-  moduleContext.setPrimaryAction?.(null);
   const editing = Boolean(user);
-  app.innerHTML = `<section class="admin-card"><h3>${editing ? "Editar usuário" : "Novo usuário"}</h3><form id="user-form" class="cms-form"><div class="cms-field"><label for="user-nome">Nome *</label><input id="user-nome" name="nome" required value="${esc(user?.nome || "")}"></div><div class="cms-field"><label for="user-email">E-mail *</label><input id="user-email" name="email" type="email" required value="${esc(user?.email || "")}"></div><div class="cms-field"><label for="user-password">${editing ? "Nova senha (opcional)" : "Senha temporária *"}</label><input id="user-password" name="password" type="password" minlength="8" ${editing ? "" : "required"} autocomplete="new-password"><small>Mínimo de 8 caracteres. A senha nunca é exibida novamente.</small></div><div class="cms-field"><label for="user-funcao">Função *</label><select id="user-funcao" name="funcao" required>${roleOptions(user?.funcao || "visualizador")}</select></div><label class="ads-checkbox"><input name="ativo" type="checkbox" ${user?.ativo !== false ? "checked" : ""}> Usuário ativo</label><div class="cms-field full"><strong id="permission-preview"></strong><p id="permission-description"></p></div><div class="cms-sticky-actions"><button type="button" class="admin-button secondary" id="cancel-user">Cancelar</button><button class="admin-button">Salvar usuário</button></div></form></section>`;
+  app.innerHTML = `<section class="admin-card"><h3>${editing ? "Editar usuário" : "Novo usuário"}</h3><form id="user-form" class="cms-form"><div class="cms-field"><label>Nome *</label><input name="nome" required value="${esc(user?.nome || "")}"></div><div class="cms-field"><label>E-mail *</label><input name="email" type="email" required value="${esc(user?.email || "")}"></div><div class="cms-field"><label>${editing ? "Nova senha (opcional)" : "Senha temporária *"}</label><input name="password" type="password" minlength="8" ${editing ? "" : "required"} autocomplete="new-password"><small>Mínimo de 8 caracteres. A senha nunca é exibida novamente.</small></div><div class="cms-field"><label>Função *</label><select name="funcao" required>${roleOptions(user?.funcao || "visualizador")}</select></div><label class="ads-checkbox"><input name="ativo" type="checkbox" ${user?.ativo !== false ? "checked" : ""}> Usuário ativo</label><div class="cms-field full"><strong id="permission-preview"></strong><p id="permission-description"></p></div><div class="cms-sticky-actions"><button type="button" class="admin-button secondary" id="cancel-user">Cancelar</button><button class="admin-button">Salvar usuário</button></div></form></section>`;
   const f = $("#user-form");
   const preview = () => {
     const role = f.elements.funcao.value;
@@ -173,8 +152,7 @@ async function load() {
     render();
   } catch (error) {
     if (!mounted || requestRun !== runId) return;
-    app.innerHTML = `<div class="empty-state"><strong>Não foi possível carregar usuários</strong>${esc(error.message)}<p><button type="button" class="admin-button secondary" id="users-retry">Tentar novamente</button></p></div>`;
-    addListener($("#users-retry"), "click", load);
+    app.innerHTML = `<div class="empty-state"><strong>Não foi possível carregar usuários</strong>${esc(error.message)}<br><small>Confirme a variável SUPABASE_SERVICE_ROLE_KEY na Vercel.</small></div>`;
   }
 }
 
@@ -216,6 +194,7 @@ async function initModule(context = {}) {
   mounted = true;
   runId += 1;
   moduleContext.setTitle?.("Usuários administrativos", "Equipe, papéis e permissões de acesso ao CMS.");
+  moduleContext.setPrimaryAction?.("Novo usuário", () => form());
   document.title = "Usuários administrativos | Eu Amo Urânia";
   const adminUser = document.getElementById("admin-user");
   if (adminUser) adminUser.textContent = access.admin?.nome || access.user?.email || "";

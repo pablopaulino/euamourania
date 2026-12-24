@@ -33,7 +33,7 @@
   min-height: 82px;
   padding: 18px;
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: #fff;
   box-shadow: var(--admin-shadow-sm, 0 1px 2px rgba(15, 23, 42, .05));
 }
@@ -65,7 +65,7 @@
 .drivers-list-card,
 .drivers-editor {
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius);
+  border-radius: 22px;
   background: #fff;
   box-shadow: var(--admin-shadow-sm, 0 1px 2px rgba(15, 23, 42, .05));
 }
@@ -130,7 +130,7 @@
   width: 100%;
   padding: 9px;
   border: 1px solid transparent;
-  border-radius: var(--admin-radius);
+  border-radius: 18px;
   background: transparent;
   color: inherit;
   text-align: left;
@@ -210,7 +210,7 @@
   gap: 24px;
   padding: 22px;
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: #fff;
 }
 
@@ -234,7 +234,7 @@
 .drivers-recent {
   overflow: hidden;
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: #fff;
 }
 
@@ -250,7 +250,7 @@
   gap: 4px;
   padding: 14px;
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius);
+  border-radius: 16px;
   background: #fff;
   color: inherit;
   text-align: left;
@@ -324,7 +324,7 @@
   gap: 6px;
   color: var(--driver-ink);
   font-size: .82rem;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
 }
 
@@ -335,10 +335,9 @@
   padding: 10px 11px;
   box-sizing: border-box;
   border: 1px solid var(--driver-line);
-  border-radius: var(--admin-radius-sm);
-  background: var(--admin-surface);
+  border-radius: 12px;
+  background: #fff;
   font: inherit;
-  font-weight: 400;
 }
 
 .drivers-grid small {
@@ -379,10 +378,6 @@
 
   .drivers-list-card {
     position: static;
-  }
-  .drivers-editor:has(#driver-form) {
-    grid-row: 1;
-    min-width: 0;
   }
 }
 

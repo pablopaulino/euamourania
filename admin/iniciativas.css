@@ -1,10 +1,10 @@
 .initiatives-admin-page {
-  --initiative-ink: var(--admin-text-main);
-  --initiative-muted: var(--admin-text-muted);
-  --initiative-line: var(--admin-border);
-  --initiative-soft: var(--admin-surface-secondary);
-  --initiative-inset: var(--admin-inset);
-  --initiative-accent: var(--admin-accent-soft);
+  --initiative-ink: #073f50;
+  --initiative-muted: #607782;
+  --initiative-line: rgba(7, 63, 80, .12);
+  --initiative-soft: #f4fbfc;
+  --initiative-warm: #fff8e8;
+  --initiative-gold: #ffd24a;
   display: grid;
   gap: 18px;
 }
@@ -34,7 +34,7 @@
   min-height: 82px;
   padding: 18px;
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: var(--admin-surface);
   box-shadow: 0 18px 46px rgba(7, 63, 80, .06);
 }
@@ -51,7 +51,7 @@
   margin-top: 8px;
   color: var(--initiative-muted);
   font-size: .84rem;
-  font-weight: 650;
+  font-weight: 800;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
@@ -67,9 +67,9 @@
 .initiatives-editor-card,
 .initiative-help-card {
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
-  background: var(--admin-surface);
-  box-shadow: var(--admin-shadow-sm);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 18px 52px rgba(7, 63, 80, .07);
 }
 
 .initiatives-sidebar-card {
@@ -99,9 +99,9 @@
   min-width: 34px;
   height: 34px;
   border-radius: 999px;
-  background: var(--initiative-inset);
+  background: var(--initiative-warm);
   color: var(--initiative-ink);
-  font-weight: 650;
+  font-weight: 900;
 }
 
 .initiatives-list {
@@ -121,7 +121,7 @@
   width: 100%;
   padding: 9px;
   border: 1px solid transparent;
-  border-radius: var(--admin-radius);
+  border-radius: 18px;
   background: transparent;
   color: inherit;
   text-align: left;
@@ -152,7 +152,7 @@
   align-items: center;
   justify-content: center;
   color: var(--initiative-ink);
-  font-weight: 650;
+  font-weight: 900;
 }
 
 .initiative-list-item strong {
@@ -172,11 +172,11 @@
 .initiative-list-item em {
   padding: 6px 9px;
   border-radius: 999px;
-  background: var(--initiative-accent);
+  background: var(--initiative-gold);
   color: var(--initiative-ink);
   font-size: .68rem;
   font-style: normal;
-  font-weight: 650;
+  font-weight: 900;
   text-transform: uppercase;
 }
 
@@ -198,7 +198,7 @@
   gap: 24px;
   padding: 22px;
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: var(--admin-surface);
 }
 
@@ -226,7 +226,7 @@
 .initiatives-dashboard-grid article {
   padding: 17px 18px;
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
+  border-radius: 20px;
   background: #fff;
 }
 
@@ -242,7 +242,7 @@
   margin-top: 8px;
   color: var(--initiative-muted);
   font-size: .78rem;
-  font-weight: 650;
+  font-weight: 850;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
@@ -260,8 +260,8 @@
   min-height: 76px;
   padding: 14px;
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
-  background: var(--admin-surface);
+  border-radius: 18px;
+  background: #f8fcfd;
   color: var(--initiative-ink);
   text-align: left;
   text-decoration: none;
@@ -274,7 +274,7 @@
 .initiatives-quick-actions a:hover,
 .initiatives-quick-actions a:focus-visible {
   border-color: rgba(255, 210, 74, .9);
-  background: var(--admin-surface);
+  background: #fffdf6;
   outline: none;
   transform: translateY(-1px);
 }
@@ -297,7 +297,7 @@
 
 .initiatives-recent {
   border: 1px solid var(--initiative-line);
-  border-radius: var(--admin-radius);
+  border-radius: 24px;
   background: #fff;
   overflow: hidden;
 }
@@ -317,7 +317,7 @@
   padding: 12px 14px;
   border: 1px solid var(--initiative-line);
   border-radius: 16px;
-  background: var(--admin-surface);
+  background: #fbfeff;
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -326,7 +326,7 @@
 .initiative-recent-item span {
   color: var(--initiative-muted);
   font-size: .7rem;
-  font-weight: 650;
+  font-weight: 900;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
@@ -338,7 +338,7 @@
 .initiative-recent-item small {
   color: var(--initiative-muted);
   font-size: .78rem;
-  font-weight: 650;
+  font-weight: 800;
 }
 
 .initiatives-editor-head {
@@ -346,7 +346,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 18px;
-  padding: 0;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--admin-surface);
+  border: 1px solid var(--initiative-line);
 }
 
 .initiatives-editor-head h3 {
@@ -384,7 +387,7 @@
   background: #fff;
   color: var(--initiative-ink);
   font-size: .78rem;
-  font-weight: 650;
+  font-weight: 850;
 }
 
 .initiatives-form {
@@ -393,8 +396,14 @@
 }
 
 .initiative-editor-section {
-  padding: 18px 0 0;
-  border-top: 1px solid var(--initiative-line);
+  padding: 18px;
+  border: 1px solid var(--initiative-line);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.initiative-editor-section.compact {
+  background: var(--initiative-soft);
 }
 
 .initiatives-section-title {
@@ -412,9 +421,9 @@
   width: 36px;
   height: 36px;
   border-radius: 14px;
-  background: var(--initiative-accent);
+  background: var(--initiative-gold);
   color: var(--initiative-ink);
-  font-weight: 650;
+  font-weight: 900;
 }
 
 .initiatives-section-title h3 {
@@ -440,15 +449,15 @@
   gap: 7px;
   color: var(--initiative-ink);
   font-size: .82rem;
-  font-weight: 650;
+  font-weight: 850;
 }
 
 .initiatives-form-grid label small {
   margin-top: -2px;
   color: var(--initiative-muted);
-  font-size: var(--admin-helper-size);
-  font-weight: 400;
-  line-height: 1.4;
+  font-size: .73rem;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 .initiative-parent-field.is-hidden {
@@ -464,13 +473,13 @@
 .initiatives-form-grid textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--admin-border);
-  border-radius: var(--admin-radius-sm);
-  background: var(--admin-surface);
+  border: 1px solid rgba(7, 63, 80, .16);
+  border-radius: 15px;
+  background: #fbfeff;
   color: var(--initiative-ink);
   font: inherit;
-  font-weight: 400;
-  padding: 10px 12px;
+  font-weight: 650;
+  padding: 12px 14px;
   transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
 
@@ -511,8 +520,10 @@
 .initiatives-form-grid input:focus,
 .initiatives-form-grid select:focus,
 .initiatives-form-grid textarea:focus {
-  border-color: var(--admin-action);
-  box-shadow: 0 0 0 3px var(--admin-accent-soft);
+  border-color: #f6be2c;
+  box-shadow: 0 0 0 4px rgba(255, 210, 74, .2);
+  background: #fff;
+  outline: none;
 }
 
 .initiatives-checks {
@@ -526,7 +537,7 @@
 .initiatives-checks input {
   width: 16px;
   height: 16px;
-  accent-color: var(--admin-action);
+  accent-color: #f6be2c;
 }
 
 .initiatives-checks label {
@@ -554,7 +565,7 @@
 }
 
 .initiative-help-card.muted {
-  background: var(--admin-surface);
+  background: #f7fbfc;
   color: var(--initiative-muted);
 }
 
@@ -584,7 +595,7 @@
   padding: 12px 14px;
   border: 1px solid var(--initiative-line);
   border-radius: 16px;
-  background: var(--admin-surface);
+  background: #fbfeff;
 }
 
 .initiative-help-item strong,
@@ -617,7 +628,7 @@
   margin: 0;
   padding: 18px;
   border-radius: 16px;
-  background: var(--admin-surface);
+  background: #f7fbfc;
   color: var(--initiative-muted);
 }
 
@@ -632,10 +643,6 @@
 
   .initiatives-sidebar-card {
     position: static;
-  }
-  .initiatives-editor-card:has(#initiative-form) {
-    grid-row: 1;
-    min-width: 0;
   }
 
   .initiatives-list {
@@ -665,7 +672,7 @@
   .initiatives-metrics article {
     min-height: 76px;
     padding: 15px;
-    border-radius: var(--admin-radius);
+    border-radius: 18px;
   }
 
   .initiatives-metrics strong {
@@ -676,9 +683,11 @@
     font-size: .68rem;
   }
 
-  .initiatives-editor-card {
+  .initiatives-editor-card,
+  .initiative-editor-section,
+  .initiatives-editor-head {
     padding: 16px;
-    border-radius: var(--admin-radius);
+    border-radius: 20px;
   }
 
   .initiatives-dashboard-hero,

@@ -179,7 +179,6 @@ function renderAdminNavigation() {
       button.type = "button";
       button.dataset.view = view;
       button.title = section.label;
-      button.setAttribute("aria-label", section.label);
       button.innerHTML = renderAdminModuleIcon(view, "admin-nav-icon") + '<span class="admin-nav-label"></span>';
       button.lastChild.textContent = section.label;
       wrapper.lastChild.append(button);
@@ -216,7 +215,7 @@ Object.assign(resources, {
   configuracoes_site: { label:"Configurações", title:"chave", order:"chave", ascending:true, fields:[["chave","Chave","text",true],["valor","Valor","textarea"],["tipo","Tipo","text"]]},
   sugestoes_momento: { table:"home_sugestoes_momento", label:"Sugestões do momento", title:"titulo", order:"prioridade", fields:[["titulo","Nome interno","text",true],["tipo_conteudo","Tipo de conteúdo","home-suggestion-type",true],["conteudo_id","Conteúdo vinculado","home-suggestion-target",true],["titulo_override","Título exibido (opcional)","text"],["descricao_override","Texto exibido (opcional)","textarea"],["imagem_url_override","Imagem exibida (opcional)","url"],["status","Status","home-suggestion-status"],["prioridade","Prioridade","number"],["inicio_em","Início","datetime-local"],["fim_em","Fim","datetime-local"],["recorrencia_tipo","Repetição","home-suggestion-recurrence"],["dia_semana","Dia da semana","home-suggestion-weekday"],["hora_inicio","Hora inicial","time"],["hora_fim","Hora final","time"],["recorrencia_ate","Repetir até","date"]]},
   eventos_principais: { label:"Eventos principais", title:"nome", order:"atualizado_em", fields:[["nome","Nome do evento","text",true],["slug","Slug","text",true],["descricao_curta","Descrição curta","textarea"],["historia_html","História do evento","editor"],["imagem_capa_url","Imagem de capa","url"],["galeria_historica","Galeria histórica","url-list"],["categoria","Categoria","text"],["local_tradicional","Local tradicional","text"],["recorrencia","Recorrência","event-recurrence"],["periodo_aproximado","Período aproximado","text"],["organizador","Organizador","text"],["telefone","Telefone","text"],["email","E-mail","email"],["website","Website","url"],["instagram","Instagram","url"],["facebook","Facebook","url"],["ativo","Ativo","boolean"],["destaque","Destaque","boolean"],["seo_titulo","Título SEO","text"],["seo_descricao","Descrição SEO","textarea"],["palavras_chave","Palavras-chave","text"]]},
-  eventos_edicoes: { label:"Edições históricas", title:"titulo", order:"ano", ascending:false, fields:[["evento_id","Evento principal","event-principal-select",true],["ano","Ano","number",true],["edicao_label","Rótulo da edição","text"],["slug","Slug da edição","text"],["titulo","Título da edição","text",true],["titulo_curto","Título curto no app","text"],["subtitulo","Subtítulo","text"],["organizador","Organização da edição","text"],["data_inicio","Início","datetime-local"],["data_fim","Fim","datetime-local"],["programacao_html","Programação","editor"],["atracoes_html","Atrações","textarea"],["cartaz_url","Cartaz oficial","url"],["banner_url","Banner","url"],["galeria","Galeria da edição","url-list"],["videos","Vídeos","line-list"],["local","Local","text"],["endereco","Endereço","text"],["mapa_url","Link do mapa","url"],["latitude","Latitude","number"],["longitude","Longitude","number"],["links_uteis","Links úteis","line-list"],["patrocinadores","Patrocinadores","line-list"],["status","Status da edição","event-edition-status"],["resumo_pos_evento_html","Resumo pós-evento","textarea"],["publico_estimado","Público estimado","number"],["observacoes","Observações","textarea"],["destaque","Destaque","boolean"],["seo_titulo","Título SEO","text"],["palavras_chave","Palavras-chave","text"],["seo_descricao","Descrição SEO","textarea"]]}
+  eventos_edicoes: { label:"Edições de eventos", title:"titulo", order:"ano", ascending:false, fields:[["evento_id","Evento principal","event-principal-select",true],["ano","Ano","number",true],["edicao_label","Rótulo da edição","text"],["slug","Slug da edição","text"],["titulo","Título da edição","text",true],["titulo_curto","Título curto no app","text"],["subtitulo","Subtítulo","text"],["organizador","Organização da edição","text"],["data_inicio","Início","datetime-local"],["data_fim","Fim","datetime-local"],["programacao_html","Programação","editor"],["atracoes_html","Atrações","textarea"],["cartaz_url","Cartaz oficial","url"],["banner_url","Banner","url"],["galeria","Galeria da edição","url-list"],["videos","Vídeos","line-list"],["local","Local","text"],["endereco","Endereço","text"],["mapa_url","Link do mapa","url"],["latitude","Latitude","number"],["longitude","Longitude","number"],["links_uteis","Links úteis","line-list"],["patrocinadores","Patrocinadores","line-list"],["status","Status da edição","event-edition-status"],["resumo_pos_evento_html","Resumo pós-evento","textarea"],["publico_estimado","Público estimado","number"],["observacoes","Observações","textarea"],["destaque","Destaque","boolean"],["seo_titulo","Título SEO","text"],["palavras_chave","Palavras-chave","text"],["seo_descricao","Descrição SEO","textarea"]]}
 });
 
 function databaseTable(table) {
@@ -261,7 +260,6 @@ function resourceActionLabel(table) {
     eventos: "Novo evento",
     eventos_principais: "Novo evento principal",
     eventos_edicoes: "Nova edição",
-    sugestoes_momento: "Nova sugestão",
     categorias: "Nova categoria",
     configuracoes_site: "Nova configuração",
     banners: "Novo banner"
@@ -568,9 +566,7 @@ function dashboard() {
   const buckets = new Map(audienceDays.map(d => [d.key, d]));
   function dayForValue(value) {
     if (!value) return;
-    if (value.length === 10) return value;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : dateKey.format(date);
+    return value.length === 10 ? value : dateKey.format(new Date(value));
   }
 
   function loadAudience() {
@@ -847,6 +843,10 @@ function dashboard() {
           <div class="cock-range-picker" role="group" aria-label="Janela temporal de análise">
             ${[7, 14, 30].map(v => `<button type="button" class="cock-range-btn" data-period="${v}">${v} dias</button>`).join("")}
           </div>
+          <button type="button" class="admin-button secondary cock-btn-refresh" data-retry-module title="Recarregar dados">
+            <span aria-hidden="true">↻</span>
+            <span>Atualizar dados</span>
+          </button>
         </div>
       </header>
 
@@ -859,7 +859,7 @@ function dashboard() {
         <article class="cock-panel cock-plot-panel">
           <div class="cock-panel-head">
             <div>
-              <h3>${renderAdminModuleIcon("audiencia")} Audiência e conversão comercial</h3>
+              <h3>${renderAdminModuleIcon("audience")} Audiência & Conversão Comercial</h3>
               <p class="cock-panel-subtitle">Visualizações totais comparadas a cliques diretos em WhatsApp e links do comércio local</p>
             </div>
             <div class="cock-legend">
@@ -898,8 +898,9 @@ function dashboard() {
         <div class="cock-panel-head">
           <div>
             <h3 style="color: ${attention > 0 || !completeInbox ? "var(--chart-orange)" : "var(--chart-green)"};">
-              ${renderAdminModuleIcon("aprovacoes")} Pendências da equipe
+              ${renderAdminModuleIcon("approval")} Central de Ação Imediata
             </h3>
+            <p class="cock-panel-subtitle">Filas separadas por natureza: moderação editorial/app, cadastros públicos e vencimentos comerciais.</p>
           </div>
           ${pendingByGroup.length > 0 ? `<div class="cock-inbox-summary-pills">${pendingByGroup.map(g => `<span class="cock-inbox-badge">${n(g.total)} ${esc(g.shortLabel)}</span>`).join("")}</div>` : ""}
         </div>
@@ -946,7 +947,7 @@ function dashboard() {
         <!-- Pilar 1: Negócios & Parceiros Viva -->
         <article class="cock-panel cock-pillar">
           <div class="cock-panel-head">
-            <h3>${renderAdminModuleIcon("guia_comercial")} Negócios e parceiros Viva</h3>
+            <h3>${renderAdminModuleIcon("guide")} Negócios & Parceiros Viva</h3>
             <span class="cock-tag" style="background:#e4f3ed;color:#136244;">${n(activePlans.length)} planos ativos</span>
           </div>
 
@@ -1007,10 +1008,10 @@ function dashboard() {
                 <div class="cock-bar-fill" style="width:${percent}%;"></div>
               </div>
               <div class="cock-quality-chips">
-                ${quality?.missingImage ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_image">${quality.missingImage} sem foto</button>` : ""}
-                ${quality?.missingHours ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_hours">${quality.missingHours} sem horário</button>` : ""}
-                ${quality?.missingWhatsapp ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_whatsapp">${quality.missingWhatsapp} sem WhatsApp</button>` : ""}
-                ${quality?.missingAddress ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_address">${quality.missingAddress} sem endereço</button>` : ""}
+                ${quality?.missingImage ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_image">📷 ${quality.missingImage} sem foto</button>` : ""}
+                ${quality?.missingHours ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_hours">⏰ ${quality.missingHours} sem horário</button>` : ""}
+                ${quality?.missingWhatsapp ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_whatsapp">💬 ${quality.missingWhatsapp} sem WhatsApp</button>` : ""}
+                ${quality?.missingAddress ? `<button type="button" class="cock-chip-btn" data-view="guia_verificacao" data-quality-filter="missing_address">📍 ${quality.missingAddress} sem endereço</button>` : ""}
               </div>
             </div>
           </div>
@@ -1024,7 +1025,7 @@ function dashboard() {
         <!-- Pilar 2: Editorial & Pauta -->
         <article class="cock-panel cock-pillar">
           <div class="cock-panel-head">
-            <h3>${renderAdminModuleIcon("noticias")} Redação e jornalismo</h3>
+            <h3>${renderAdminModuleIcon("news")} Editorial & Jornalismo</h3>
             <span class="cock-tag">${n(published)} publicadas no portal</span>
           </div>
 
@@ -1092,7 +1093,7 @@ function dashboard() {
         <!-- Pilar 3: Cidade, Turismo & Agenda -->
         <article class="cock-panel cock-pillar">
           <div class="cock-panel-head">
-            <h3>${renderAdminModuleIcon("eventos")} Cidade, turismo e agenda</h3>
+            <h3>${renderAdminModuleIcon("event")} Cidade, Turismo & Agenda</h3>
             <span class="cock-tag" style="background:#eaf2f8;color:#18537a;">${n(future)} eventos futuros</span>
           </div>
 
@@ -1120,9 +1121,8 @@ function dashboard() {
                 ? `<div class="cock-events-list">
                     ${nextEvents.map(e => {
                       const evtDate = new Date(e.data_inicio);
-                      const dated = e.data_inicio && !Number.isNaN(evtDate.getTime());
-                      const dayNum = dated ? new Intl.DateTimeFormat("pt-BR", { day: "2-digit", timeZone: zone }).format(evtDate) : "—";
-                      const monthName = dated ? evtDate.toLocaleDateString("pt-BR", { month: "short", timeZone: zone }).replace(".", "").slice(0, 3).toUpperCase() : "";
+                      const dayNum = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", timeZone: zone }).format(evtDate);
+                      const monthName = evtDate.toLocaleDateString("pt-BR", { month: "short", timeZone: zone }).replace(".", "").slice(0, 3).toUpperCase();
                       return `
                         <div class="cock-event-item">
                           <div class="cock-date-badge">
@@ -1150,7 +1150,7 @@ function dashboard() {
         <!-- Pilar 4: Prêmio Melhores de Urânia -->
         <article class="cock-panel cock-pillar">
           <div class="cock-panel-head">
-            <h3>${renderAdminModuleIcon("melhores")} Melhores de Urânia</h3>
+            <h3>${renderAdminModuleIcon("award")} Melhores de Urânia</h3>
             ${edition ? `<span class="cock-tag" style="background:#fef3e7;color:#8a4714;">${edition.ano}</span>` : ""}
           </div>
 
@@ -1215,7 +1215,7 @@ function dashboard() {
       <!-- Timeline de Atividades Recentes -->
       <section class="cock-panel" aria-label="Histórico de Ações">
         <div class="cock-panel-head">
-          <h3>${renderAdminModuleIcon("usuarios")} Atividades recentes da equipe</h3>
+          <h3>${renderAdminModuleIcon("media")} Atividades Recentes da Equipe</h3>
           <span class="cock-panel-subtitle">Registro de auditoria e alterações recentes no CMS</span>
         </div>
         ${
@@ -1274,6 +1274,7 @@ function dashboard() {
             </div>
             <div class="cock-kpi-footer">
               <span class="cock-trend-pill ${trendClass}">${changeText}</span>
+              <small style="color:var(--admin-text-secondary);font-size:0.72rem;">últimos ${period}d</small>
             </div>
           </article>
         `;
@@ -1289,7 +1290,7 @@ function dashboard() {
             <span class="cock-kpi-sub">${detail}</span>
             <div class="cock-kpi-footer">
               <span class="cock-trend-pill neutral">${esc(badgeText)}</span>
-              ${footerNote ? `<small>${esc(footerNote)}</small>` : ""}
+              <small style="color:var(--admin-text-secondary);font-size:0.72rem;">${esc(footerNote)}</small>
             </div>
           </article>
         `;
@@ -1311,15 +1312,15 @@ function dashboard() {
       // Atualiza os 5 KPIs do topo (fluxo com tendência da própria métrica; estoque sem tendência cruzada)
       frame.querySelector(".cock-kpis").innerHTML = [
         flowKpi(
-          "Audiência geral",
+          "Audiência Geral",
           views,
           prevViews,
-          `${visitors == null ? "Sem dados" : `${n(visitors)} sessões`} · ${n(siteViews)} site · ${n(appViews)} app`,
+          `${visitors == null ? "Sem dados" : `${n(visitors)} sessões com view`} · ${n(siteViews)} site · ${n(appViews)} app`,
           hasDailySeries ? current.map(d => Number(d.views || 0)) : null,
           "blue"
         ),
         flowKpi(
-          "Impacto comercial",
+          "Impacto Comercial",
           clicks,
           prevClicks,
           "Cliques comerciais em WhatsApp, telefone e links",
@@ -1329,19 +1330,19 @@ function dashboard() {
         stockKpi(
           "Parceiros Viva",
           plans ? activePlans.length : null,
-          `${n(guide?.length)} ${guide?.length === 1 ? "empresa publicada" : "empresas publicadas"} no Guia${guideTotal != null ? ` · ${n(guideTotal)} no total` : ""}`,
+          `${n(guide?.length)} empresas publicadas no Guia${guideTotal != null ? ` · ${n(guideTotal)} cadastros` : ""}`,
           "Assinaturas ativas agora",
-          newPartnersInPeriod == null ? "Sem dados" : `${n(newPartnersInPeriod)} ${newPartnersInPeriod === 1 ? "nova assinatura" : "novas assinaturas"} em ${period} dias`
+          newPartnersInPeriod == null ? "Sem dados" : `+${n(newPartnersInPeriod)} início(s) em ${period}d`
         ),
         stockKpi(
-          "Comunidade e app",
+          "Comunidade & App",
           push ? push.length : null,
           `aparelhos com push ativo · ${n(coupons)} vantagens · ${pushReachInPeriod == null ? "Sem dados" : `${n(pushReachInPeriod)} entregas push`}`,
           "Base de aparelhos",
-          newDevicesInPeriod == null ? "Sem dados" : `${n(newDevicesInPeriod)} ${newDevicesInPeriod === 1 ? "novo aparelho" : "novos aparelhos"} em ${period} dias`
+          newDevicesInPeriod == null ? "Sem dados" : `+${n(newDevicesInPeriod)} aparelho(s) em ${period}d`
         ),
         stockKpi(
-          "Pendências",
+          "Atenção & Moderação",
           completeInbox ? attention : null,
           !completeInbox
             ? "Consulta parcial das filas"
@@ -1349,7 +1350,7 @@ function dashboard() {
               ? groupSummaryText
               : "Sem pendências nas filas monitoradas",
           completeInbox ? `${inbox.length} filas monitoradas` : "Consulta parcial",
-          pendingByGroup.length > 0 ? `${pendingByGroup.length} ${pendingByGroup.length === 1 ? "grupo com pendências" : "grupos com pendências"}` : "",
+          pendingByGroup.length > 0 ? `${pendingByGroup.length} frente(s) com ação` : "Acompanhamento atual",
           attention > 0 || !completeInbox
         )
       ].join("");
@@ -1372,7 +1373,7 @@ function dashboard() {
                     <span class="cock-page-name">${esc(formatPageTitle(path))}</span>
                     <span class="cock-page-path">${esc(path)}</span>
                   </div>
-                  <span class="cock-page-views">${n(count)} acessos</span>
+                  <span class="cock-page-views">${n(count)} views</span>
                 </div>
               `)
               .join("")
@@ -1454,7 +1455,6 @@ function dashboard() {
 async function resourceList(table) {
   const config=resources[table];
   const meta = adminModuleMeta(table);
-  const canEdit = temPermissao(painelAccess.admin, meta.permission || table, "editar");
   activeModuleKey = table;
   app.dataset.layout = "wide";
   setShellTitle(config.label, meta.description || resourceDescription(table), {
@@ -1507,7 +1507,7 @@ async function resourceList(table) {
           <div class="admin-filterbar">
             <label class="admin-search-field"><span>Buscar</span><input id="resource-search" type="search" autocomplete="off" placeholder="Nome, status, categoria ou local"></label>
             <label class="admin-status-field"><span>Status</span><select id="resource-status"><option value="">Todos</option>${statuses.map(status => `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join("")}</select></label>
-            <span class="admin-filter-count" id="resource-count" role="status">${rows.length} registros</span>
+            <span class="admin-filter-count" id="resource-count">${rows.length} registro(s)</span>
           </div>
           ${rows.length ?`
             <div class="table-wrap admin-data-table-wrap">
@@ -1519,11 +1519,11 @@ async function resourceList(table) {
                     const titleValue = row[config.title] || "Sem título";
                     const subtitle = [row.categoria_nome, row.slug, row.local, row.cidade].filter(Boolean).slice(0, 2).join(" · ");
                     return `<tr data-admin-row data-search="${escapeHtml(resourceRowSearch(row, config))}" data-status="${escapeHtml(status)}">
-                      <td class="admin-title-cell"><strong>${canEdit ? `<a class="admin-record-link" href="${adminPathForView(table)}?editar=${encodeURIComponent(row.id)}">${escapeHtml(titleValue)}</a>` : escapeHtml(titleValue)}</strong>${subtitle ?`<small>${escapeHtml(subtitle)}</small>` : ""}</td>
+                      <td class="admin-title-cell"><strong>${escapeHtml(titleValue)}</strong>${subtitle ?`<small>${escapeHtml(subtitle)}</small>` : ""}</td>
                       <td><span class="status-pill ${escapeHtml(status)}">${escapeHtml(status || "—")}</span></td>
                       ${table==='guia_comercial'?renderGuidePartnerCell(row):''}
                       <td data-sort="${escapeHtml(row.atualizado_em || row.criado_em || "")}">${resourceUpdatedAt(row)}</td>
-                      <td><div class="admin-row-actions"><button type="button" data-edit="${table}" data-id="${escapeHtml(row.id)}" aria-label="Editar ${escapeHtml(titleValue)}">Editar</button><button type="button" class="danger" data-delete="${table}" data-id="${escapeHtml(row.id)}" aria-label="Excluir ${escapeHtml(titleValue)}">Excluir</button></div></td>
+                      <td><div class="admin-row-actions"><button type="button" data-edit="${table}" data-id="${row.id}">Editar</button><button type="button" class="danger" data-delete="${table}" data-id="${row.id}">Excluir</button></div></td>
                     </tr>`;
                   }).join("")}
                 </tbody>
@@ -1535,8 +1535,8 @@ async function resourceList(table) {
             </div>
           ` :`
             <div class="admin-empty-state">
-              <strong>${table === "turismo" ? "Nenhum atrativo cadastrado." : "Nenhum registro ainda."}</strong>
-              <span>${escapeHtml(meta.description || resourceDescription(table))}</span>
+              <strong>Nenhum registro ainda.</strong>
+              <span>Comece criando o primeiro item deste módulo.</span>
               <button class="admin-button" data-new="${table}">${escapeHtml(resourceActionLabel(table))}</button>
             </div>
           `}
@@ -1943,7 +1943,8 @@ async function editForm(table,id) {
   app.dataset.layout = "form";
   if(id){const {data,error}=await getSupabase().from(databaseTable(table)).select("*").eq("id",id).single();if(error)throw error;row=data;}
   const meta = adminModuleMeta(table);
-  setShellTitle(id ? `Editar ${row[config.title] || "registro"}` : resourceActionLabel(table), resourceDescription(table), {
+  const action = id ? "Editar" : "Novo";
+  setShellTitle(id ? `Editar ${config.label}` : resourceActionLabel(table), resourceDescription(table), {
     moduleKey: table,
     contextLabel: `${meta.group} / ${config.label}`
   });
@@ -1953,7 +1954,7 @@ async function editForm(table,id) {
         ${renderResourceFormSections(config, row, table)}
         ${table === 'guia_comercial' && id && temPermissao(painelAccess?.admin, 'guia_comercial', 'ler') ? `<section class="admin-form-section"><h3>Catálogos</h3><p data-company-catalog-count>Consulte os catálogos desta empresa.</p><a class="admin-button secondary" href="/admin/catalogos?empresa=${encodeURIComponent(id)}">Gerenciar catálogos</a></section>` : ''}
         <footer class="form-actions admin-form-actions">
-          <p id="form-message" class="form-message" role="status"></p>
+          <p id="form-message" class="form-message"></p>
           <div>
             <button type="button" class="admin-button secondary" data-cancel="${table}">Cancelar</button>
             <button class="admin-button" type="submit">Salvar</button>
@@ -2065,7 +2066,6 @@ async function editForm(table,id) {
       if (table === "sugestoes_momento") normalizeHomeSuggestion(payload);
       await salvarRegistro(databaseTable(table), payload);
       resourceDirty = false;
-      shellToast("Alterações salvas.");
       if (currentView === table) await navigateToView(table, {replace:true});
     } catch (error) {
       message.textContent = error.message;
@@ -2093,8 +2093,7 @@ function setShellTitle(label, hintText, options = {}) {
   shellPrimaryActionCleanup = null;
   if (pagePrimaryAction) pagePrimaryAction.innerHTML = options.actionHtml || "";
   if (pageHint) {
-    pageHint.textContent = hintText || "";
-    pageHint.hidden = !hintText || label === hintText;
+    pageHint.textContent = hintText || "Acompanhe os principais dados do portal e escolha um módulo no menu para gerenciar conteúdo, publicidade, comunicação e configurações.";
   }
   document.title = `${label || "Painel"} | Eu Amo Urânia`;
 }
@@ -2160,14 +2159,6 @@ function setActiveNav(view) {
     if (tab.view === view) link.setAttribute("aria-current", "page");
     tabs.append(link);
   }
-  const selectedTab = tabs.querySelector('[aria-current="page"]');
-  if (selectedTab) {
-    const tab = selectedTab.getBoundingClientRect();
-    const bar = tabs.getBoundingClientRect();
-    if (tab.right > bar.right || tab.left < bar.left) {
-      tabs.scrollLeft += tab.left - bar.left - (bar.width - tab.width) / 2;
-    }
-  }
 }
 
 function rememberList() {
@@ -2222,7 +2213,8 @@ async function openView(view, options) {
   const meta = getAdminModule(view);
   setShellTitle(meta.label, meta.description, {moduleKey:view});
   setActiveNav(view);
-  setSidebarOpen(false);
+  sidebar.classList.remove("open");
+  document.body.classList.remove("sidebar-drawer-open");
   for (const [key, snapshot] of snapshots) {
     if (snapshot.revision !== revision || Date.now() - snapshot.time >= ttl) snapshots.delete(key);
   }
@@ -2266,10 +2258,7 @@ async function openView(view, options) {
       navigate: navigateToView, apiFetch: adminApiFetch, editResource: (table,id) => navigateToView(table,{edit:true,id}),
       can: (permission,action) => temPermissao(painelAccess.admin,permission,action)
     });
-    if (!controller.signal.aborted) {
-      renderedRevision = startRevision;
-      if (!restore && !options.refresh && !options.pop && !options.hash) window.scrollTo(0, 0);
-    }
+    if (!controller.signal.aborted) renderedRevision = startRevision;
   } catch (error) {
     if (controller.signal.aborted) return;
     console.error("Falha ao abrir " + view, error);
@@ -2347,7 +2336,6 @@ let commandPalette = null;
 let commandSearch = null;
 let commandResults = null;
 let commandSelectedIndex = 0;
-let previousCommandFocus = null;
 
 function adminCommandItems() {
   const navigation = adminNavigationItems
@@ -2366,9 +2354,7 @@ function adminCommandItems() {
 
 function closeCommandPalette() {
   commandPalette?.setAttribute("hidden", "");
-  shell.inert = false;
-  previousCommandFocus?.focus({preventScroll:true});
-  previousCommandFocus = null;
+  commandSearch?.blur();
 }
 
 function runCommand(index) {
@@ -2382,7 +2368,6 @@ function updateCommandSelection(nextIndex) {
   const buttons = [...commandResults?.querySelectorAll("[data-command-index]") || []];
   if (!buttons.length) {
     commandSelectedIndex = 0;
-    commandSearch?.removeAttribute("aria-activedescendant");
     return;
   }
   commandSelectedIndex = Math.max(0, Math.min(nextIndex, buttons.length - 1));
@@ -2392,7 +2377,6 @@ function updateCommandSelection(nextIndex) {
     button.setAttribute("aria-selected", selected ? "true" : "false");
   });
   buttons[commandSelectedIndex]?.scrollIntoView({ block: "nearest" });
-  commandSearch.setAttribute("aria-activedescendant", buttons[commandSelectedIndex].id);
 }
 
 function renderCommandResults() {
@@ -2401,7 +2385,7 @@ function renderCommandResults() {
   const items = adminCommandItems().filter(item => `${item.title} ${item.detail} ${item.type} ${item.group || ""} ${item.searchable || ""}`.toLowerCase().includes(term)).slice(0, 10);
   commandResults._commands = items;
   commandResults.innerHTML = items.length ? items.map((item, index) => `
-    <button type="button" role="option" id="admin-option-${index}" tabindex="-1" data-command-index="${index}" aria-selected="${index === 0 ? "true" : "false"}" class="${index === 0 ? "is-selected" : ""}">
+    <button type="button" role="option" data-command-index="${index}" aria-selected="${index === 0 ? "true" : "false"}" class="${index === 0 ? "is-selected" : ""}">
       ${item.icon || renderAdminModuleIcon("dashboard")}
       <strong>${escapeHtml(item.title)}<small>${escapeHtml(item.detail)}</small></strong>
       <span>${escapeHtml(item.group || item.type)}</span>
@@ -2412,25 +2396,20 @@ function renderCommandResults() {
 
 function openCommandPalette() {
   if (!commandPalette) setupCommandPalette();
-  if (!commandPalette.hidden) return;
-  if (sidebar.classList.contains("open")) setSidebarOpen(false, true);
-  previousCommandFocus = document.activeElement;
-  shell.inert = true;
-  commandSearch.value = "";
   commandPalette?.removeAttribute("hidden");
   renderCommandResults();
-  commandSearch.focus();
+  setTimeout(() => commandSearch?.focus(), 0);
 }
 
 function setupCommandPalette() {
   if (commandPalette) return;
   document.body.insertAdjacentHTML("beforeend", `
     <div class="admin-command-palette" id="admin-command-palette" hidden>
-      <div class="admin-command-backdrop" data-close-command aria-hidden="true"></div>
+      <button class="admin-command-backdrop" type="button" data-close-command aria-label="Fechar busca"></button>
       <section class="admin-command-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-command-title">
         <div class="admin-command-search">
-          <input id="admin-command-search" type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" autocomplete="off" placeholder="Buscar módulo…" aria-labelledby="admin-command-title" aria-controls="admin-command-results">
-          <button type="button" class="admin-button secondary" data-close-command>Fechar</button>
+          <span aria-hidden="true">⌘K</span>
+          <input id="admin-command-search" type="search" autocomplete="off" placeholder="Buscar módulo..." aria-labelledby="admin-command-title" aria-controls="admin-command-results">
         </div>
         <h2 id="admin-command-title" class="sr-only">Busca rápida do painel</h2>
         <div class="admin-command-results" id="admin-command-results" role="listbox"></div>
@@ -2440,11 +2419,6 @@ function setupCommandPalette() {
   commandPalette = document.getElementById("admin-command-palette");
   commandSearch = document.getElementById("admin-command-search");
   commandResults = document.getElementById("admin-command-results");
-  commandPalette.addEventListener("keydown", event => {
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    (document.activeElement === commandSearch ? commandPalette.querySelector("button[data-close-command]") : commandSearch).focus();
-  });
   commandSearch?.addEventListener("input", () => {
     commandSelectedIndex = 0;
     renderCommandResults();
@@ -2478,19 +2452,11 @@ function setupCommandPalette() {
   });
 }
 
-function setSidebarOpen(open, restoreFocus = false) {
-  sidebar.classList.toggle("open", open);
-  document.body.classList.toggle("sidebar-drawer-open", open);
-  mobileMenuButton.setAttribute("aria-expanded", String(open));
-  document.querySelector(".admin-main").inert = open;
-  if (open) (sidebar.querySelector(".admin-nav .active") || sidebarToggle).focus();
-  else if (restoreFocus) mobileMenuButton.focus({preventScroll:true});
-}
-
 function setupSidebarControls() {
   renderAdminNavigation();
 
 
+  const savedState = localStorage.getItem("euamourania:admin-sidebar");
   const applyCollapsed = collapsed => {
     shell?.classList.toggle("sidebar-collapsed", collapsed);
     sidebarToggle?.setAttribute("aria-expanded", String(!collapsed));
@@ -2499,35 +2465,28 @@ function setupSidebarControls() {
     if (icon) icon.textContent = collapsed ? "\u203a" : "\u2039";
   };
 
+  applyCollapsed(savedState === "collapsed");
 
-  const compact = window.matchMedia("(max-width: 860px)");
-  const syncMenu = () => {
-    setSidebarOpen(false);
-    applyCollapsed(localStorage.getItem("euamourania:admin-sidebar") === "collapsed");
-    if (compact.matches) {
-      sidebarToggle.setAttribute("aria-label", "Fechar menu");
-      sidebarToggle.removeAttribute("aria-expanded");
-      sidebarToggle.querySelector("span").textContent = "×";
-    }
-  };
-  compact.addEventListener("change", syncMenu);
-  syncMenu();
   sidebarToggle?.addEventListener("click", () => {
-    if (compact.matches) return setSidebarOpen(false, true);
     const collapsed = !shell?.classList.contains("sidebar-collapsed");
     applyCollapsed(collapsed);
     localStorage.setItem("euamourania:admin-sidebar", collapsed ? "collapsed" : "expanded");
   });
 
-  mobileMenuButton?.addEventListener("click", () => setSidebarOpen(true));
-  sidebarBackdrop?.addEventListener("click", () => setSidebarOpen(false, true));
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && sidebar.classList.contains("open")) setSidebarOpen(false, true);
+  mobileMenuButton?.addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+    document.body.classList.toggle("sidebar-drawer-open", sidebar.classList.contains("open"));
+  });
+
+  sidebarBackdrop?.addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    document.body.classList.remove("sidebar-drawer-open");
   });
 
   sidebar.addEventListener("click", event => {
     if (event.target.closest(".admin-nav button") && window.matchMedia("(max-width: 860px)").matches) {
-      setSidebarOpen(false, true);
+      sidebar.classList.remove("open");
+      document.body.classList.remove("sidebar-drawer-open");
     }
   });
 }

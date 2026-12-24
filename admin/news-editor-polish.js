@@ -14,6 +14,8 @@ const textOnly = (html = "") => {
   return div.textContent?.replace(/\s+/g, " ").trim() || "";
 };
 
+const scoreStatus = (ok) => ok ? "ok" : "warn";
+
 function field(form, name) {
   return form.elements?.[name] || null;
 }
@@ -22,17 +24,15 @@ function value(form, name) {
   return field(form, name)?.value?.trim() || "";
 }
 
-function setCounter(input, max) {
+function setCounter(input, max, label) {
   if (!input || input.dataset.counterReady) return;
   input.dataset.counterReady = "1";
   const counter = document.createElement("small");
   counter.className = "news-editor-counter";
-  counter.id = `${input.id}-count`;
-  input.setAttribute("aria-describedby", counter.id);
   input.insertAdjacentElement("afterend", counter);
   const update = () => {
     const length = input.value.length;
-    counter.textContent = `${length}/${max} caracteres`;
+    counter.textContent = `${label}: ${length}${max ? `/${max}` : ""}`;
     counter.classList.toggle("is-over", Boolean(max && length > max));
   };
   input.addEventListener("input", update);
@@ -40,22 +40,25 @@ function setCounter(input, max) {
 }
 
 function statusItem(label, ok, detail = "") {
-  return `<li class="${ok ? "ok" : "pending"}"><span aria-hidden="true">${ok ? "✓" : "·"}</span><div><span class="sr-only">${ok ? "Conferido" : "Sugestão"}</span><strong>${esc(label)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}</div></li>`;
+  return `<li class="${scoreStatus(ok)}"><span>${ok ? "✓" : "!"}</span><div><strong>${esc(label)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}</div></li>`;
 }
 
-function articlePreview(form, words) {
+function articlePreview(form) {
   const title = value(form, "titulo") || "Título da notícia";
   const subtitle = value(form, "subtitulo");
   const summary = value(form, "resumo");
   const image = value(form, "imagem_url");
   const category = field(form, "categoria_id")?.selectedOptions?.[0]?.textContent?.trim() || "Notícias";
-  const author = value(form, "autor") || "Redação Eu Amo Urânia";
+  const author = value(form, "autor") || "Eu Amo Urânia";
+  const contentText = textOnly(window.euamouraniaEditor?.root?.innerHTML || document.querySelector("#editor .ql-editor")?.innerHTML || "");
+  const words = contentText ? contentText.split(/\s+/).length : 0;
 
   return `<article class="news-editor-preview-card">
+    <p class="eyebrow">${esc(category)}</p>
     <h2 class="preview-title">${esc(title)}</h2>
     ${subtitle ? `<p class="preview-subtitle">${esc(subtitle)}</p>` : summary ? `<p class="preview-subtitle">${esc(summary)}</p>` : ""}
     ${image ? `<img src="${esc(image)}" alt="">` : `<div class="news-editor-image-empty">Imagem principal</div>`}
-    <div class="preview-meta">${esc(category)} · ${esc(author)} · ${Math.max(1, Math.ceil(words / 220))} min de leitura</div>
+    <div class="preview-meta">Por ${esc(author)} · ${Math.max(1, Math.ceil(words / 220))} min de leitura</div>
   </article>`;
 }
 
@@ -106,10 +109,10 @@ function updateAssistant(form) {
     ["Legenda / alt da foto", caption.length >= 15, caption ? "Texto alternativo preenchido." : "Descreva a foto para Google Imagens e acessibilidade."],
     ["Subtítulos H2/H3 no texto", hasSubheadings || words < 180, hasSubheadings ? "Boa escaneabilidade." : "Adicione 1–2 subtítulos (H2) no texto."],
     ["Links internos na matéria", internalLinkCount >= 1, internalLinkCount ? `${internalLinkCount} link(s) interno(s).` : "Conecte a notícias, Guia, Turismo ou /urania/."],
-    ["Profundidade editorial", words >= 180, `${words} ${words === 1 ? "palavra" : "palavras"} (ideal ≥ 180).`],
+    ["Profundidade editorial", words >= 180, `${words} palavra(s) (ideal ≥ 180).`],
     ["Título SEO sem corte", seoTitle.length >= 30 && seoTitle.length <= 58, `${seoTitle.length}/55 chars (com marca cabe sem truncar).`],
     ["Descrição SEO (120–158)", seoDescription.length >= 120 && seoDescription.length <= 158, `${seoDescription.length}/158 caracteres.`],
-    ["Endereço e publicação", slug.length >= 4 && !/\s/.test(slug) && Boolean(publicationDate && publicationTime), "URL limpa + data/hora definidas."]
+    ["Slug e publicação", slug.length >= 4 && !/\s/.test(slug) && Boolean(publicationDate && publicationTime), "URL limpa + data/hora definidas."]
   ];
   const passed = checks.filter(([, ok]) => ok).length;
   const score = Math.round((passed / checks.length) * 100);
@@ -117,7 +120,7 @@ function updateAssistant(form) {
   liveSlot.innerHTML = `
     <section class="news-editor-side-card">
       <span>Prévia rápida</span>
-      ${articlePreview(form, words)}
+      ${articlePreview(form)}
     </section>
     <section class="news-editor-side-card">
       <div class="seo-score-head">
@@ -132,7 +135,6 @@ function updateAssistant(form) {
 }
 
 function mountNewsSeoCopilot(form, container, onUpdated) {
-  if (!container || container.querySelector(".news-seo-copilot-card")) return;
   const card = document.createElement("section");
   card.className = "news-editor-side-card news-seo-copilot-card";
   card.innerHTML = `
@@ -246,70 +248,78 @@ function mountNewsSeoCopilot(form, container, onUpdated) {
   });
 }
 
-export function enhanceNewsForm(form, quill) {
+export function enhanceNewsForm(form) {
   if (!form || form.dataset.newsEditorPolished) return;
   form.dataset.newsEditorPolished = "1";
-  const toolbar = form.querySelector(".ql-toolbar");
-  if (toolbar) {
-    toolbar.setAttribute("aria-label", "Formatação do texto");
-    const labels = {
-      ".ql-bold": "Negrito", ".ql-italic": "Itálico", ".ql-blockquote": "Citação",
-      ".ql-list[value=ordered]": "Lista numerada", ".ql-list[value=bullet]": "Lista com marcadores",
-      ".ql-link": "Inserir link", ".ql-image": "Inserir imagem", ".ql-video": "Inserir vídeo",
-      ".ql-clean": "Limpar formatação", ".ql-header .ql-picker-label": "Estilo do parágrafo"
-    };
-    for (const [selector, label] of Object.entries(labels)) {
-      const control = toolbar.querySelector(selector);
-      if (control) {
-        control.setAttribute("aria-label", label);
-        control.setAttribute("title", label);
-      }
+  form.classList.add("news-editor-pro");
+  form.closest(".panel")?.classList.add("news-editor-panel");
+
+  const primaryImage = field(form, "imagem_url");
+  [primaryImage, field(form, "seo_imagem")].forEach((input) => {
+    const helper = [...(input?.closest(".cms-field")?.children || [])]
+      .find((element) => element.tagName === "SMALL" && element.textContent?.trim().startsWith("Aceita link completo"));
+    helper?.remove();
+  });
+
+  const intro = document.createElement("div");
+  intro.className = "news-editor-intro";
+  intro.innerHTML = `<div>
+    <p class="eyebrow">Redação Eu Amo Urânia</p>
+    <h2>Editor profissional de notícia</h2>
+    <p>Escreva, revise SEO, escolha imagens e acompanhe se a matéria está pronta para publicação.</p>
+  </div>
+  <div class="news-editor-quicktips">
+    <span>Ctrl+B: negrito</span>
+    <span>Use subtítulos</span>
+    <span>Resumo ajuda o Google</span>
+  </div>`;
+  form.prepend(intro);
+
+  const body = document.createElement("div");
+  body.className = "news-editor-workspace";
+  const assistant = document.createElement("aside");
+  assistant.className = "news-editor-assistant";
+  assistant.dataset.newsEditorAssistant = "1";
+  const liveSlot = document.createElement("div");
+  liveSlot.className = "news-editor-live-slot";
+  liveSlot.dataset.newsEditorLive = "1";
+  assistant.append(liveSlot);
+
+  const sections = [...form.querySelectorAll(".cms-form-section")];
+  if (sections.length) {
+    const first = sections[0];
+    first.before(body);
+    sections.forEach((section) => body.append(section));
+    body.append(assistant);
+  }
+
+  setCounter(field(form, "titulo"), 110, "Título (Google News)");
+  setCounter(field(form, "subtitulo"), 180, "Subtítulo");
+  setCounter(field(form, "resumo"), 300, "Resumo");
+  setCounter(field(form, "seo_titulo"), 55, "SEO title (ideal ≤ 55)");
+  setCounter(field(form, "seo_descricao"), 158, "SEO description");
+
+  let quill;
+  const update = () => updateAssistant(form);
+  mountNewsSeoCopilot(form, assistant, update);
+  const editorBox = form.querySelector("#editor");
+  if (editorBox) {
+    editorBox.closest(".cms-form-section")?.classList.add("news-editor-content-section");
+    {
+      const editor = quill = window.Quill?.find?.(editorBox);
+      if (editor) window.euamouraniaEditor = editor;
+      editor?.root?.setAttribute("data-placeholder", "Escreva a matéria aqui. Use subtítulos, listas, citações, imagens e vídeos quando fizer sentido.");
+      editor?.on?.("text-change", update);
+      updateAssistant(form);
     }
   }
-  setCounter(field(form, "titulo"), 110);
-  setCounter(field(form, "subtitulo"), 180);
-  setCounter(field(form, "resumo"), 300);
-  setCounter(field(form, "seo_titulo"), 55);
-  setCounter(field(form, "seo_descricao"), 158);
 
-  const editor = quill || window.Quill?.find?.(form.querySelector("#editor"));
-  if (editor) {
-    window.euamouraniaEditor = editor;
-    editor.root?.setAttribute("data-placeholder", "Escreva a matéria aqui.");
-  }
-
-  const assistant = form.querySelector("[data-news-editor-assistant]");
-  if (assistant && !assistant.querySelector("[data-news-editor-live]")) {
-    const liveSlot = document.createElement("div");
-    liveSlot.className = "news-editor-live-slot";
-    liveSlot.dataset.newsEditorLive = "1";
-    assistant.append(liveSlot);
-  }
-
-  const review = form.querySelector(".news-review");
-  const showReview = () => { if (!review || review.open) updateAssistant(form); };
-  const update = () => {
-    showReview();
-    const preview = form.querySelector("#news-preview");
-    if (preview && !preview.classList.contains("hidden")) {
-      preview.classList.add("hidden");
-      const trigger = form.querySelector("[data-preview]");
-      if (trigger) {
-        trigger.textContent = "Pré-visualizar";
-        trigger.setAttribute("aria-expanded", "false");
-      }
-    }
-  };
-  if (assistant) mountNewsSeoCopilot(form, assistant, () => updateAssistant(form));
-  review?.addEventListener("toggle", showReview);
   form.addEventListener("input", update);
   form.addEventListener("change", update);
-  editor?.on?.("text-change", update);
-  showReview();
+  update();
   return () => {
-    review?.removeEventListener("toggle", showReview);
     form.removeEventListener("input", update);
     form.removeEventListener("change", update);
-    editor?.off?.("text-change", update);
+    quill?.off?.("text-change", update);
   };
 }

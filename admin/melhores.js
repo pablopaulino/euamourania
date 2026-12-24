@@ -153,8 +153,19 @@ function renderShell(container) {
   container.classList.add("melhores-admin-module");
   container.innerHTML = `
     <div class="awards-content">
+      <section class="awards-hero">
+        <div>
+          <span class="awards-signature">Uma realização Eu Amo Urânia</span>
+          <h2>Central do Melhores de Urânia</h2>
+          <p>
+            Controle edições anuais, categorias, indicados, indicações públicas, votação, Instagram,
+            apuração, auditoria, resultados e textos oficiais em um só lugar.
+          </p>
+        </div>
+      </section>
+
       <div class="awards-tabs-stack" aria-label="Áreas do Melhores de Urânia">
-        <div class="admin-tabs awards-tabs" role="group" aria-label="Operação do prêmio">
+        <div class="admin-tabs awards-tabs" role="tablist" aria-label="Operação do prêmio">
           <button class="awards-tab active" data-tab="dashboard" type="button">Visão geral</button>
           <button class="awards-tab" data-tab="editions" type="button">Edições</button>
           <button class="awards-tab" data-tab="categories" type="button">Categorias</button>
@@ -164,16 +175,13 @@ function renderShell(container) {
           <button class="awards-tab" data-tab="apuration" type="button">Apuração</button>
           <button class="awards-tab" data-tab="results" type="button">Resultados</button>
         </div>
-        <details class="awards-more">
-          <summary>Divulgação e administração</summary>
-          <div class="admin-tabs awards-tabs" role="group" aria-label="Divulgação e administração">
-            <button class="awards-tab" data-tab="instagram" type="button">Instagram</button>
-            <button class="awards-tab" data-tab="app" type="button">Exibição no aplicativo</button>
-            <button class="awards-tab" data-tab="audience" type="button">Audiência</button>
-            <button class="awards-tab" data-tab="audit" type="button">Auditoria</button>
-            <button class="awards-tab" data-tab="settings" type="button">Configurações</button>
-          </div>
-        </details>
+        <div class="admin-tabs awards-tabs" role="tablist" aria-label="Divulgação e administração">
+          <button class="awards-tab" data-tab="instagram" type="button">Instagram</button>
+          <button class="awards-tab" data-tab="app" type="button">Exibição no aplicativo</button>
+          <button class="awards-tab" data-tab="audience" type="button">Audiência</button>
+          <button class="awards-tab" data-tab="audit" type="button">Auditoria</button>
+          <button class="awards-tab" data-tab="settings" type="button">Configurações</button>
+        </div>
       </div>
 
       <section id="dashboard-view" class="awards-view active"></section>
@@ -276,7 +284,6 @@ function phaseLabel(status = "") {
 
 function phaseProgress(status = "") {
   const order = ["planejamento", "indicacoes_abertas", "indicacoes_encerradas", "votacao_aberta", "votacao_encerrada", "apuracao", "resultado_publicado"];
-  if (status === "arquivada") return 100;
   const index = Math.max(0, order.indexOf(status));
   return Math.round(((index + 1) / order.length) * 100);
 }
@@ -338,19 +345,7 @@ function initialTab() {
 function setActiveTab(tab, { persist = true } = {}) {
   state.tab = tab;
   if (tabLoaders[tab]) lastTab = tab;
-  const current = tab === "form" ? state.returnTab : tab;
-  $$(".awards-tab").forEach(button => {
-    const selected = button.dataset.tab === current;
-    button.classList.toggle("active", selected);
-    button.setAttribute("aria-pressed", String(selected));
-  });
-  const more = $(".awards-more");
-  if (more) more.open = Boolean(more.querySelector(".awards-tab.active"));
-  if (["dashboard", "editions"].includes(tab) && temPermissao(moduleContext.access.admin, "melhores", "criar")) {
-    moduleContext.setPrimaryAction?.("Nova edição", () => editionForm());
-  } else {
-    moduleContext.setPrimaryAction?.(null);
-  }
+  $$(".awards-tab").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
   $$(".awards-view").forEach(view => view.classList.toggle("active", view.id === `${tab}-view`));
   if (persist && tabLoaders[tab]) {
     if (isShellMode()) {
@@ -406,13 +401,6 @@ async function loadDashboardV2() {
     ]));
     state.edicoes = edicoes;
     const edicao = resumo.edicaoAtiva || resumo.edicaoReferencia;
-    if (!edicao && !edicoes.length) {
-      $("#dashboard-view").innerHTML = `<section class="awards-card awards-empty">
-        <h3>Nenhuma edição cadastrada</h3>
-        <p>Crie uma edição para definir os períodos de indicação, votação e divulgação dos resultados.</p>
-      </section>`;
-      return;
-    }
     const audiencia = await cachedSummary(`awards-dashboard-audience:${edicao?.id || "all"}`, () =>
       obterAudienciaMelhores({ edicaoId: edicao?.id || "", dias: 7 }).catch(() => null)
     );
@@ -422,12 +410,12 @@ async function loadDashboardV2() {
     const tasks = [];
 
     if (!edicao) {
-      tasks.push({ title: "Definir a edição ativa", text: "Confira as edições já cadastradas e os períodos de votação.", action: "Ver edições", tab: "editions", tone: "warning" });
+      tasks.push({ title: "Criar edição ativa", text: "Nenhuma edição em andamento aparece para operação.", action: "Nova edição", tab: "editions", tone: "warning" });
     } else {
       if (!resumo.categorias) tasks.push({ title: "Adicionar categorias", text: "A edição em destaque ainda não tem categorias cadastradas.", action: "Abrir categorias", tab: "categories", tone: "warning" });
       if (!edicao.votacao_inicio_site) tasks.push({ title: "Definir abertura do site", text: "A abertura do site não foi configurada. Votos no site permanecem bloqueados.", action: "Ver edição", tab: "editions", tone: "warning" });
       if (!resumo.indicadosAtivos) tasks.push({ title: "Cadastrar indicados", text: "Sem indicados ativos para exibir ou votar nesta edição.", action: "Abrir indicados", tab: "nominees", tone: "warning" });
-      if (resumo.indicacoesPendentes) tasks.push({ title: "Revisar indicações", text: `${resumo.indicacoesPendentes} ${resumo.indicacoesPendentes === 1 ? "indicação" : "indicações"} aguardando moderação.`, action: "Moderar", tab: "indications", tone: "attention" });
+      if (resumo.indicacoesPendentes) tasks.push({ title: "Revisar indicações", text: `${resumo.indicacoesPendentes} indicação${resumo.indicacoesPendentes === 1 ? "" : "ões"} aguardando moderação.`, action: "Moderar", tab: "indications", tone: "attention" });
       if (status === "votacao_encerrada") tasks.push({ title: "Iniciar apuração", text: "A votação foi encerrada e os resultados podem ser revisados.", action: "Apurar", tab: "apuration", tone: "attention" });
       if (status === "apuracao") tasks.push({ title: "Publicar resultado", text: "Revise a apuração e publique o snapshot oficial.", action: "Publicar", tab: "apuration", tone: "attention" });
       if (status === "resultado_publicado") tasks.push({ title: "Preparar exibição", text: "Resultado publicado. Organize a vitrine do app/site se desejar.", action: "Exibição", tab: "app" });
@@ -439,6 +427,7 @@ async function loadDashboardV2() {
         }
       }
     }
+    if (!tasks.length) tasks.push({ title: "Operação em ordem", text: "Nenhuma pendência crítica encontrada na edição em destaque.", action: "Ver edição", tab: "editions" });
 
     const timeline = edicao ? [
       ["Indicações", edicao.indicacoes_inicio, edicao.indicacoes_fim],
@@ -448,25 +437,49 @@ async function loadDashboardV2() {
     ].filter(([, start, end]) => start || end) : [];
 
     $("#dashboard-view").innerHTML = `
+      <section class="awards-dashboard-hero">
+        <div>
+          <p class="eyebrow">Operação do prêmio</p>
+          <h2>${escapeHtml(edicao ? edicao.nome : "Melhores de Urânia")}</h2>
+          <p>${escapeHtml(edicao ? `Edição ${edicao.ano} em ${phaseLabel(status).toLowerCase()}.` : "Crie ou ative uma edição para iniciar a operação do prêmio.")}</p>
+          <div class="awards-phase-track" aria-label="Progresso da edição"><span style="width:${progress}%"></span></div>
+        </div>
+        <div class="awards-dashboard-status">
+          <span class="awards-status ${escapeHtml(status)}">${escapeHtml(statusText(status))}</span>
+          <strong>${escapeHtml(phaseLabel(status))}</strong>
+          <small>${edicao?.atualizado_em ? `Atualizado ${escapeHtml(dateDistance(edicao.atualizado_em))}` : "Sem edição ativa"}</small>
+          <button class="admin-button secondary" type="button" data-refresh-dashboard style="margin-top:.5rem">Atualizar dados</button>
+        </div>
+      </section>
+      <div class="awards-grid awards-dashboard-metrics">
+        ${[
+          ["Edições", resumo.edicoes, "Total visível"],
+          ["Categorias", resumo.categorias, edicao ? `Edição ${edicao.ano}` : ""],
+          ["Indicados", resumo.indicados, "Não arquivados"],
+          ["Indicados ativos", resumo.indicadosAtivos],
+          ["Indicações pendentes", resumo.indicacoesPendentes],
+          ["Views 7 dias", audiencia?.views ?? "—", audiencia ? `${audiencia.uniqueSessions || 0} sessões` : ""],
+          ["Inícios de voto", audiencia?.voteStart ?? "—"],
+          ["Conclusão de voto", audiencia ? `${audiencia.completionRate}%` : "—"]
+        ].map(([label, value, hint]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</article>`).join("")}
+      </div>
       <div class="awards-dashboard-layout">
         <article class="awards-card awards-dashboard-main">
           <div class="awards-panel-head">
-            <div class="awards-hero-title">
-              <h3>${edicao ? escapeHtml(edicao.nome) : "Edição em destaque"}</h3>
-              ${edicao?.atualizado_em ? `<p>Atualizado ${escapeHtml(dateDistance(edicao.atualizado_em))}</p>` : ""}
-            </div>
+            <div><h3>Edição em destaque</h3><p>Resumo da configuração principal da edição em andamento ou mais recente.</p></div>
             <div class="awards-actions">
-              <button type="button" data-dashboard-tab="editions">Ver edições</button>
-              <button type="button" data-dashboard-tab="settings">Configurações</button>
+              <button type="button" data-dashboard-tab="editions">Editar edição</button>
+              <button type="button" data-dashboard-tab="settings">Checklist</button>
             </div>
           </div>
           ${edicao ? `
             <div class="awards-name">
-              ${edicao.imagem_capa_url ? `<img class="awards-thumb" src="${escapeHtml(edicao.imagem_capa_url)}" alt="">` : ""}
-              <span>Edição ${escapeHtml(String(edicao.ano))}</span>
-              <span class="status-pill ${escapeHtml(status)}">${escapeHtml(phaseLabel(status))}</span>
+              ${edicao.imagem_capa_url ? `<img class="awards-thumb" src="${escapeHtml(edicao.imagem_capa_url)}" alt="">` : '<span class="awards-thumb"></span>'}
+              <div>
+                <strong>${escapeHtml(edicao.nome)}</strong>
+                <small>${escapeHtml(String(edicao.ano))} · <span class="awards-status ${escapeHtml(edicao.status)}">${escapeHtml(statusText(edicao.status))}</span></small>
+              </div>
             </div>
-            <div class="awards-phase-track" role="progressbar" aria-label="Progresso da edição" aria-valuenow="${progress}" aria-valuetext="${escapeHtml(phaseLabel(status))}"><span style="width:${progress}%"></span></div>
             <div class="awards-kv awards-dashboard-kv" style="margin-top:1rem">
               <div><span>Indicações</span><strong>${fmtDate(edicao.indicacoes_inicio)} — ${fmtDate(edicao.indicacoes_fim)}</strong></div>
               <div><span>Votação</span><strong>${fmtDate(edicao.votacao_inicio)} — ${fmtDate(edicao.votacao_fim)}</strong></div>
@@ -477,20 +490,8 @@ async function loadDashboardV2() {
         </article>
         <article class="awards-card awards-dashboard-side">
           <h3>Próximas ações</h3>
-          <div class="awards-dashboard-tasks">${tasks.map(dashboardTask).join("") || "<p>Nenhuma pendência nesta edição.</p>"}</div>
+          <div class="awards-dashboard-tasks">${tasks.map(dashboardTask).join("")}</div>
         </article>
-      </div>
-      <div class="awards-grid awards-dashboard-metrics">
-        ${[
-          ["Edições", resumo.edicoes, "Total visível"],
-          ["Categorias", resumo.categorias, edicao ? `Edição ${edicao.ano}` : ""],
-          ["Indicados", resumo.indicados, "Não arquivados"],
-          ["Indicados ativos", resumo.indicadosAtivos],
-          ["Indicações pendentes", resumo.indicacoesPendentes],
-          ["Visualizações em 7 dias", audiencia?.views ?? "—", audiencia ? `${audiencia.uniqueSessions || 0} sessões` : ""],
-          ["Votos iniciados", audiencia?.voteStart ?? "—"],
-          ["Conclusão da votação", audiencia ? `${audiencia.completionRate}%` : "—"]
-        ].map(([label, value, hint]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong>${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</article>`).join("")}
       </div>
       <div class="awards-dashboard-layout compact">
         <article class="awards-card">
@@ -515,7 +516,7 @@ async function loadDashboardV2() {
           </div>
         </article>
         <article class="awards-card">
-          <h3>Audiência em 7 dias</h3>
+          <h3>Audiência rápida</h3>
           <div class="awards-dashboard-audience">
             ${audiencia ? `
               <div><span>Eventos</span><strong>${audiencia.total}</strong></div>
@@ -557,7 +558,7 @@ function editionRow(item) {
   const historical = isHistoricalEdition(item);
   return `<tr>
     <td><div class="awards-name">${item.imagem_capa_url ? `<img class="awards-thumb" src="${escapeHtml(item.imagem_capa_url)}" alt="">` : '<span class="awards-thumb"></span>'}<div><strong>${escapeHtml(item.nome)}</strong><small>${escapeHtml(item.slug)} · ${item.ano}</small></div></div></td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status.replaceAll("_", " "))}</span></td>
     <td>App: ${fmtDate(item.votacao_inicio)}<br>Site: ${fmtDate(item.votacao_inicio_site)}<br><small>Fim: ${fmtDate(item.votacao_fim)}</small></td>
     <td>Site + app ${item.peso_site}%<br><small>Instagram ${item.peso_instagram}%</small></td>
     <td><div class="awards-actions"><button data-edit-edition="${item.id}">${historical ? "Ver / arquivar" : "Editar"}</button><button class="secondary" data-clone-edition="${item.id}">Nova a partir desta</button>${historical ? '<small>Histórico preservado</small>' : `<button class="danger" data-delete-edition="${item.id}">Excluir</button>`}</div></td>
@@ -610,7 +611,7 @@ function categoryRow(item) {
   const historical = isHistoricalEdition(item.edicao_id);
   return `<tr data-search="${escapeHtml(`${item.nome} ${item.slug}`.toLowerCase())}" data-status="${escapeHtml(item.status)}">
     <td><div class="awards-name">${item.imagem_url ? `<img class="awards-thumb" src="${escapeHtml(item.imagem_url)}" alt="">` : '<span class="awards-thumb"></span>'}<div><strong>${escapeHtml(item.nome)}</strong><small>${escapeHtml(item.slug)}</small></div></div></td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
     <td>${Number(item.ordem || 0)}</td>
     <td><small>${item.permite_multiplos_votos ? `${item.max_escolhas} escolhas` : "1 voto"} · ${item.permite_indicacao_publica ? "indicação pública" : "sem indicação pública"}</small></td>
     <td><div class="awards-actions">${historical ? '<small>Histórico preservado</small>' : `<button data-edit-category="${item.id}">Editar</button><button class="danger" data-delete-category="${item.id}">Excluir</button>`}</div></td>
@@ -658,7 +659,7 @@ function indicationRow(item) {
     <td><strong>${escapeHtml(item.nome_indicado)}</strong><br><small>${escapeHtml((item.justificativa || "Sem justificativa").slice(0, 180))}</small>${item.contato_indicado ? `<br><small>Contato indicado: ${escapeHtml(item.contato_indicado)}</small>` : ""}</td>
     <td>${escapeHtml(item.melhores_categorias?.nome || "Categoria")}</td>
     <td>${escapeHtml(item.nome_responsavel || "Não informado")}<br><small>${escapeHtml(item.contato_responsavel || "Sem contato")} · ${fmtDate(item.criado_em)}</small></td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>${item.melhores_indicados?.nome ? `<br><small>Gerou: ${escapeHtml(item.melhores_indicados.nome)}</small>` : ""}</td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>${item.melhores_indicados?.nome ? `<br><small>Gerou: ${escapeHtml(item.melhores_indicados.nome)}</small>` : ""}</td>
     <td><div class="awards-actions">${historical ? '<small>Histórico preservado</small>' : `
       <button data-convert-indication="${item.id}">Converter</button>
       <button data-approve-indication="${item.id}">Aprovar</button>
@@ -750,7 +751,7 @@ function nomineeRow(item) {
   const historical = isHistoricalEdition(item.edicao_id);
   return `<tr data-search="${escapeHtml(`${item.nome} ${item.slug} ${item.melhores_categorias?.nome || ""}`.toLowerCase())}" data-status="${escapeHtml(item.status)}">
     <td><div class="awards-name">${item.imagem_url ? `<img class="awards-thumb" src="${escapeHtml(item.imagem_url)}" alt="">` : '<span class="awards-thumb"></span>'}<div><strong>${escapeHtml(item.nome)}</strong><small>${escapeHtml(item.slug)} ${item.aprovado ? "· aprovado" : ""}</small></div></div></td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
     <td>${escapeHtml(item.melhores_categorias?.nome || "Sem categoria")}</td>
     <td>${item.guia_comercial?.nome ? escapeHtml(item.guia_comercial.nome) : "—"}</td>
     <td><div class="awards-actions">${historical ? '<small>Histórico preservado</small>' : `<button data-edit-nominee="${item.id}">Editar</button><button class="danger" data-delete-nominee="${item.id}">Excluir</button>`}</div></td>
@@ -812,7 +813,7 @@ function voteRow(item) {
     <td><strong>${escapeHtml(item.id.slice(0, 8))}</strong><br><small>${escapeHtml(item.origem || "site")}</small></td>
     <td>${escapeHtml(item.melhores_categorias?.nome || "Categoria")}</td>
     <td>${escapeHtml(item.melhores_indicados?.nome || "Indicado")}</td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>${item.motivo_bloqueio ? `<br><small>${escapeHtml(item.motivo_bloqueio)}</small>` : ""}</td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span>${item.motivo_bloqueio ? `<br><small>${escapeHtml(item.motivo_bloqueio)}</small>` : ""}</td>
     <td>${fmtDate(item.criado_em)}</td>
   </tr>`;
 }
@@ -960,7 +961,7 @@ function apurationGroup(_categoriaId, rows) {
           <td>${Number(row.votos_site || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_site || 0).toFixed(2)}%${hasChannelSplit ? ` · Site ${Number(row.votos_web || 0).toLocaleString("pt-BR")} / App ${Number(row.votos_app || 0).toLocaleString("pt-BR")}` : ""})</small></td>
           <td>${Number(row.votos_instagram || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_instagram || 0).toFixed(2)}%)</small></td>
           <td><strong>${Number(row.pontuacao_final || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</strong></td>
-          <td>${!hasVotes ? "Sem votos" : row.empate ? '<span class="status-pill planejamento">empate</span>' : Number(row.colocacao) === 1 ? '<span class="status-pill ativo">vencedor prévio</span>' : ""}</td>
+          <td>${!hasVotes ? "Sem votos" : row.empate ? '<span class="awards-status planejamento">empate</span>' : Number(row.colocacao) === 1 ? '<span class="awards-status ativo">vencedor prévio</span>' : ""}</td>
         </tr>`).join("")}</tbody>
       </table>
     </div>
@@ -1188,7 +1189,7 @@ function resultGroup(rows) {
           <td>${escapeHtml(row.melhores_indicados?.nome || "Indicado")}</td>
           <td>${Number(row.votos_site || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_site || 0).toFixed(2)}%)</small></td>
           <td>${Number(row.votos_instagram || 0).toLocaleString("pt-BR")} <small>(${Number(row.percentual_instagram || 0).toFixed(2)}%)</small></td>
-          <td><span class="status-pill ${row.vencedor ? "ativo" : ""}">${escapeHtml(row.selo || "indicado")}</span></td>
+          <td><span class="awards-status ${row.vencedor ? "ativo" : ""}">${escapeHtml(row.selo || "indicado")}</span></td>
           <td><strong>${Number(row.pontuacao_final || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</strong></td>
           <td>${fmtDate(row.publicado_em)}</td>
         </tr>`).join("")}</tbody>
@@ -1314,9 +1315,9 @@ function appWinnerRow(item) {
   return `<tr data-search="${escapeHtml(`${item.categoria_nome} ${item.nome_exibido} ${item.guia_comercial?.nome || ""}`.toLowerCase())}">
     <td><strong>${escapeHtml(item.categoria_nome)}</strong><br><small>${escapeHtml(item.selo || "Vencedor")}</small></td>
     <td><div class="awards-name">${item.imagem_url ? `<img class="awards-thumb" src="${escapeHtml(item.imagem_url)}" alt="">` : '<span class="awards-thumb"></span>'}<div><strong>${escapeHtml(item.nome_exibido)}</strong><small>${escapeHtml(item.descricao_curta || "Sem descrição curta")}</small></div></div></td>
-    <td>${item.guia_comercial_id ? `<span class="status-pill ativo">vinculado</span><br><small>${escapeHtml(item.guia_comercial?.nome || item.guia_comercial_id)}</small>` : '<span class="status-pill planejamento">avulso</span>'}</td>
-    <td><span class="status-pill ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
-    <td>${alerts.length ? alerts.map(alert => `<span class="status-pill planejamento">${escapeHtml(alert)}</span>`).join(" ") : '<small>Sem alertas</small>'}</td>
+    <td>${item.guia_comercial_id ? `<span class="awards-status ativo">vinculado</span><br><small>${escapeHtml(item.guia_comercial?.nome || item.guia_comercial_id)}</small>` : '<span class="awards-status planejamento">avulso</span>'}</td>
+    <td><span class="awards-status ${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td>
+    <td>${alerts.length ? alerts.map(alert => `<span class="awards-status planejamento">${escapeHtml(alert)}</span>`).join(" ") : '<small>Sem alertas</small>'}</td>
     <td><div class="awards-actions"><button data-edit-app-winner="${item.id}">Editar</button><button class="danger" data-archive-app-winner="${item.id}">Arquivar</button></div></td>
   </tr>`;
 }
@@ -1327,7 +1328,7 @@ function appImportPreviewRow(item) {
   return `<tr>
     <td>${escapeHtml(item.melhores_categorias?.nome || "Categoria")}</td>
     <td><strong>${escapeHtml(nominee.nome || "Vencedor")}</strong><br><small>${escapeHtml(nominee.descricao_curta || "")}</small></td>
-    <td>${guide?.id ? `<span class="status-pill ativo">detectado</span><br><small>${escapeHtml(guide.nome || "")}</small>` : '<span class="status-pill planejamento">sem correspondência</span>'}</td>
+    <td>${guide?.id ? `<span class="awards-status ativo">detectado</span><br><small>${escapeHtml(guide.nome || "")}</small>` : '<span class="awards-status planejamento">sem correspondência</span>'}</td>
     <td>${nominee.imagem_url || guide?.imagem_url ? "com imagem" : "sem imagem"}</td>
   </tr>`;
 }
@@ -1397,7 +1398,7 @@ function showForm(title, html, onSubmit, { submitLabel = "Salvar" } = {}) {
   clearViewHandlers();
   if (state.tab !== "form") state.returnTab = state.tab || "dashboard";
   setActiveTab("form", { persist: false });
-  $("#form-view").innerHTML = `<article class="awards-card awards-form-card"><div class="awards-panel-head"><div><h3>${escapeHtml(title)}</h3><p>Confira os campos obrigatórios antes de salvar.</p></div></div><form class="awards-form" id="awards-form">${html}<div class="awards-form-actions"><button type="button" class="admin-button secondary" data-cancel-form>Cancelar</button><button class="admin-button" type="submit">${escapeHtml(submitLabel)}</button></div></form></article>`;
+  $("#form-view").innerHTML = `<article class="awards-card awards-form-card"><div class="awards-panel-head"><div><h3>${escapeHtml(title)}</h3><p>Preencha com atenção. Slugs, pesos e períodos têm validação no banco.</p></div></div><form class="awards-form" id="awards-form">${html}<div class="awards-form-actions"><button type="button" class="admin-button secondary" data-cancel-form>Cancelar</button><button class="admin-button" type="submit">${escapeHtml(submitLabel)}</button></div></form></article>`;
   const form = $("#awards-form");
   addViewListener(form, "submit", async event => {
     const submitter = event.submitter || form?.querySelector?.("button[type=submit]");
@@ -1960,6 +1961,11 @@ async function init(context = {}) {
   if (!access || !isMounted(initRun)) return;
   moduleContext.access = access;
   moduleContext.setTitle?.("Melhores de Urânia", "Gerencie edições anuais, categorias e indicados da premiação oficial do portal.");
+  if (temPermissao(access.admin, "melhores", "criar")) {
+    moduleContext.setPrimaryAction?.("Nova edição", () => editionForm());
+  } else {
+    moduleContext.setPrimaryAction?.(null);
+  }
   document.title = "Melhores de Urânia | Eu Amo Urânia CMS";
   const adminUser = document.querySelector("#admin-user");
   if (adminUser) adminUser.textContent = access.admin.nome || access.user.email;
@@ -2032,6 +2038,7 @@ async function init(context = {}) {
         state.indicados = [];
         return loadNominees();
       }
+      if (button.hasAttribute("data-refresh-dashboard")) { invalidateAdminData(); return loadDashboardV2(); }
       if (button.hasAttribute("data-refresh-categories")) { invalidateAdminData(); return loadCategories(); }
       if (button.hasAttribute("data-refresh-indications")) { invalidateAdminData(); return loadIndications(); }
       if (button.hasAttribute("data-export-indications")) {

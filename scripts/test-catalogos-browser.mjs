@@ -47,11 +47,7 @@ await page.evaluate(async()=>{
  const request=async payload=>(await fetch('/__db',{method:'POST',body:JSON.stringify(payload)})).json();
  window.__db={rpc:(rpc,args)=>request({rpc,args}),from:table=>{let f=0,t=499;const q={select:()=>q,order:()=>q,eq:()=>q,limit:()=>q,range:(from,to)=>{f=from;t=to;return q;},then:(a,b)=>request({table,from:f,to:t}).then(a,b)};return q;}};
  window.__catalog=await import('/admin/catalogos.js');
- window.__context={db:window.__db,access:{admin:{ativo:true,funcao:'administrador'}},toast:message=>window.__lastToast=message,setPrimaryAction:(label,handler)=>{
-   const slot=document.querySelector('#page-primary-action');
-   slot.replaceChildren();
-   if(label){const button=document.createElement('button');button.textContent=label;button.onclick=handler;slot.append(button);}
- }};
+ window.__context={db:window.__db,access:{admin:{ativo:true,funcao:'administrador'}},toast:message=>window.__lastToast=message,setPrimaryAction:()=>{}};
  await window.__catalog.mount(document.querySelector('#app-content'),window.__context);
 });
 const act=name=>page.locator(`[data-catalog-action="${name}"]`).first();
@@ -74,7 +70,7 @@ try{
  await page.locator('[data-path$="images.0.alt"]').fill('Pizza de teste');
  await page.screenshot({path:'outputs/catalogos-editor-desktop.png',fullPage:true});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'desktop overflow');
- await act('back').click();await page.getByRole('button',{name:'Criar catálogo'}).click();
+ await act('back').click();await act('new').click();
  await page.locator('[data-company]').selectOption('00000000-0000-0000-0000-000000000002');
  await page.locator('[data-path="catalog.name"]').fill('Produtos manuais');
  await act('add-category').click();await page.locator('[data-path="catalog.categories.0.name"]').fill('Presentes');

@@ -171,19 +171,26 @@ function ensureModuleStyles() {
 function renderShell(container) {
   container.classList.add("ads-main");
   container.innerHTML = `<div class="ads-content">
-    <div class="admin-tabs ads-tabs" role="group" aria-label="Seções de publicidade">
-      <button class="ads-tab active" data-tab="dashboard">Visão geral</button>
+    <div class="ads-heading">
+      <div><h2>Central de campanhas</h2><p>Gerencie anúncios, períodos, posições e resultados em um só lugar.</p></div>
+    </div>
+    <div class="admin-tabs ads-tabs" role="tablist">
+      <button class="ads-tab active" data-tab="dashboard">Painel de métricas</button>
       <button class="ads-tab" data-tab="campaigns">Campanhas</button>
       <button class="ads-tab" data-tab="positions">Posições</button>
       <button class="ads-tab" data-tab="form" hidden>Editar campanha</button>
     </div>
-    <section id="dashboard-view"><div class="admin-metrics ads-grid" id="metrics"><div class="metric-card"><span>Carregando</span><div class="skeleton"></div></div></div><div class="ads-dashboard-layout"><article class="admin-card"><h3>Desempenho nos últimos 14 dias</h3><div id="performance-chart" class="chart" aria-label="Gráfico de impressões e cliques"></div><div class="ads-chart-key"><span>Impressões</span><span>Cliques</span></div></article><article class="admin-card"><h3>Resumo das campanhas</h3><div id="campaign-summary"></div></article></div></section>
-    <section id="campaigns-view" class="hidden"><article class="admin-card"><div class="ads-toolbar"><label>Buscar<input id="campaign-search" type="search" placeholder="Pesquisar campanha ou empresa"></label><label>Status<select id="status-filter"><option value="">Todos os status</option><option value="rascunho">Rascunho</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option></select></label><label>Tipo<select id="type-filter"><option value="">Todos os tipos</option><option value="banner">Banner</option><option value="popup">Pop-up</option><option value="video">Vídeo</option></select></label><button class="admin-button secondary" id="clear-filters">Limpar</button></div><div class="ads-table-wrap"><table class="admin-table ads-table"><thead><tr><th data-sort="nome">Campanha</th><th>Tipo</th><th>Status</th><th>Período</th><th>Impressões</th><th>Cliques</th><th>CTR</th><th>Ações</th></tr></thead><tbody id="campaign-table"><tr><td colspan="8"><div class="skeleton"></div><div class="skeleton"></div></td></tr></tbody></table></div><div class="ads-pagination"><span id="pagination-info"></span><div class="ads-pagination-buttons"><button id="prev-page">Anterior</button><button id="next-page">Próxima</button></div></div></article></section>
+    <section id="dashboard-view"><div class="admin-metrics ads-grid" id="metrics"><div class="metric-card"><span>Carregando</span><div class="skeleton"></div></div></div><div class="ads-dashboard-layout"><article class="admin-card"><h3>Desempenho nos últimos 30 dias</h3><div id="performance-chart" class="chart" aria-label="Gráfico de impressões e cliques"></div></article><article class="admin-card"><h3>Resumo das campanhas</h3><div id="campaign-summary"></div></article></div></section>
+    <section id="campaigns-view" class="hidden"><article class="admin-card"><div class="ads-toolbar"><input id="campaign-search" type="search" placeholder="Pesquisar campanha ou empresa" aria-label="Pesquisar"><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="rascunho">Rascunho</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option></select><select id="type-filter" aria-label="Filtrar por tipo"><option value="">Todos os tipos</option><option value="banner">Banner</option><option value="popup">Pop-up</option><option value="video">Vídeo</option></select><button class="admin-button secondary" id="clear-filters">Limpar</button></div><div class="ads-table-wrap"><table class="admin-table ads-table"><thead><tr><th data-sort="nome">Campanha</th><th>Tipo</th><th>Status</th><th>Período</th><th>Impressões</th><th>Cliques</th><th>CTR</th><th>Ações</th></tr></thead><tbody id="campaign-table"><tr><td colspan="8"><div class="skeleton"></div><div class="skeleton"></div></td></tr></tbody></table></div><div class="ads-pagination"><span id="pagination-info"></span><div class="ads-pagination-buttons"><button id="prev-page">Anterior</button><button id="next-page">Próxima</button></div></div></article></section>
     <section id="form-view" class="ads-form"><form id="campaign-form"><input type="hidden" name="id"><article class="admin-card"><h3>Informações da campanha</h3><div class="ads-form-grid"><div class="ads-field"><label for="nome">Nome da campanha *</label><input id="nome" name="nome" required maxlength="120"></div><div class="ads-field"><label for="empresa_anunciante">Empresa anunciante *</label><input id="empresa_anunciante" name="empresa_anunciante" required maxlength="120"></div><div class="ads-field"><label for="tipo">Tipo do anúncio *</label><select id="tipo" name="tipo" required><option value="banner">Banner</option><option value="popup">Pop-up</option><option value="video">Vídeo</option></select></div><div class="ads-field"><label for="status">Status</label><select id="status" name="status"><option value="rascunho">Rascunho</option><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option></select></div><div class="ads-field"><label for="logo_empresa_url">Logo da empresa</label><div class="upload-row"><input id="logo_empresa_url" name="logo_empresa_url" type="text" inputmode="url" placeholder="URL da logo ou assets/logo.jpg"><input id="logo-upload" type="file" accept="image/*" title="Enviar logo"></div><small class="upload-state" id="logo-state"></small></div><div class="ads-field"><label for="imagem_url">Imagem do anúncio</label><div class="upload-row"><input id="imagem_url" name="imagem_url" type="text" inputmode="url" placeholder="URL da imagem ou assets/imagem.jpg"><input id="image-upload" type="file" accept="image/*" title="Enviar imagem"></div><small class="upload-state" id="image-state"></small></div><div class="ads-field"><label for="video_url">Vídeo</label><div class="upload-row"><input id="video_url" name="video_url" type="text" inputmode="url" placeholder="YouTube ou URL do vídeo"><input id="video-upload" type="file" accept="video/mp4,video/webm" title="Enviar vídeo"></div><small class="upload-state" id="video-state"></small></div><div class="ads-field"><label for="link_destino">Link de destino</label><input id="link_destino" name="link_destino" type="text" inputmode="url" placeholder="https://..."></div><div class="ads-field"><label for="texto_botao">Texto do botão</label><input id="texto_botao" name="texto_botao" maxlength="40" placeholder="Saiba mais"></div><div class="ads-field"><label for="prioridade">Prioridade</label><input id="prioridade" name="prioridade" type="number" value="0" min="0" max="9999"><small>Campanhas com número maior aparecem primeiro.</small></div><label class="ads-checkbox"><input name="abrir_nova_aba" type="checkbox" checked> Abrir link em nova aba</label></div></article><article class="admin-card"><h3>Período e exibição</h3><div class="ads-form-grid"><div class="ads-field"><label for="data_inicio">Data de início</label><input id="data_inicio" name="data_inicio" type="datetime-local"></div><div class="ads-field"><label for="data_fim">Data de término</label><input id="data_fim" name="data_fim" type="datetime-local"></div><fieldset class="ads-group full"><legend>Locais de exibição</legend><div class="ads-positions" id="positions"></div></fieldset></div></article><article class="admin-card popup-options" id="popup-options"><h3>Comportamento do pop-up</h3><div class="ads-form-grid"><label class="ads-checkbox"><input name="popup_uma_vez" type="checkbox" checked> Mostrar somente uma vez por visitante</label><label class="ads-checkbox"><input name="popup_botao_fechar" type="checkbox" checked> Exibir botão para fechar</label><div class="ads-field"><label for="popup_reexibir">Mostrar novamente</label><select id="popup_reexibir" name="popup_reexibir"><option value="24h">Após 24 horas</option><option value="7d">Após 7 dias</option><option value="sempre">Sempre</option></select></div><div class="ads-field"><label for="popup_atraso_seg">Tempo para aparecer (segundos)</label><input id="popup_atraso_seg" name="popup_atraso_seg" type="number" value="3" min="0" max="300"></div></div></article><div class="form-actions"><button type="button" class="admin-button secondary" id="cancel-form">Cancelar</button><button type="submit" class="admin-button" id="save-campaign">Salvar campanha</button></div></form></section>
   </div>`;
 }
 
 function enhanceCommercialArea() {
+  const heading = $(".ads-heading");
+  if (heading && !$("#add-subscriber")) {
+    heading.insertAdjacentHTML("beforeend", '<button class="admin-button secondary" id="add-subscriber">+ Assinante</button>');
+  }
   const tabs = $(".ads-tabs");
   if (tabs && !tabs.querySelector('[data-tab="subscriptions"]')) {
     tabs.querySelector('[data-tab="form"]')?.insertAdjacentHTML("beforebegin", '<button class="ads-tab" data-tab="subscriptions">Assinantes</button><button class="ads-tab" data-tab="requests">Solicitações</button><button class="ads-tab" data-tab="subscription-form" hidden>Editar assinante</button>');
@@ -194,7 +201,8 @@ function enhanceCommercialArea() {
       <section id="subscriptions-view" class="hidden">
         <article class="admin-card">
           <div class="commercial-section-head">
-            <div><h3>Assinaturas comerciais</h3><p>Planos mensais, próximas cobranças e entregas do mês.</p></div>
+            <div><h3>Assinantes ativos</h3><p>Planos mensais, próximas cobranças e entregas do mês.</p></div>
+            <button class="admin-button" id="add-subscriber-inline">Adicionar assinante</button>
           </div>
           <div id="subscriptions-list" class="subscription-list"><div class="skeleton"></div></div>
         </article>
@@ -202,7 +210,7 @@ function enhanceCommercialArea() {
       <section id="requests-view" class="hidden">
         <article class="admin-card">
           <div class="commercial-section-head">
-            <div><h3>Solicitações de anúncio</h3><p>Ao aprovar uma solicitação, você cria uma assinatura permanente.</p></div>
+            <div><h3>Solicitações de /divulgue</h3><p>Aprove uma solicitação para transformá-la em assinatura permanente.</p></div>
           </div>
           <div id="requests-list" class="request-list"><div class="skeleton"></div></div>
         </article>
@@ -356,19 +364,7 @@ function switchView(name) {
   ["dashboard","campaigns","positions","subscriptions","requests"].forEach(v=>$("#"+v+"-view")?.classList.toggle("hidden",v!==name));
   $("#form-view").classList.toggle("open",name==="form");
   $("#subscription-form-view")?.classList.toggle("open",name==="subscription-form");
-  const current = name === "form" ? "campaigns" : name === "subscription-form" ? "subscriptions" : name;
-  $$(".ads-tab").forEach(tab => {
-    const selected = tab.dataset.tab === current;
-    tab.classList.toggle("active", selected);
-    tab.setAttribute("aria-pressed", String(selected));
-  });
-  if (name === "subscriptions" && (can("criar") || can("editar"))) {
-    moduleContext.setPrimaryAction?.("Novo assinante", () => openSubscriptionForm());
-  } else if (["dashboard", "campaigns", "positions"].includes(name) && can("criar")) {
-    moduleContext.setPrimaryAction?.("Nova campanha", () => openForm());
-  } else {
-    moduleContext.setPrimaryAction?.(null);
-  }
+  $$(".ads-tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===name));
   if (["dashboard","campaigns","positions","subscriptions","requests"].includes(name)) lastList.tab = name;
   if(name==="dashboard" || name==="positions") return loadDashboard();
   if(name==="campaigns") return loadCampaigns();
@@ -389,9 +385,9 @@ async function loadDashboard() {
     const impressions=summary.reduce((a,x)=>a+Number(x.impressoes||0),0);
     const clicks=summary.reduce((a,x)=>a+Number(x.cliques||0),0);
     const ctr=impressions ?clicks*100/impressions : 0;
-    const commercialCards=[["Assinantes ativos",commercialSummary?.assinantes_ativos??0],["Receita mensal recorrente",fmtCurrency(commercialSummary?.mrr||0)],["Novas solicitações",requests.length],["Pagamentos pendentes",commercialSummary?.pagamentos_pendentes??0],["Campanhas ativas",active],["CTR geral",ctr.toLocaleString("pt-BR",{maximumFractionDigits:2})+"%"]];
+    const commercialCards=[["Assinantes ativos",commercialSummary?.assinantes_ativos??0],["MRR",fmtCurrency(commercialSummary?.mrr||0)],["Novas solicitações",requests.length],["Pagamentos pendentes",commercialSummary?.pagamentos_pendentes??0],["Campanhas ativas",active],["CTR geral",ctr.toFixed(2)+"%"]];
     $("#metrics").innerHTML=commercialCards.map(([label,value])=>`<div class="metric-card"><span>${label}</span><strong>${value}</strong></div>`).join("");
-    $("#campaign-summary").innerHTML=summary.length ?`<p><strong>${summary.length}</strong> campanhas cadastradas</p><p><strong>${active}</strong> entregando anúncios agora</p><p><strong>${scheduled}</strong> programadas para começar</p>` : '<div class="empty-state">Nenhuma campanha cadastrada.</div>';
+    $("#campaign-summary").innerHTML=summary.length ?`<p><strong>${summary.length}</strong> campanhas cadastradas</p><p><strong>${active}</strong> entregando anúncios agora</p><p><strong>${scheduled}</strong> programadas para começar</p>` : '<div class="empty-state"><strong>Nenhuma campanha ainda</strong>Crie a primeira campanha para começar.</div>';
     renderChart(daily);
     renderInventory(inventory.itens);
   } catch(error) { if (!mounted || requestRun !== runId) return; $("#metrics").innerHTML=`<div class="admin-card" style="grid-column:1/-1">${escapeHtml(errorMessage(error))}</div>`; $("#performance-chart").innerHTML=""; }
@@ -401,10 +397,6 @@ function renderChart(rows) {
   const grouped={}; rows.forEach(r=>{ grouped[r.dia]??={impressions:0,clicks:0}; grouped[r.dia].impressions+=Number(r.impressoes); grouped[r.dia].clicks+=Number(r.cliques); });
   const days=Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-13+i);return d.toISOString().slice(0,10)});
   const max=Math.max(1,...days.map(d=>grouped[d]?.impressions||0));
-  if (!days.some(day => grouped[day]?.impressions || grouped[day]?.clicks)) {
-    $("#performance-chart").innerHTML = '<p class="chart-empty">Nenhuma impressão ou clique registrado no período.</p>';
-    return;
-  }
   $("#performance-chart").innerHTML=days.map((day,i)=>{const x=grouped[day]||{impressions:0,clicks:0};return `<div class="chart-day" title="${fmtNumber(x.impressions)} impressões · ${fmtNumber(x.clicks)} cliques"><i class="chart-bar" style="height:${Math.max(2,x.impressions/max*100)}%"></i><i class="chart-bar clicks" style="height:${Math.max(2,x.clicks/max*100)}%"></i>${i%2===0?`<span class="chart-label">${day.slice(8)}</span>`:""}</div>`}).join("");
 }
 
@@ -419,7 +411,7 @@ async function loadCampaigns() {
     $("#campaign-table").innerHTML=result.itens.length ?result.itens.map(c=>{const m=state.summaries.get(c.id)||{};const situation=m.situacao||c.status;return `<tr><td><div class="campaign-name">${c.imagem_url?`<img class="campaign-thumb" src="${escapeHtml(c.imagem_url)}" alt="" loading="lazy">`:'<span class="campaign-thumb"></span>'}<div><strong>${escapeHtml(c.nome)}</strong><small>${escapeHtml(c.empresa_anunciante)}</small></div></div></td><td>${escapeHtml(c.tipo)}</td><td><span class="status-pill ${situation}">${escapeHtml(situation)}</span></td><td>${fmtDate(c.data_inicio)} - ${fmtDate(c.data_fim)}</td><td>${fmtNumber(m.impressoes)}</td><td>${fmtNumber(m.cliques)}</td><td>${Number(m.ctr||0).toFixed(2)}%</td><td><div class="ads-actions"><button class="icon-button" data-edit="${c.id}" title="Editar">Editar</button><button class="icon-button danger" data-delete="${c.id}" data-name="${escapeHtml(c.nome)}" title="Excluir">Excluir</button></div></td></tr>`}).join("") : '<tr><td colspan="8"><div class="empty-state"><strong>Nenhuma campanha encontrada</strong>Ajuste os filtros ou crie uma nova campanha.</div></td></tr>';
     result.itens.forEach((campaign,index)=>{const cell=$("#campaign-table")?.rows[index]?.cells[1];if(cell){const selected=formatName(campaign);cell.innerHTML=`<span class="campaign-type">${escapeHtml(campaign.tipo)}</span><small class="campaign-format">${escapeHtml(selected)}</small>`}});
     const from=state.total?(state.page-1)*state.perPage+1:0, to=Math.min(state.page*state.perPage,state.total);
-    $("#pagination-info").textContent=`Mostrando ${from} a ${to} de ${state.total}`;
+    $("#pagination-info").textContent=`Mostrando ${from}?${to} de ${state.total}`;
     $("#prev-page").disabled=state.page<=1; $("#next-page").disabled=to>=state.total;
     applyPermissions();
   } catch(error) { if (!mounted || requestRun !== runId) return; $("#campaign-table").innerHTML=`<tr><td colspan="8"><div class="empty-state"><strong>Publicidade indisponível</strong>${escapeHtml(errorMessage(error))}</div></td></tr>`; }
@@ -612,6 +604,8 @@ function bindEvents() {
   addListener($("#logout"),"click",sair);
   addListener($("#mobile-menu"),"click",()=>document.getElementById("sidebar")?.classList.toggle("open"));
   $$(".ads-tab").forEach(t=>addListener(t,"click",()=>switchView(t.dataset.tab)));
+  addListener($("#add-subscriber"),"click",()=>openSubscriptionForm());
+  addListener($("#add-subscriber-inline"),"click",()=>openSubscriptionForm());
   addListener($("#cancel-subscription-form"),"click",()=>switchView("subscriptions"));
   addListener($("#subscription-form"),"submit",handleSubscriptionSave);
   addListener($("#sub_plano"),"change",event=>{$("#sub_valor_mensal").value=planoComercial(event.target.value).valor});
@@ -650,6 +644,10 @@ function applyPermissions() {
   const canCreate = can("criar");
   const canEdit = can("editar");
   const canDelete = can("excluir");
+  const addSubscriber = $("#add-subscriber");
+  const addSubscriberInline = $("#add-subscriber-inline");
+  if (addSubscriber) addSubscriber.hidden = !canCreate && !canEdit;
+  if (addSubscriberInline) addSubscriberInline.hidden = !canCreate && !canEdit;
   $$("[data-edit]").forEach(button => { button.hidden = !canEdit; });
   $$("[data-delete]").forEach(button => { button.hidden = !canDelete; });
   $$("[data-approve-request],[data-sub-edit],[data-sub-payment],[data-sub-status],[data-delivery-plus],[data-delivery-minus]").forEach(button => { button.hidden = !canEdit; });
@@ -671,6 +669,7 @@ async function initModule(container, context = {}) {
   runId += 1;
   root = container || document;
   moduleContext.setTitle?.("Publicidade", "Campanhas, posições, mídia e métricas dos anúncios internos do portal.");
+  if (can("criar")) moduleContext.setPrimaryAction?.("Nova campanha", () => openForm());
   document.title = "Publicidade | Eu Amo Urânia";
   enhanceCommercialArea();
   enhanceCreativeForm();

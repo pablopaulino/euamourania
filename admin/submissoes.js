@@ -240,7 +240,7 @@ function render() {
               ${["pending", "under_review", "approved", "rejected"].map(status => `<option value="${status}" ${state.status === status ? "selected" : ""}>${statusLabels[status]}</option>`).join("")}
             </select>
           </label>
-          <button class="submissions-button" type="button" data-refresh>Atualizar fila</button>
+          <button class="submissions-button" type="button" data-refresh>Atualizar</button>
         </div>
         ${selected ? renderSelected(selected) : renderList(config)}
       </div>
@@ -249,9 +249,7 @@ function render() {
 
 function renderList(config) {
   if (!state.items.length) {
-    return `<div class="submissions-empty" role="status">${state.status === "pending"
-      ? `Nenhum envio pendente em ${escapeHtml(config.label)}.`
-      : "Nenhum envio com o status selecionado."}</div>`;
+    return `<div class="submissions-alert">Nenhuma submissão em ${escapeHtml(config.label.toLowerCase())} com status ${escapeHtml(statusLabels[state.status] || state.status)}.</div>`;
   }
   return `<div class="submissions-list">${state.items.map(item => {
     const title = item[config.titleKey] || "Sem título";

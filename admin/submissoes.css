@@ -166,13 +166,6 @@
   resize: vertical;
 }
 
-.submissions-empty {
-  padding: 1rem 0;
-  text-align: center;
-  border-top: 1px solid var(--admin-border);
-  color: var(--admin-text-muted);
-}
-
 .submissions-alert {
   padding: .85rem 1rem;
   border-radius: 18px;

@@ -49,18 +49,10 @@ function loading() {
   app.innerHTML = '<div class="admin-card"><div class="skeleton"></div><div class="skeleton"></div></div>';
 }
 
-function showList(view) {
-  const isSubscribers = view === "subscribers";
-  const canCreate = isSubscribers
-    ? ["super_admin", "administrador"].includes(moduleContext.access?.admin?.funcao)
-    : moduleContext.can?.("comunicacao", "criar");
-  if (canCreate) {
-    moduleContext.setPrimaryAction?.(isSubscribers ? "Novo assinante" : "Nova newsletter",
-      isSubscribers ? () => subscriberForm() : () => newsletterForm());
-  } else {
-    moduleContext.setPrimaryAction?.(null);
-  }
-  loading();
+function tabs(view) {
+  root.querySelectorAll(".ads-tab").forEach(button => {
+    button.classList.toggle("active", (button.dataset.communicationView || button.dataset.view) === view);
+  });
 }
 
 function addCleanup(target, event, handler, options) {
@@ -69,7 +61,7 @@ function addCleanup(target, event, handler, options) {
 }
 
 function ensureCommunicationStyles() {
-  ["publicidade.css", "comunicacao.css", "comunicacao-fixes.css"].forEach(href => {
+  ["publicidade.css", "comunicacao.css?v=20260717-newsletter-mensal", "comunicacao-fixes.css"].forEach(href => {
     if (document.querySelector(`link[data-communication-style][href="${href}"]`)) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -83,6 +75,12 @@ function ensureCommunicationStyles() {
 function renderShell(container) {
   container.classList.add("communication-module", "ads-content");
   container.innerHTML = `
+    <div class="ads-heading">
+      <div>
+        <h2>Central de Comunicação</h2>
+        <p>Assinantes, newsletters e resultados em um só lugar.</p>
+      </div>
+    </div>
     <div id="communication-app"><div class="skeleton"></div></div>
   `;
 }
@@ -119,20 +117,24 @@ function monthlyInfo(newsletter) {
 }
 
 async function dashboard() {
-  showList("dashboard");
+  tabs("dashboard");
+  loading();
   try {
     const [{ data: summary, error }, { data: last }, { data: monthly }] = await Promise.all([
       db.from("comunicacao_resumo").select("*").single(),
       db.from("newsletters").select("titulo,status,total_enviados,total_aberturas,total_cliques,enviado_em,criado_em,automatizacao_tipo,configuracao_futura").order("criado_em", { ascending: false }).limit(6),
       db.from("newsletters").select("*").eq("automatizacao_tipo", "resumo_mensal").order("criado_em", { ascending: false }).limit(1)
     ]);
-    if (error || !summary) throw new Error("Não foi possível carregar o resumo da comunicação. Atualize os dados para tentar novamente.");
+    if (error) throw error;
 
     const monthlyCard = monthlyInfo(monthly?.[0]);
     const cards = [
       ["Total de assinantes", summary.total_assinantes],
       ["Assinantes ativos", summary.assinantes_ativos],
       ["Campanhas enviadas", summary.campanhas_enviadas],
+      ["Aberturas", summary.aberturas],
+      ["Cliques", summary.cliques],
+      ["Taxa de cliques", `${summary.taxa_cliques}%`],
       ["Descadastros", summary.descadastros]
     ];
 
@@ -148,8 +150,9 @@ async function dashboard() {
 
       <section class="admin-card monthly-newsletter-card">
         <div>
-          <h3>Resumo mensal</h3>
-          <p>Gere um rascunho com notícias, empresas e novidades dos últimos 30 dias. Revise o conteúdo antes de enviar.</p>
+          <span class="cms-kicker">Automação assistida</span>
+          <h3>Newsletter mensal automática</h3>
+          <p>Gera um rascunho com notícias mais acessadas, empresas mais visitadas e novidades dos últimos 30 dias. O envio continua manual, depois da sua revisão.</p>
         </div>
         <div class="monthly-newsletter-panel">
           <div>
@@ -171,8 +174,6 @@ async function dashboard() {
 
       <section class="admin-card">
         <h3>Campanhas recentes</h3>
-        <p class="communication-totals">Todas as campanhas · ${fmt(summary.aberturas)} aberturas · ${fmt(summary.cliques)} cliques · ${esc(summary.taxa_cliques)}% de cliques</p>
-        ${last?.length ? `
         <div class="table-wrap">
           <table class="cms-table">
             <thead><tr><th>Newsletter</th><th>Status</th><th>Enviados</th><th>Aberturas</th><th>Cliques</th></tr></thead>
@@ -188,10 +189,10 @@ async function dashboard() {
                   <td>${fmt(item.total_aberturas)}</td>
                   <td>${fmt(item.total_cliques)}</td>
                 </tr>
-              `).join("")}
+              `).join("") || '<tr><td colspan="5">Nenhuma campanha ainda.</td></tr>'}
             </tbody>
           </table>
-        </div>` : '<p>Nenhuma campanha enviada.</p>'}
+        </div>
       </section>
     `;
   } catch (error) {
@@ -200,22 +201,29 @@ async function dashboard() {
 }
 
 async function subscribers() {
-  showList("subscribers");
+  tabs("subscribers");
+  loading();
   const { data, error } = await db.from("newsletter_assinantes").select("*").order("cadastrado_em", { ascending: false });
   if (error) return app.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
 
   app.innerHTML = `
     <section class="admin-card">
+      <div class="cms-section-head">
+        <div>
+          <h2>Assinantes</h2>
+          <p>Gerencie contatos, interesses e consentimento.</p>
+        </div>
+        <button class="admin-button" id="add-subscriber">Novo assinante</button>
+      </div>
       <div class="cms-toolbar-v2">
-        <label>Buscar<input id="sub-search" type="search" placeholder="Nome ou e-mail"></label>
-        <label>Status<select id="sub-status">
+        <input id="sub-search" placeholder="Pesquisar nome ou e-mail…">
+        <select id="sub-status">
           <option value="">Todos os status</option>
           <option value="ativo">Ativos</option>
           <option value="inativo">Inativos</option>
           <option value="descadastrado">Descadastrados</option>
-        </select></label>
+        </select>
       </div>
-      <p id="sub-count" class="communication-count" role="status"></p>
       <div class="table-wrap">
         <table class="cms-table">
           <thead><tr><th>Assinante</th><th>Cidade</th><th>Interesses</th><th>Origem</th><th>Status</th><th>Ações</th></tr></thead>
@@ -239,23 +247,16 @@ async function subscribers() {
   const filter = () => {
     const search = document.getElementById("sub-search").value.toLowerCase();
     const status = document.getElementById("sub-status").value;
-    let matches = 0;
-    app.querySelectorAll("#sub-rows tr").forEach(row => {
+    document.querySelectorAll("#sub-rows tr").forEach(row => {
       row.hidden = !(row.dataset.search.includes(search) && (!status || row.dataset.status === status));
-      if (!row.hidden) matches++;
     });
-    app.querySelector(".table-wrap").hidden = !matches;
-    app.querySelector("#sub-count").textContent = matches
-      ? `${matches} de ${data.length} ${data.length === 1 ? "assinante" : "assinantes"}`
-      : data?.length ? "Nenhum resultado. Revise a busca ou o filtro de status." : "Nenhum assinante cadastrado.";
   };
   document.getElementById("sub-search").oninput = filter;
   document.getElementById("sub-status").onchange = filter;
-  filter();
+  document.getElementById("add-subscriber").onclick = () => subscriberForm();
 }
 
 async function subscriberForm(id) {
-  moduleContext.setPrimaryAction?.(null);
   let subscriber = { status: "ativo", interesses: ["tudo"] };
   if (id) {
     const { data } = await db.from("newsletter_assinantes").select("*").eq("id", id).single();
@@ -266,13 +267,13 @@ async function subscriberForm(id) {
     <section class="admin-card">
       <h3>${id ? "Editar" : "Novo"} assinante</h3>
       <form id="sub-form" class="cms-form">
-        <div class="cms-field"><label for="comm-nome">Nome</label><input id="comm-nome" name="nome" value="${esc(subscriber.nome || "")}"></div>
-        <div class="cms-field"><label for="comm-email">E-mail *</label><input id="comm-email" name="email" type="email" required value="${esc(subscriber.email || "")}"></div>
-        <div class="cms-field"><label for="comm-cidade">Cidade</label><input id="comm-cidade" name="cidade" value="${esc(subscriber.cidade || "")}"></div>
-        <div class="cms-field"><label for="comm-origem">Origem</label><input id="comm-origem" name="origem" value="${esc(subscriber.origem || "painel")}"></div>
+        <div class="cms-field"><label>Nome</label><input name="nome" value="${esc(subscriber.nome || "")}"></div>
+        <div class="cms-field"><label>E-mail *</label><input name="email" type="email" required value="${esc(subscriber.email || "")}"></div>
+        <div class="cms-field"><label>Cidade</label><input name="cidade" value="${esc(subscriber.cidade || "")}"></div>
+        <div class="cms-field"><label>Origem</label><input name="origem" value="${esc(subscriber.origem || "painel")}"></div>
         <div class="cms-field">
-          <label for="comm-status">Status</label>
-          <select id="comm-status" name="status">${["ativo", "inativo", "descadastrado"].map(status => `<option ${subscriber.status === status ? "selected" : ""}>${status}</option>`).join("")}</select>
+          <label>Status</label>
+          <select name="status">${["ativo", "inativo", "descadastrado"].map(status => `<option ${subscriber.status === status ? "selected" : ""}>${status}</option>`).join("")}</select>
         </div>
         <fieldset class="cms-field full"><legend>Interesses</legend><div class="newsletter-admin-checks">${checks("interesses", subscriber.interesses)}</div></fieldset>
         <div class="cms-sticky-actions"><button type="button" class="admin-button secondary" id="sub-cancel">Cancelar</button><button class="admin-button">Salvar</button></div>
@@ -320,7 +321,7 @@ function newsletterRow(newsletter) {
       <td>
         <div class="cms-actions">
           <button data-news-edit="${newsletter.id}">Editar</button>
-          <button data-news-test="${newsletter.id}">Enviar teste</button>
+          <button data-news-test="${newsletter.id}">Teste</button>
           <button data-news-send="${newsletter.id}">Enviar</button>
           <button data-news-copy="${newsletter.id}">Duplicar</button>
           <button class="danger" data-news-delete="${newsletter.id}">Excluir</button>
@@ -331,28 +332,33 @@ function newsletterRow(newsletter) {
 }
 
 async function newsletters() {
-  showList("newsletters");
-  const { data = [], error } = await db.from("newsletters").select("*").order("criado_em", { ascending: false });
+  tabs("newsletters");
+  loading();
+  const { data, error } = await db.from("newsletters").select("*").order("criado_em", { ascending: false });
   if (error) return app.innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
 
   app.innerHTML = `
     <section class="admin-card">
-      <div class="newsletter-head-actions">
-        <span>${data.length === 1 ? "1 newsletter" : `${data.length} newsletters`}</span>
-        <button class="admin-button secondary" data-generate-monthly>Gerar resumo mensal</button>
+      <div class="cms-section-head">
+        <div>
+          <h2>Newsletters</h2>
+          <p>Crie, teste, agende e acompanhe seus envios.</p>
+        </div>
+        <div class="newsletter-head-actions">
+          <button class="admin-button secondary" data-generate-monthly>Gerar resumo mensal</button>
+        </div>
       </div>
-      ${!data.length ? '<p class="empty-state">Nenhuma newsletter. Salve um rascunho para testar o envio.</p>' : `<div class="table-wrap">
+      <div class="table-wrap">
         <table class="cms-table">
           <thead><tr><th>Campanha</th><th>Público</th><th>Status</th><th>Agendamento</th><th>Resultados</th><th>Ações</th></tr></thead>
-          <tbody>${data.map(newsletterRow).join("")}</tbody>
+          <tbody>${(data || []).map(newsletterRow).join("") || '<tr><td colspan="6">Nenhuma newsletter.</td></tr>'}</tbody>
         </table>
-      </div>`}
+      </div>
     </section>
   `;
 }
 
 async function newsletterForm(id) {
-  moduleContext.setPrimaryAction?.(null);
   let newsletter = { status: "rascunho", interesses_alvo: ["tudo"], configuracao_futura: {} };
   if (id) {
     const { data } = await db.from("newsletters").select("*").eq("id", id).single();
@@ -371,14 +377,14 @@ async function newsletterForm(id) {
         </div>
       ` : ""}
       <form id="news-form" class="cms-form">
-        <div class="cms-field"><label for="comm-titulo">Título interno *</label><input id="comm-titulo" name="titulo" required value="${esc(newsletter.titulo || "")}"></div>
-        <div class="cms-field"><label for="comm-assunto">Assunto do e-mail *</label><input id="comm-assunto" name="assunto" required value="${esc(newsletter.assunto || "")}"></div>
-        <div class="cms-field full"><label for="comm-preheader">Texto de prévia</label><input id="comm-preheader" name="preheader" value="${esc(newsletter.preheader || "")}"></div>
-        <div class="cms-field"><label for="comm-imagem_url">Imagem</label><input id="comm-imagem_url" name="imagem_url" type="url" value="${esc(newsletter.imagem_url || "")}"></div>
-        <div class="cms-field"><label for="comm-agendado_em">Agendar envio</label><input id="comm-agendado_em" name="agendado_em" type="datetime-local" value="${newsletter.agendado_em ? new Date(newsletter.agendado_em).toISOString().slice(0, 16) : ""}"></div>
-        <div class="cms-field full"><span>Conteúdo</span><div id="editor"></div></div>
-        <div class="cms-field"><label for="comm-texto_botao">Texto do botão</label><input id="comm-texto_botao" name="texto_botao" value="${esc(newsletter.texto_botao || "")}"></div>
-        <div class="cms-field"><label for="comm-link_botao">Link do botão</label><input id="comm-link_botao" name="link_botao" type="url" value="${esc(newsletter.link_botao || "")}"></div>
+        <div class="cms-field"><label>Título interno *</label><input name="titulo" required value="${esc(newsletter.titulo || "")}"></div>
+        <div class="cms-field"><label>Assunto do e-mail *</label><input name="assunto" required value="${esc(newsletter.assunto || "")}"></div>
+        <div class="cms-field full"><label>Texto de prévia</label><input name="preheader" value="${esc(newsletter.preheader || "")}"></div>
+        <div class="cms-field"><label>Imagem</label><input name="imagem_url" type="url" value="${esc(newsletter.imagem_url || "")}"></div>
+        <div class="cms-field"><label>Agendar envio</label><input name="agendado_em" type="datetime-local" value="${newsletter.agendado_em ? new Date(newsletter.agendado_em).toISOString().slice(0, 16) : ""}"></div>
+        <div class="cms-field full"><label>Conteúdo</label><div id="editor"></div></div>
+        <div class="cms-field"><label>Texto do botão</label><input name="texto_botao" value="${esc(newsletter.texto_botao || "")}"></div>
+        <div class="cms-field"><label>Link do botão</label><input name="link_botao" type="url" value="${esc(newsletter.link_botao || "")}"></div>
         <fieldset class="cms-field full"><legend>Público por interesses</legend><div class="newsletter-admin-checks">${checks("interesses", newsletter.interesses_alvo)}</div></fieldset>
         <div class="cms-sticky-actions"><button type="button" class="admin-button secondary" id="news-cancel">Cancelar</button><button class="admin-button">Salvar rascunho</button></div>
       </form>
@@ -390,9 +396,7 @@ async function newsletterForm(id) {
     modules: { toolbar: [[{ header: [2, 3, false] }], ["bold", "italic", "blockquote"], [{ list: "ordered" }, { list: "bullet" }], ["link", "image"], ["clean"]] }
   });
   editor.root.innerHTML = newsletter.conteudo_html || "";
-  editor.root.setAttribute("aria-label", "Conteúdo da newsletter");
-  const returnToList = moduleContext.view === "newsletters" ? newsletters : dashboard;
-  document.getElementById("news-cancel").onclick = returnToList;
+  document.getElementById("news-cancel").onclick = newsletters;
   document.getElementById("news-form").onsubmit = async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -412,7 +416,7 @@ async function newsletterForm(id) {
     };
     const query = id ? db.from("newsletters").update(payload).eq("id", id) : db.from("newsletters").insert(payload);
     const { error } = await query;
-    error ? toast(error.message, "error") : (toast("Newsletter salva."), returnToList());
+    error ? toast(error.message, "error") : (toast("Newsletter salva."), newsletters());
   };
 }
 
@@ -467,6 +471,15 @@ async function generateMonthly() {
 }
 
 function bindCommunicationEvents(){
+ root.querySelectorAll(".ads-tab").forEach(button => {
+  const handler = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    ({ dashboard, subscribers, newsletters }[button.dataset.communicationView || button.dataset.view])();
+  };
+  addCleanup(button, "click", handler);
+ });
+
  const appClickHandler = async event => {
   const button = event.target.closest("button");
   if (!button) return;
@@ -507,6 +520,32 @@ function bindCommunicationEvents(){
  addCleanup(app, "click", appClickHandler);
 }
 
+function enhanceCommunicationRows() {
+  const apply = () => {
+    app.querySelectorAll("tr").forEach(row => {
+      const original = row.querySelector("[data-news-test]");
+      if (!original || row.querySelector(".mobile-news-test")) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mobile-news-test";
+      button.dataset.newsTest = original.dataset.newsTest;
+      button.textContent = "Enviar teste";
+      row.cells[0]?.append(button);
+    });
+    const empty = [...app.querySelectorAll("td")].find(td => td.textContent.includes("Nenhuma newsletter"));
+    if (empty && !app.querySelector(".communication-help")) {
+      const help = document.createElement("p");
+      help.className = "communication-help";
+      help.textContent = "Crie e salve a primeira newsletter. Depois o botão Enviar teste aparecerá nesta lista.";
+      empty.append(help);
+    }
+  };
+  const observer = new MutationObserver(apply);
+  observer.observe(app, { childList: true, subtree: true });
+  cleanupHandlers.push(() => observer.disconnect());
+  apply();
+}
+
 export async function mount(container, context = {}) {
   unmount();
   mountedContainer = container;
@@ -517,10 +556,11 @@ export async function mount(container, context = {}) {
   renderShell(container);
   app = container.querySelector("#communication-app");
   const title = {newsletters:"Newsletters",assinantes:"Base de assinantes"}[context.view] || "Central de Comunicação";
-  const hint = {newsletters:"Crie, teste, agende e acompanhe os envios.",assinantes:"Gerencie contatos, interesses e consentimento."}[context.view];
-  context.setTitle?.(title, hint || "Acompanhe os assinantes e o desempenho das campanhas.");
+  context.setTitle?.(title, "Assinantes, newsletters e resultados em um só lugar.");
+  if (context.can?.("comunicacao","criar")) context.setPrimaryAction?.("Nova newsletter", () => newsletterForm());
   document.title = title + " | Eu Amo Urânia";
   bindCommunicationEvents();
+  enhanceCommunicationRows();
   if (context.view === "newsletters") await newsletters();
   else if (context.view === "assinantes") await subscribers();
   else await dashboard();

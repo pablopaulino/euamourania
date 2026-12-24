@@ -23,12 +23,11 @@ export const sections = [
 
 const labels = {
   audiencia: "Audiência", saude_seo: "Saúde SEO",
-  automacao_editorial: "Automação (indisponível)",
   noticias: "Todas as matérias", aprovacoes: "Fila de aprovação", eventos: "Agenda simples",
-  noticia_editor: "Editor", eventos_principais: "Eventos principais", eventos_edicoes: "Edições históricas",
-  guia_comercial: "Empresas", catalogos: "Catálogos", guia_verificacao: "Verificação",
+  eventos_principais: "Eventos tradicionais", eventos_edicoes: "Edições históricas",
+  guia_comercial: "Empresas", catalogos: "Catálogos/Cardápios", guia_verificacao: "Verificação",
   turismo: "Atrativos", turismo_verificacao: "Revisão periódica", publicidade: "Painel de campanhas",
-  comunicacao: "Visão geral", notificacoes: "Push do app", colaboradores_voluntarios: "Colaborações"
+  comunicacao: "Visão geral", notificacoes: "Push do app", colaboradores_voluntarios: "Voluntários"
 };
 
 export function allowedSections(canOpen) {
