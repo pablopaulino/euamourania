@@ -2,7 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-Disallow: /preview/
 
 Sitemap: https://euamourania.com.br/sitemap.xml
 Sitemap: https://euamourania.com.br/news-sitemap.xml
