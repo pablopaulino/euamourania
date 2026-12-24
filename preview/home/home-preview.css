@@ -7,7 +7,7 @@
   --red: #e21414;
   --orange: #ff8a00;
   --orange-text: #b34700;
-  --cta-gradient: linear-gradient(100deg, #cb1515, #c84b00);
+  --cta-gradient: linear-gradient(95deg, var(--red), var(--orange));
   --yellow: #ffc531;
   --green: #26715b;
   --width: 1220px;
@@ -38,7 +38,7 @@ h2 { max-width: 700px; margin-bottom: 0; font-size: clamp(35px, 4.2vw, 58px); li
 .text-link b { color: var(--orange); transition: transform .2s; }
 .text-link:hover b { transform: translateX(4px); }
 .button { display: inline-flex; min-height: 50px; align-items: center; justify-content: center; padding: 0 21px; border-radius: 14px; font-weight: 750; }
-.button-dark { color: #fff; background: var(--cta-gradient); box-shadow: 0 9px 24px rgba(203,21,21,.18); }
+.button-dark { color: #fff; background: var(--cta-gradient); box-shadow: 0 9px 24px rgba(226,20,20,.18); }
 .mobile-only { display: none; }
 
 .site-header { position: sticky; z-index: 50; top: 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 28px; align-items: center; width: min(1248px, calc(100% - 28px)); min-height: 68px; margin: 14px auto 0; padding: 7px 10px 7px 17px; border: 1px solid rgba(255,255,255,.7); border-radius: 22px; background: rgba(255,255,255,.83); box-shadow: 0 12px 36px rgba(35,29,23,.08); backdrop-filter: blur(18px); }

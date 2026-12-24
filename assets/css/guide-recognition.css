@@ -45,21 +45,21 @@
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding: 3px 8px;
+  gap: 3px;
+  min-height: 20px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.2;
   font-weight: 700;
 }
 .guide-award-pill { color: #813f12; background: #fff0da; text-decoration: none; max-width: 100%; }
 .guide-award-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.guide-award-pill svg { flex: none; width: 14px; height: 14px; }
+.guide-award-pill svg { flex: none; width: 12px; height: 12px; }
 .guide-hours-pill { color: #555047; background: #f2f0ec; }
 .guide-award-meta[data-hours="Aberto agora"] .guide-hours-pill { color: #206340; background: #e9f5ed; }
 .guide-award-meta[data-fit="icon"] .guide-award-pill { max-width: 148px; }
 @media (max-width: 650px) {
-  .guide-award-pill, .guide-hours-pill { font-size: 11px; padding-inline: 8px; }
-  .guide-page #guia-container .card-guia[data-guide-featured] .card-body > :first-child { padding-top: 32px; }
+  .guide-award-pill, .guide-hours-pill { min-height: 18px; font-size: 9.5px; padding: 2px 6px; }
+  .guide-page #guia-container .card-guia[data-guide-featured] .card-body > :first-child { padding-top: 26px; }
 }

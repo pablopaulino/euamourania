@@ -351,7 +351,7 @@ body.viva-subscription-page {
 .viva-plan-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .viva-plan-name { margin: 0; font-size: 1.05rem; font-weight: 780; letter-spacing: -.03em; }
 .viva-plan-duration { margin: .3rem 0 0; color: #565a61; font-size: .78rem; }
-.viva-plan-badge { padding: .5rem .75rem; color: #fff; background: linear-gradient(110deg, #cb1515, #c84b00); border-radius: 999px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.viva-plan-badge { padding: .5rem .75rem; color: #fff; background: linear-gradient(95deg, #e21414, #ff8a00); border-radius: 999px; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 
 .viva-plan-price { display: flex; align-items: flex-start; margin-top: 2rem; line-height: 1; }
 .viva-plan-price > span { margin: .65rem .35rem 0 0; color: #565a61; font-size: 1rem; font-weight: 700; }

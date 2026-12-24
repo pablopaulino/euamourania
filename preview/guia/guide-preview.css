@@ -85,8 +85,8 @@
   border: 0;
   border-radius: 14px;
   color: #fff;
-  background: var(--cta-gradient, linear-gradient(105deg, #cb1515, #c84b00));
-  box-shadow: 0 10px 25px rgba(203, 21, 21, .17);
+  background: var(--cta-gradient, linear-gradient(95deg, var(--red), var(--orange)));
+  box-shadow: 0 10px 25px rgba(226, 20, 20, .17);
   font: inherit;
   font-weight: 780;
   cursor: pointer;
@@ -102,23 +102,23 @@
 }
 .guide-page .guide-filter-row {
   display: flex;
-  gap: 18px;
+  gap: 16px;
   align-items: center;
-  min-height: 78px;
+  min-height: 60px;
 }
 .guide-page .guide-filter-label {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: .12em;
   text-transform: uppercase;
 }
 .guide-page .filtros-container {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   overflow-x: auto;
-  padding: 10px 1px;
+  padding: 8px 1px;
   scrollbar-width: none;
 }
 .guide-page .filtros-container::-webkit-scrollbar { display: none; }
@@ -126,14 +126,14 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 32px;
+  padding: 0 13px;
   border: 1px solid rgba(63, 51, 40, .12);
   border-radius: 999px;
   color: #4f4b46;
   background: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -200,15 +200,15 @@
 .guide-page .badge-destaque {
   position: absolute;
   z-index: 2;
-  top: 14px;
-  left: 14px;
-  padding: 7px 11px;
+  top: 12px;
+  left: 12px;
+  padding: 4px 8px;
   border: 1px solid rgba(157, 102, 0, .16);
   border-radius: 999px;
   color: #6d4700;
   background: rgba(255, 244, 209, .94);
   box-shadow: 0 4px 14px rgba(75, 49, 5, .08);
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 800;
   letter-spacing: .045em;
   text-transform: uppercase;
@@ -289,37 +289,37 @@
 .guide-page .btn-guide-details,
 .guide-page .btn-whatsapp {
   display: inline-flex;
-  min-height: 39px;
+  min-height: 34px;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
   text-decoration: none;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 780;
 }
-.guide-page .btn-guide-details { gap: 9px; color: var(--ink); }
-.guide-page .btn-guide-details span { color: var(--orange); font-size: 17px; }
+.guide-page .btn-guide-details { gap: 8px; color: var(--ink); }
+.guide-page .btn-guide-details span { color: var(--orange); font-size: 16px; }
 .guide-page .btn-whatsapp {
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid rgba(25, 113, 73, .19);
   color: var(--guide-green);
   background: rgba(25, 113, 73, .055);
 }
 
 .guide-page .guia-load-more-wrap {
-  min-height: 82px;
-  padding-top: 22px;
+  min-height: 76px;
+  padding-top: 20px;
   text-align: center;
 }
 .guide-page .news-load-more {
-  min-height: 46px;
-  padding: 0 22px;
+  min-height: 38px;
+  padding: 0 18px;
   border: 1px solid rgba(63, 51, 40, .14);
   border-radius: 999px;
   background: #fff;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -369,8 +369,8 @@
 }
 .guide-page .ad-campaign-button {
   color: #fff !important;
-  background: var(--cta-gradient, linear-gradient(105deg, #cb1515, #c84b00)) !important;
-  box-shadow: 0 8px 20px rgba(203, 21, 21, .16) !important;
+  background: var(--cta-gradient, linear-gradient(95deg, var(--red), var(--orange))) !important;
+  box-shadow: 0 8px 20px rgba(226, 20, 20, .16) !important;
 }
 .guide-page .ad-rotator-dots {
   gap: 6px !important;
@@ -397,7 +397,7 @@
 .guide-page .ad-rotator-dots button.active {
   width: 20px !important;
   border-radius: 999px !important;
-  background: var(--cta-gradient, linear-gradient(90deg, #cb1515, #c84b00)) !important;
+  background: var(--cta-gradient, linear-gradient(95deg, var(--red), var(--orange))) !important;
 }
 
 .guide-page .guide-app-section { padding: 54px 0 28px; }
@@ -792,17 +792,17 @@
   }
   .guide-page #guia-container .btn-guide-details,
   .guide-page #guia-container .btn-whatsapp {
-    min-height: 44px;
-    font-size: 13px;
+    min-height: 34px;
+    font-size: 12px;
   }
   .guide-page #guia-container .btn-whatsapp {
-    padding-inline: 16px;
+    padding-inline: 12px;
   }
   .guide-page #guia-container .badge-destaque {
     top: 9px;
     right: 9px;
     left: auto;
-    padding: 4px 8px;
-    font-size: 11px;
+    padding: 3px 7px;
+    font-size: 8.5px;
   }
 }

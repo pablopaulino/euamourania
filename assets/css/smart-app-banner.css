@@ -86,7 +86,7 @@
 
 .viva-app-banner__open {
   color: #fff;
-  background: var(--cta-gradient, linear-gradient(100deg, #cb1515, #c84b00));
+  background: var(--cta-gradient, linear-gradient(100deg, #e21414, #ff8a00));
 }
 
 .viva-app-banner__download {
