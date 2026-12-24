@@ -45,18 +45,17 @@ const argValue = flag => {
   return idx >= 0 && process.argv[idx + 1] && !process.argv[idx + 1].startsWith("--") ? process.argv[idx + 1] : "";
 };
 
-const MODE_APPLY = args.has("--apply");
-const MODE_DELETE = args.has("--delete-originals");
+const MODE_DELETE_ONLY = args.has("--delete-only");
+const MODE_APPLY = args.has("--apply") || MODE_DELETE_ONLY;
+const MODE_DELETE = args.has("--delete-originals") || MODE_DELETE_ONLY;
 const MODE_DRY = args.has("--dry-run") || !MODE_APPLY;
-const SKIP_DB = args.has("--skip-db");
-const REUSE_PLAN = args.has("--reuse-plan");
+const SKIP_DB = args.has("--skip-db") || MODE_DELETE_ONLY;
+const REUSE_PLAN = args.has("--reuse-plan") || MODE_DELETE_ONLY;
 const INVENTORY_PATH = argValue("--inventory") || path.join(BACKUPS_DIR, "frente1-live-inventory.json");
 const BASE64_PATH = argValue("--base64") || path.join(BACKUPS_DIR, "frente1-base64-news.json");
 
-// Arquivos referenciados em HTML/JS estático no repositório (só apagar após deploy atualizado)
-const STATIC_CODE_REFS = new Set([
-  "cms-media/melhores/edicoes/2026/07/96801aaa-666d-42ad-90fe-993f329d3bcb.jpg"
-]);
+// Arquivos referenciados em HTML/JS estático no repositório (vazio após atualização para WebP)
+const STATIC_CODE_REFS = new Set([]);
 
 function slugify(value = "", maxLen = 56) {
   return String(value || "")
@@ -244,6 +243,43 @@ function buildUpdateSql(replacements, base64Patches) {
   return lines.join("\n") + "\n";
 }
 
+async function promptHidden(label) {
+  if (!process.stdin.isTTY) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    try { return (await rl.question(label)).trim(); } finally { rl.close(); }
+  }
+  return new Promise(resolve => {
+    process.stdout.write(label);
+    const stdin = process.stdin;
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    let buf = "";
+    const onData = ch => {
+      if (ch === "\r" || ch === "\n" || ch === "\u0004") {
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdin.removeListener("data", onData);
+        process.stdout.write("\n");
+        resolve(buf.trim());
+      } else if (ch === "\u0003") {
+        stdin.setRawMode(false);
+        process.stdout.write("\n");
+        process.exit(130);
+      } else if (ch === "\u007f" || ch === "\b") {
+        if (buf.length > 0) {
+          buf = buf.slice(0, -1);
+          process.stdout.write("\b \b");
+        }
+      } else {
+        buf += ch;
+        process.stdout.write("*");
+      }
+    };
+    stdin.on("data", onData);
+  });
+}
+
 async function resolveAuthToken() {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return {
@@ -254,14 +290,16 @@ async function resolveAuthToken() {
   }
   let email = argValue("--admin-email") || process.env.ADMIN_EMAIL || "";
   let password = argValue("--admin-password") || process.env.ADMIN_PASSWORD || "";
-  if (!email || !password) {
+  if (!email) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     try {
-      if (!email) email = (await rl.question("E-mail do Super Admin: ")).trim();
-      if (!password) password = (await rl.question("Senha do Super Admin (não é salva em disco): ")).trim();
+      email = (await rl.question("E-mail do Super Admin: ")).trim();
     } finally {
       rl.close();
     }
+  }
+  if (!password) {
+    password = await promptHidden("Senha do Super Admin (oculta, não é salva em disco): ");
   }
   if (!email || !password) {
     throw new Error("Informe SUPABASE_SERVICE_ROLE_KEY ou credenciais de Super Admin (--admin-email / ADMIN_EMAIL).");
@@ -590,96 +628,72 @@ async function main() {
   console.log(`Autenticado como: ${auth.mode}`);
 
   // 1. Upload + validação HTTP 200 de TODOS os arquivos novos antes de mexer no banco ou apagar qualquer original
-  for (let i = 0; i < planItems.length; i++) {
-    const r = planItems[i];
-    await uploadToStorage(auth, r.bucket, r.newName, r.outLocal, r.newMime);
-    await verifyPublicUrl(r.newUrl, r.newMime);
-    if (r.thumbLocal && r.thumbName) {
-      await uploadToStorage(auth, r.bucket, r.thumbName, r.thumbLocal, "image/webp");
-      await verifyPublicUrl(r.thumbUrl, "image/webp");
+  if (MODE_DELETE_ONLY) {
+    console.log("Modo --delete-only: validando HTTP 200 das URLs novas antes de remover originais…");
+    for (let i = 0; i < planItems.length; i++) {
+      await verifyPublicUrl(planItems[i].newUrl, planItems[i].newMime);
+      if ((i + 1) % 35 === 0 || i + 1 === planItems.length) {
+        console.log(`  Verificação HTTP 200 OK: ${i + 1}/${planItems.length}`);
+      }
     }
-    if ((i + 1) % 20 === 0 || i + 1 === planItems.length) {
-      console.log(`  Upload + HTTP 200 OK: ${i + 1}/${planItems.length}`);
+    for (const b of base64Patches) {
+      await verifyPublicUrl(b.newUrl, "image/webp");
+    }
+  } else {
+    for (let i = 0; i < planItems.length; i++) {
+      const r = planItems[i];
+      await uploadToStorage(auth, r.bucket, r.newName, r.outLocal, r.newMime);
+      await verifyPublicUrl(r.newUrl, r.newMime);
+      if (r.thumbLocal && r.thumbName) {
+        await uploadToStorage(auth, r.bucket, r.thumbName, r.thumbLocal, "image/webp");
+        await verifyPublicUrl(r.thumbUrl, "image/webp");
+      }
+      if ((i + 1) % 20 === 0 || i + 1 === planItems.length) {
+        console.log(`  Upload + HTTP 200 OK: ${i + 1}/${planItems.length}`);
+      }
+    }
+
+    for (const b of base64Patches) {
+      await uploadToStorage(auth, b.bucket, b.newName, b.outLocal, "image/webp");
+      await verifyPublicUrl(b.newUrl, "image/webp");
+      console.log(`  Base64 enviado + HTTP 200 OK: ${b.newName}`);
     }
   }
 
-  for (const b of base64Patches) {
-    await uploadToStorage(auth, b.bucket, b.newName, b.outLocal, "image/webp");
-    await verifyPublicUrl(b.newUrl, "image/webp");
-    console.log(`  Base64 enviado + HTTP 200 OK: ${b.newName}`);
-  }
-
-  // 2. Atualizar banco via REST API (se não --skip-db)
+  // 2. Atualizar TODAS as referências do banco atomicamente via RPC (Super Admin ou service_role)
   if (!SKIP_DB) {
-    console.log("\nAtualizando referências no banco de dados…");
-    const directTables = [
-      ["noticias", "imagem_url"],
-      ["noticias", "seo_imagem"],
-      ["guia_comercial", "imagem_url"],
-      ["turismo", "imagem_url"],
-      ["eventos", "imagem_url"],
-      ["eventos_principais", "imagem_capa_url"],
-      ["eventos_edicoes", "cartaz_url"],
-      ["eventos_edicoes", "banner_url"],
-      ["melhores_edicoes", "imagem_capa_url"],
-      ["melhores_categorias", "imagem_url"],
-      ["melhores_indicados", "imagem_url"],
-      ["melhores_instagram_votos", "comprovante_url"],
-      ["melhores_instagram_votos", "comprovante_url_2"],
-      ["app_melhores_vencedores", "imagem_url"],
-      ["natal_premiado_prizes", "image_url"],
-      ["app_notificacoes", "imagem_url"],
-      ["campanhas_publicitarias", "imagem_url"],
-      ["campanhas_publicitarias", "logo_empresa_url"],
-      ["catalogo_produto_imagens", "url"],
-      ["iniciativas_comunitarias", "imagem_capa_url"],
-      ["newsletters", "imagem_url"],
-      ["home_sugestoes_momento", "imagem_url_override"],
-      ["configuracoes_site", "valor"]
-    ];
-    for (const r of planItems) {
-      for (const [table, col] of directTables) {
-        await patchTableRowsRest(auth, table, { [col]: `eq.${r.oldUrl}` }, { [col]: r.newUrl });
-      }
-      if (r.bucket === "cms-media") {
-        await patchTableRowsRest(
-          auth,
-          "cms_midias",
-          { caminho: `eq.${r.oldName}` },
-          {
-            caminho: r.newName,
-            url: r.newUrl,
-            nome_original: path.posix.basename(r.newName),
-            mime_type: r.newMime,
-            tamanho: r.newBytes,
-            largura: r.width || null,
-            altura: r.height || null,
-            variante: "otimizada"
-          }
-        );
-      }
+    console.log("\nAtualizando todas as referências no banco de dados (transação atômica)…");
+    const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/aplicar_substituicoes_midia_webp`, {
+      method: "POST",
+      headers: {
+        apikey: auth.apiKey,
+        Authorization: `Bearer ${auth.bearer}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        p_replacements: planItems.map(r => ({
+          bucket: r.bucket,
+          oldUrl: r.oldUrl,
+          newUrl: r.newUrl,
+          oldName: r.oldName,
+          newName: r.newName,
+          newMime: r.newMime,
+          newBytes: r.newBytes,
+          width: r.width,
+          height: r.height
+        })),
+        p_base64_patches: base64Patches.filter(b => b.dataUri).map(b => ({
+          newsId: b.newsId,
+          dataUri: b.dataUri,
+          newUrl: b.newUrl
+        }))
+      })
+    });
+    const rpcBody = await rpcRes.json().catch(() => ({}));
+    if (!rpcRes.ok) {
+      throw new Error(`Atualização atômica do banco falhou: HTTP ${rpcRes.status} ${JSON.stringify(rpcBody)}`);
     }
-    const urlPairs = planItems.map(r => [r.oldUrl, r.newUrl]);
-    const b64Pairs = base64Patches.filter(b => b.dataUri).map(b => [b.dataUri, b.newUrl]);
-    const embeddedTargets = [
-      ["noticias", "id", "conteudo_html", [...urlPairs, ...b64Pairs], false],
-      ["turismo", "id", "conteudo_html", urlPairs, false],
-      ["newsletters", "id", "conteudo_html", urlPairs, false],
-      ["guia_comercial", "id", "galeria_urls", urlPairs, true],
-      ["turismo", "id", "galeria_urls", urlPairs, true],
-      ["campanhas_publicitarias", "id", "configuracao_futura", urlPairs, true],
-      ["ai_search_documents", "id", "metadata", urlPairs, true],
-      ["saved_itineraries", "id", "itinerary_data", urlPairs, true]
-    ];
-    for (const [table, idCol, col, pairs, isJson] of embeddedTargets) {
-      if (!pairs.length) continue;
-      const count = await replaceEmbeddedUrlsRest(auth, table, idCol, col, pairs, isJson).catch(err => {
-        console.warn(`  Aviso em ${table}.${col}: ${err.message}`);
-        return 0;
-      });
-      if (count > 0) console.log(`  Atualizado ${table}.${col}: ${count} linha(s)`);
-    }
-    console.log("  Todas as referências do banco (diretas, HTML, JSONB e base64) atualizadas.");
+    console.log(`  Banco atualizado atomicamente: ${rpcBody.replacements_processed ?? planItems.length} substituições + ${rpcBody.base64_updated ?? base64Patches.length} base64.`);
   }
 
   // 3. Remoção opcional de originais substituídos e órfãos (APENAS se --delete-originals)
@@ -706,6 +720,13 @@ async function main() {
         await deleteFromStorage(auth, bucket, chunk);
       }
       console.log(`  Removidos de ${bucket}: ${names.length} arquivo(s)`);
+    }
+    const cmsOrphanNames = orphans.filter(o => o.bucket_id === "cms-media").map(o => o.name);
+    if (cmsOrphanNames.length) {
+      await fetch(`${SUPABASE_URL}/rest/v1/cms_midias?caminho=in.(${cmsOrphanNames.map(n => `"${n}"`).join(",")})`, {
+        method: "DELETE",
+        headers: { apikey: auth.apiKey, Authorization: `Bearer ${auth.bearer}` }
+      }).catch(() => {});
     }
   } else {
     console.log("\nOriginais mantidos (passe --delete-originals após conferir o banco/site).");
