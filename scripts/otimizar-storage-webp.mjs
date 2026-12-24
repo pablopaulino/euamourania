@@ -46,11 +46,12 @@ const argValue = flag => {
 };
 
 const MODE_DELETE_ONLY = args.has("--delete-only");
+const SKIP_UPLOAD = args.has("--skip-upload") || MODE_DELETE_ONLY;
 const MODE_APPLY = args.has("--apply") || MODE_DELETE_ONLY;
 const MODE_DELETE = args.has("--delete-originals") || MODE_DELETE_ONLY;
 const MODE_DRY = args.has("--dry-run") || !MODE_APPLY;
 const SKIP_DB = args.has("--skip-db") || MODE_DELETE_ONLY;
-const REUSE_PLAN = args.has("--reuse-plan") || MODE_DELETE_ONLY;
+const REUSE_PLAN = args.has("--reuse-plan") || MODE_DELETE_ONLY || SKIP_UPLOAD;
 const INVENTORY_PATH = argValue("--inventory") || path.join(BACKUPS_DIR, "frente1-live-inventory.json");
 const BASE64_PATH = argValue("--base64") || path.join(BACKUPS_DIR, "frente1-base64-news.json");
 
@@ -628,8 +629,8 @@ async function main() {
   console.log(`Autenticado como: ${auth.mode}`);
 
   // 1. Upload + validação HTTP 200 de TODOS os arquivos novos antes de mexer no banco ou apagar qualquer original
-  if (MODE_DELETE_ONLY) {
-    console.log("Modo --delete-only: validando HTTP 200 das URLs novas antes de remover originais…");
+  if (SKIP_UPLOAD) {
+    console.log("Arquivos já enviados: validando HTTP 200 das 141 URLs novas antes de atualizar o banco e limpar originais…");
     for (let i = 0; i < planItems.length; i++) {
       await verifyPublicUrl(planItems[i].newUrl, planItems[i].newMime);
       if ((i + 1) % 35 === 0 || i + 1 === planItems.length) {
