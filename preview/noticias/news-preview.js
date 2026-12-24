@@ -17,7 +17,7 @@ const loadStatus = document.getElementById("news-load-status");
 const PAGE_SIZE = 6;
 const PAGE_FETCH = 7;
 const INITIAL_LIMIT = 10;
-const fallbackImage = "/assets/Design sem nome (9).png";
+const fallbackImage = "/assets/compartilhamento-logo.png";
 let initialState = null;
 try { initialState = JSON.parse(document.getElementById("initial-news-list-data")?.textContent || "null"); } catch {}
 const hasServerContent = featured?.dataset.serverRendered === "true" && container?.dataset.serverRendered === "true";

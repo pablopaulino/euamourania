@@ -34,4 +34,17 @@ must(newsDetail.includes("initialNews()") && newsDetail.includes("loadRelated(ne
 must(script.includes("requestIdleCallback") && script.includes("schedulePublicModules"), "Módulos secundários não são adiados.");
 must(styles.startsWith('@import url("assets/css/public-polish.css")'), "Estilos finais ainda podem entrar depois da renderização.");
 
-console.log("Performance pública validada: consultas leves, cache, timeout e notícia sem busca duplicada.");
+const [vercelRaw, newsTemplate, guiaTemplate, guideHtml, detailSsr] = await Promise.all([
+  read("vercel.json"),
+  read("preview/noticias/materia/index.html"),
+  read("preview/guia/empresa/index.html"),
+  read("guia.html"),
+  read("lib/site-2026-detail-ssr.js")
+]);
+must(vercelRaw.includes("/assets/(css|js)/(.*)") && vercelRaw.includes("/preview/(.*"), "vercel.json deve configurar Cache-Control para CSS, JS e imagens públicas.");
+must(newsTemplate.includes("omhcpbphvtihqwdkbsbf.supabase.co") && newsTemplate.includes('publicidade-publica.css" media="print"'), "Template de notícia deve usar preconnect Supabase e CSS de anúncios não bloqueante.");
+must(guiaTemplate.includes("omhcpbphvtihqwdkbsbf.supabase.co") && guiaTemplate.includes('publicidade-publica.css" media="print"'), "Template do Guia deve usar preconnect Supabase e CSS de anúncios não bloqueante.");
+must(guideHtml.includes('media="print" onload="this.media=\'all\'"'), "guia.html deve carregar Google Fonts e anúncios de forma não bloqueante.");
+must(detailSsr.includes("responsiveImageAttrs") && api.includes("imagePreloadTag"), "Notícias e Guia devem usar preload responsivo casado com o <img> LCP.");
+
+console.log("Performance pública e Core Web Vitals validados: consultas leves, cache CDN/browser, fontes/anúncios não bloqueantes e LCP responsivo.");
