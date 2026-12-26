@@ -11,6 +11,13 @@ let destinationOptions = { empresa: [], turismo: [], evento: [], noticia: [], me
 let cleanupHandlers = [];
 let moduleStyle = null;
 let context = {};
+let dirty = false;
+
+export function canLeave() {
+  if (dirty && !confirm("Existem alterações não salvas no rascunho de notificação. Deseja sair mesmo assim?")) return false;
+  dirty = false;
+  return true;
+}
 
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({
   "&": "&amp;",
@@ -414,7 +421,9 @@ function openForm() {
       updatePreview();
     });
   });
-  app.querySelector("#cancel").addEventListener("click", () => { clearImagePreview(); render(); });
+  form.addEventListener("input", () => { dirty = true; });
+  form.addEventListener("change", () => { dirty = true; });
+  app.querySelector("#cancel").addEventListener("click", () => { if (!canLeave()) return; clearImagePreview(); render(); });
   refreshDestination();
   updateAudience();
   updatePreview();
@@ -464,6 +473,7 @@ function openForm() {
       button.textContent = "Salvar rascunho";
       return;
     }
+    dirty = false;
     clearImagePreview();
     toast("Rascunho salvo. Revise e clique em Enviar.");
     await load();
@@ -537,7 +547,11 @@ async function initModule(container, moduleContext = {}) {
   }
   renderShellFrame(container);
   app = container.querySelector("#push-app");
-  moduleContext.setPrimaryAction?.("Nova notificação", openForm);
+  dirty = false;
+  const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+  window.addEventListener("beforeunload", onBeforeUnload);
+  addCleanup(() => window.removeEventListener("beforeunload", onBeforeUnload));
+  moduleContext.setPrimaryAction?.("Nova notificação", () => { if (canLeave()) openForm(); });
   await load();
 }
 
@@ -549,6 +563,7 @@ export async function mount(container, moduleContext = {}) {
 }
 
 export function unmount() {
+  dirty = false;
   context.setPrimaryAction?.(null);
   cleanupHandlers.forEach(handler => {
     try { handler(); } catch (error) { console.warn("Falha ao desmontar notificações:", error); }

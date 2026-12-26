@@ -4,8 +4,11 @@ import { openDrawPresentation } from './natal-apresentacao.js';
 let root;
 let stylesheet;
 let disposePresentation;
+let dirty = false;
+export function canLeave() { if (dirty && !confirm('Existem alterações não salvas em Natal Premiado. Deseja sair mesmo assim?')) return false; dirty = false; return true; }
+const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } };
 const state = { year: 2026, prizes: [], supporters: [], results: [], companies: [], edit: null, message: '' };
-const tickets = { rows: [], page: 0, search: '', loading: true, error: '', request: 0 };
+const tickets = { rows: [], page: 0, search: '', loading: true, error: '', request: 0, yearPartitioned: null };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const checked = value => value ? 'checked' : '';
 const companyName = id => state.companies.find(company => company.id === id)?.nome || 'Empresa indisponível';
@@ -36,7 +39,7 @@ function prizeOptions(selected = '') {
 function form() {
   if (!state.edit) return '';
   const { type, item = {} } = state.edit;
-  const fields = type === 'prizes' ? `<label>Nome do prêmio<input name="name" required maxlength="160" value="${esc(item.name)}"></label><label>Empresa responsável<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Descrição<textarea name="description">${esc(item.description)}</textarea></label><label>URL da imagem<input name="image_url" type="url" value="${esc(item.image_url)}"></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : type === 'supporters' ? `<label>Empresa apoiadora<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : `<label>Prêmio<select name="prize_id" required>${prizeOptions(item.prize_id)}</select></label><label>Número sorteado<input name="ticket_number" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(item.ticket_number)}" placeholder="00001"><small>Informe exatamente os cinco dígitos.</small></label><div><button class="admin-button secondary" type="button" data-lookup>Consultar bilhete</button><p class="natal-lookup" role="status"></p></div><label>Nome público do ganhador<input name="winner_name" required maxlength="160" value="${esc(item.winner_name)}"><small>Publique apenas o nome autorizado para divulgação.</small></label><p class="natal-note">Confira o número ativo, a elegibilidade e o nome antes de publicar. Os bilhetes atuais não identificam a edição anual; este registro não valida o sorteio automaticamente.</p>`;
+  const fields = type === 'prizes' ? `<label>Nome do prêmio<input name="name" required maxlength="160" value="${esc(item.name)}"></label><label>Empresa responsável<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Descrição<textarea name="description">${esc(item.description)}</textarea></label><label class="full">Imagem do prêmio<input name="image_url" type="text" inputmode="url" data-type="image" data-cms-image="true" data-media-folder="natal-premiado/premios" data-media-preset="card" placeholder="Escolha da biblioteca ou envie uma imagem WebP" value="${esc(item.image_url)}"></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : type === 'supporters' ? `<label>Empresa apoiadora<select name="company_id" required>${companyOptions(item.company_id)}</select></label><label>Ordem<input name="display_order" type="number" value="${Number(item.display_order || 0)}"></label>` : `<label>Prêmio<select name="prize_id" required>${prizeOptions(item.prize_id)}</select></label><label>Número sorteado<input name="ticket_number" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(item.ticket_number)}" placeholder="00001"><small>Informe exatamente os cinco dígitos.</small></label><div><button class="admin-button secondary" type="button" data-lookup>Consultar bilhete</button><p class="natal-lookup" role="status"></p></div><label>Nome público do ganhador<input name="winner_name" required maxlength="160" value="${esc(item.winner_name)}"><small>Publique apenas o nome autorizado para divulgação.</small></label><p class="natal-note">Confira o número ativo, a elegibilidade e o nome antes de publicar.</p>`;
   const label = { prizes: 'prêmio', supporters: 'apoiador', results: 'resultado' }[type];
   return `<section class="panel natal-editor"><h3>${item.id ? 'Editar' : 'Novo'} ${label} · ${state.year}</h3><form id="natal-form">${fields}<label class="natal-check"><input type="checkbox" name="published" ${checked(item.published)}> Publicar no aplicativo</label><div class="natal-actions"><button class="admin-button" type="submit">Salvar ${label}</button><button class="admin-button secondary" type="button" data-cancel>Cancelar</button></div></form></section>`;
 }
@@ -46,14 +49,34 @@ function renderList(type, title, description, rows, itemMarkup) {
 }
 function renderTickets() {
   const total = Number(tickets.rows[0]?.total || 0);
-  const body = tickets.loading ? '<p class="natal-empty">Carregando números…</p>' : tickets.error ? `<p class="natal-empty" role="alert">${esc(tickets.error)}</p>` : tickets.rows.length ? `<div class="natal-tickets-scroll"><table class="natal-tickets-table"><thead><tr><th>Número</th><th>Participante</th><th>Origem</th><th>Situação</th><th>Gerado em</th></tr></thead><tbody>${tickets.rows.map(ticket => `<tr><td><strong>#${esc(ticket.ticket_number)}</strong></td><td>${esc(ticket.participant_name || 'Nome não informado')}</td><td>${ticket.source === 'referral' ? `Indicação${ticket.referred_name ? `: ${esc(ticket.referred_name)}` : ''}` : 'Cadastro'}</td><td>${ticket.status === 'active' ? 'Ativo' : 'Pendente de verificação'}</td><td>${esc(new Date(ticket.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td></tr>`).join('')}</tbody></table></div><div class="natal-ticket-pages"><span>${total} ${total === 1 ? 'número encontrado' : 'números encontrados'} · Página ${tickets.page + 1}</span><div class="natal-actions"><button type="button" class="admin-button secondary" data-ticket-page="previous" ${tickets.page === 0 ? 'disabled' : ''}>Anterior</button><button type="button" class="admin-button secondary" data-ticket-page="next" ${(tickets.page + 1) * 50 >= total ? 'disabled' : ''}>Próxima</button></div></div>` : '<p class="natal-empty">Nenhum número encontrado.</p>';
-  return `<section class="panel natal-tickets"><div class="natal-list-head"><div><h3>Números da sorte</h3><p>Consulte os números gerados, seus participantes e a situação de cada bilhete.</p></div><button type="button" class="admin-button secondary" data-ticket-refresh>Atualizar</button></div><p class="natal-note">Os bilhetes ainda não são separados por ano. Esta lista mostra todos os números registrados.</p><form class="natal-ticket-search" id="natal-ticket-search"><label>Buscar por número ou participante<input name="search" maxlength="100" value="${esc(tickets.search)}" placeholder="Ex.: 00142 ou nome"></label><button class="admin-button secondary" type="submit">Buscar</button></form>${body}</section>`;
+  const body = tickets.loading ? '<p class="natal-empty">Carregando números…</p>' : tickets.error ? `<p class="natal-empty" role="alert">${esc(tickets.error)}</p>` : tickets.rows.length ? `<div class="natal-tickets-scroll"><table class="natal-tickets-table"><thead><tr><th>Número</th><th>Edição</th><th>Participante</th><th>Origem</th><th>Situação</th><th>Gerado em</th></tr></thead><tbody>${tickets.rows.map(ticket => `<tr><td><strong>#${esc(ticket.ticket_number)}</strong></td><td>${esc(ticket.edition_year || state.year)}</td><td>${esc(ticket.participant_name || 'Nome não informado')}</td><td>${ticket.source === 'referral' ? `Indicação${ticket.referred_name ? `: ${esc(ticket.referred_name)}` : ''}` : 'Cadastro'}</td><td>${ticket.status === 'active' ? 'Ativo' : 'Pendente de verificação'}</td><td>${esc(new Date(ticket.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td></tr>`).join('')}</tbody></table></div><div class="natal-ticket-pages"><span>${total} ${total === 1 ? 'número encontrado' : 'números encontrados'} · Página ${tickets.page + 1}</span><div class="natal-actions"><button type="button" class="admin-button secondary" data-ticket-page="previous" ${tickets.page === 0 ? 'disabled' : ''}>Anterior</button><button type="button" class="admin-button secondary" data-ticket-page="next" ${(tickets.page + 1) * 50 >= total ? 'disabled' : ''}>Próxima</button></div></div>` : `<p class="natal-empty">Nenhum número encontrado para a edição ${state.year}.</p>`;
+  const partitionNote = tickets.yearPartitioned === false
+    ? 'Modo compatível ativo: aplique a migration de edição anual para isolar bilhetes de 2027+.'
+    : `Exibindo bilhetes vinculados à edição ${state.year}.`;
+  return `<section class="panel natal-tickets"><div class="natal-list-head"><div><h3>Números da sorte · ${state.year}</h3><p>Consulte os números gerados, seus participantes e a situação de cada bilhete.</p></div><button type="button" class="admin-button secondary" data-ticket-refresh>Atualizar</button></div><p class="natal-note">${esc(partitionNote)}</p><form class="natal-ticket-search" id="natal-ticket-search"><label>Buscar por número ou participante<input name="search" maxlength="100" value="${esc(tickets.search)}" placeholder="Ex.: 00142 ou nome"></label><button class="admin-button secondary" type="submit">Buscar</button></form>${body}</section>`;
+}
+async function rpcListarBilhetes(busca, pagina, ano) {
+  const first = await getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: busca, p_pagina: pagina, p_ano: ano });
+  if (!first.error) { tickets.yearPartitioned = true; return first; }
+  if (first.error.code === 'PGRST202' || /p_ano|function/i.test(first.error.message || '')) {
+    tickets.yearPartitioned = false;
+    return getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: busca, p_pagina: pagina });
+  }
+  return first;
+}
+async function rpcConsultarBilhete(numero, ano) {
+  const first = await getSupabase().rpc('natal_consultar_bilhete', { p_numero: numero, p_ano: ano });
+  if (!first.error) return first;
+  if (first.error.code === 'PGRST202' || /p_ano|function/i.test(first.error.message || '')) {
+    return getSupabase().rpc('natal_consultar_bilhete', { p_numero: numero });
+  }
+  return first;
 }
 async function loadTickets() {
   const request = ++tickets.request;
   tickets.loading = true; tickets.error = ''; render();
   try {
-    const { data, error } = await getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: tickets.search, p_pagina: tickets.page });
+    const { data, error } = await rpcListarBilhetes(tickets.search, tickets.page, state.year);
     if (error) throw error;
     if (request !== tickets.request) return;
     if ((!data || data.length === 0) && tickets.page > 0) { tickets.page--; return loadTickets(); }
@@ -75,10 +98,10 @@ function bind() {
   root.querySelector('#natal-ticket-search')?.addEventListener('submit', event => { event.preventDefault(); tickets.search = event.currentTarget.elements.namedItem('search').value.trim(); tickets.page = 0; void loadTickets(); });
   root.querySelector('[data-ticket-refresh]')?.addEventListener('click', () => { void loadTickets(); });
   root.querySelectorAll('[data-ticket-page]').forEach(button => button.addEventListener('click', () => { tickets.page += button.dataset.ticketPage === 'next' ? 1 : -1; void loadTickets(); }));
-  root.querySelector('#natal-year').addEventListener('change', async event => { const year = Number(event.target.value); if (!Number.isInteger(year) || year < 2026 || year > 2100) { event.target.value = state.year; return; } state.year = year; state.edit = null; state.message = ''; await safeLoad(); });
-  root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.new }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
-  root.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { state.edit = { type: button.dataset.edit, item: state[button.dataset.edit].find(item => item.id === button.dataset.id) }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
-  root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.edit = null; render(); });
+  root.querySelector('#natal-year').addEventListener('change', async event => { const year = Number(event.target.value); if (!Number.isInteger(year) || year < 2026 || year > 2100) { event.target.value = state.year; return; } if (!canLeave()) { event.target.value = state.year; return; } state.year = year; state.edit = null; state.message = ''; tickets.page = 0; await Promise.all([safeLoad(), loadTickets()]); });
+  root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { if (!canLeave()) return; state.edit = { type: button.dataset.new }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  root.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { if (!canLeave()) return; state.edit = { type: button.dataset.edit, item: state[button.dataset.edit].find(item => item.id === button.dataset.id) }; state.message = ''; render(); root.querySelector('.natal-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  root.querySelector('[data-cancel]')?.addEventListener('click', () => { if (!canLeave()) return; state.edit = null; render(); });
   const simulateRealTicket = () => {
     let cachedActive = null;
     const usedNames = new Set();
@@ -87,7 +110,7 @@ function bind() {
       if (!cachedActive) {
         const active = [];
         for (let page = 0; page < 40; page++) {
-          const { data, error } = await getSupabase().rpc('natal_listar_bilhetes_admin', { p_busca: '', p_pagina: page });
+          const { data, error } = await rpcListarBilhetes('', page, state.year);
           if (error) throw error;
           const rows = data || [];
           for (const ticket of rows) {
@@ -157,7 +180,7 @@ function bind() {
     if (!/^[0-9]{5}$/.test(number)) { message.textContent = 'Informe um número com cinco dígitos.'; return; }
     const button = event.currentTarget; button.disabled = true; message.textContent = 'Consultando…';
     try {
-      const { data, error } = await getSupabase().rpc('natal_consultar_bilhete', { p_numero: number });
+      const { data, error } = await rpcConsultarBilhete(number, state.year);
       if (error) throw error;
       const ticket = data?.[0];
       if (!ticket) { message.textContent = 'Número não encontrado.'; return; }
@@ -167,7 +190,10 @@ function bind() {
     } catch (error) { message.textContent = 'Não foi possível consultar: ' + (error.message || 'tente novamente.'); }
     finally { button.disabled = false; }
   });
-  root.querySelector('#natal-form')?.addEventListener('submit', async event => {
+  const natalForm = root.querySelector('#natal-form');
+  natalForm?.addEventListener('input', () => { dirty = true; });
+  natalForm?.addEventListener('change', () => { dirty = true; });
+  natalForm?.addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.currentTarget.querySelector('[type="submit"]'); button.disabled = true;
     const data = new FormData(event.currentTarget), type = state.edit.type, item = state.edit.item || {};
@@ -176,14 +202,15 @@ function bind() {
     const table = getSupabase().from(tableName(type));
     const { error } = await (item.id ? table.update(payload).eq('id', item.id) : table.insert(payload));
     if (error) { state.message = `Não foi possível salvar: ${error.message}`; button.disabled = false; render(); return; }
-    state.edit = null; state.message = 'Registro salvo.'; await safeLoad();
+    dirty = false; state.edit = null; state.message = 'Registro salvo.'; await safeLoad();
   });
 }
 function tableName(type) { return ({ prizes: 'natal_premiado_prizes', supporters: 'natal_premiado_supporters', results: 'natal_premiado_results' })[type]; }
 async function safeLoad() { try { await load(); } catch (error) { state.message = `Não foi possível carregar o módulo: ${error.message || 'verifique sua conexão.'}`; render(); } }
 export async function mount(container) {
-  root = container;
+  root = container; dirty = false;
+  window.addEventListener('beforeunload', onBeforeUnload);
   stylesheet = document.createElement('link'); stylesheet.rel = 'stylesheet'; stylesheet.href = '/admin/natal-premiado.css'; document.head.append(stylesheet);
   await Promise.all([safeLoad(), loadTickets()]);
 }
-export function unmount() { tickets.request++; disposePresentation?.(); disposePresentation = null; stylesheet?.remove(); stylesheet = null; root = null; }
+export function unmount() { window.removeEventListener('beforeunload', onBeforeUnload); dirty = false; tickets.request++; disposePresentation?.(); disposePresentation = null; stylesheet?.remove(); stylesheet = null; root = null; }

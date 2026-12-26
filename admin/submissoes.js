@@ -195,7 +195,7 @@ function renderReviewForm(item) {
         <label class="submissions-field"><span>Organizador</span><input name="organizador" value="${escapeHtml(item.organizador || "")}"></label>
         <label class="submissions-field full"><span>Endereço</span><input name="endereco" value="${escapeHtml(item.endereco || "")}"></label>
         <label class="submissions-field"><span>WhatsApp</span><input name="whatsapp" value="${escapeHtml(item.whatsapp || "")}"></label>
-        <label class="submissions-field full"><span>Imagem oficial escolhida no CMS</span><input name="imagem_url" placeholder="Cole a URL da imagem escolhida no painel" value=""></label>
+        <label class="submissions-field full"><span>Imagem oficial escolhida no CMS</span><input name="imagem_url" type="text" inputmode="url" data-type="image" data-cms-image="true" data-media-folder="eventos" data-media-preset="wide" placeholder="Escolha da biblioteca ou envie uma imagem WebP" value="${escapeHtml(item.imagem_url || "")}"></label>
         <label class="submissions-field full"><span>Observações internas</span><textarea name="moderation_notes">${escapeHtml(item.moderation_notes || "")}</textarea></label>
       </div>`;
   }
@@ -211,7 +211,7 @@ function renderReviewForm(item) {
       <label class="submissions-field"><span>Site</span><input name="site" value="${escapeHtml(item.site || "")}"></label>
       <label class="submissions-field full"><span>Endereço</span><input name="endereco" value="${escapeHtml(item.endereco || "")}"></label>
       <label class="submissions-field full"><span>Horário</span><input name="horario" value="${escapeHtml(item.horario || "")}"></label>
-      <label class="submissions-field full"><span>Imagem oficial escolhida no CMS</span><input name="imagem_url" placeholder="Cole a URL da imagem/logotipo escolhida no painel" value=""></label>
+      <label class="submissions-field full"><span>Imagem oficial escolhida no CMS</span><input name="imagem_url" type="text" inputmode="url" data-type="image" data-cms-image="true" data-media-folder="guia" data-media-preset="card" placeholder="Escolha da biblioteca ou envie a imagem/logotipo WebP" value="${escapeHtml(item.imagem_url || "")}"></label>
       <label class="submissions-field full"><span>Observações internas</span><textarea name="moderation_notes">${escapeHtml(item.moderation_notes || "")}</textarea></label>
     </div>`;
 }

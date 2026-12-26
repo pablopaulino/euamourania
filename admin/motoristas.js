@@ -4,7 +4,14 @@ import { gerarSlug } from '../assets/js/utils.js';
 let app = null;
 let style = null;
 let moduleContext = {};
+let dirty = false;
 const state = { items: [], selected: null, creating: false, message: '' };
+function guardLeave() {
+  if (dirty && !confirm('Existem alterações não salvas no cadastro do motorista. Deseja sair mesmo assim?')) return false;
+  dirty = false;
+  return true;
+}
+const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } };
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const value = (data, name) => String(data.get(name) || '').trim() || null;
@@ -71,18 +78,22 @@ function editor(item) {
 }
 
 function bind(root) {
-  root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { state.selected = null; state.creating = true; state.message = ''; render(); }));
-  root.querySelectorAll('[data-select]').forEach(button => button.addEventListener('click', () => { state.selected = state.items.find(item => item.id === button.dataset.select) || null; state.creating = false; state.message = ''; render(); }));
-  root.querySelector('[data-cancel]')?.addEventListener('click', () => { state.creating = false; render(); });
-  root.querySelector('[data-delete]')?.addEventListener('click', async () => { if (!state.selected?.id || !confirm(`Excluir ${state.selected.nome}?`)) return; await excluirMotorista(state.selected.id); state.selected = null; state.message = 'Motorista excluído.'; await load(); });
-  root.querySelector('#driver-form')?.addEventListener('submit', async event => {
+  root.querySelectorAll('[data-new]').forEach(button => button.addEventListener('click', () => { if (!guardLeave()) return; state.selected = null; state.creating = true; state.message = ''; render(); }));
+  root.querySelectorAll('[data-select]').forEach(button => button.addEventListener('click', () => { if (!guardLeave()) return; state.selected = state.items.find(item => item.id === button.dataset.select) || null; state.creating = false; state.message = ''; render(); }));
+  root.querySelector('[data-cancel]')?.addEventListener('click', () => { if (!guardLeave()) return; state.creating = false; render(); });
+  root.querySelector('[data-delete]')?.addEventListener('click', async () => { if (!state.selected?.id || !confirm(`Excluir ${state.selected.nome}?`)) return; dirty = false; await excluirMotorista(state.selected.id); state.selected = null; state.message = 'Motorista excluído.'; await load(); });
+  const driverForm = root.querySelector('#driver-form');
+  driverForm?.addEventListener('input', () => { dirty = true; });
+  driverForm?.addEventListener('change', () => { dirty = true; });
+  driverForm?.addEventListener('submit', async event => {
     event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('[type="submit"]'); button.disabled = true;
     const data = new FormData(form); const nome = value(data, 'nome'); const previous = state.selected || {};
-    try { await salvarMotorista({ ...previous, id: state.selected?.id, nome, slug: value(data, 'slug') || gerarSlug(nome), descricao: value(data, 'descricao'), telefone: value(data, 'telefone'), whatsapp: value(data, 'whatsapp'), cidade: value(data, 'cidade') || 'Urânia - SP', regioes_atendidas: arrayValue(data, 'regioes_atendidas'), tipos_servico: arrayValue(data, 'tipos_servico'), observacao: value(data, 'observacao'), disponibilidade: value(data, 'disponibilidade') || 'consulte', ativo: data.get('ativo') === 'on', destaque: data.get('destaque') === 'on', ordem: Number(data.get('ordem') || 100) }); state.creating = false; state.message = 'Motorista salvo.'; await load(); }
+    try { await salvarMotorista({ ...previous, id: state.selected?.id, nome, slug: value(data, 'slug') || gerarSlug(nome), descricao: value(data, 'descricao'), telefone: value(data, 'telefone'), whatsapp: value(data, 'whatsapp'), cidade: value(data, 'cidade') || 'Urânia - SP', regioes_atendidas: arrayValue(data, 'regioes_atendidas'), tipos_servico: arrayValue(data, 'tipos_servico'), observacao: value(data, 'observacao'), disponibilidade: value(data, 'disponibilidade') || 'consulte', ativo: data.get('ativo') === 'on', destaque: data.get('destaque') === 'on', ordem: Number(data.get('ordem') || 100) }); dirty = false; state.creating = false; state.message = 'Motorista salvo.'; await load(); }
     catch (error) { state.message = `Não foi possível salvar: ${error.message || 'verifique os campos.'}`; render(); }
     finally { button?.removeAttribute('disabled'); }
   });
 }
 
-export async function mount(container, context = {}) { app = container || document.querySelector('#app-content'); moduleContext = context; ensureStyle(); context.setPrimaryAction?.('Novo motorista', () => { state.selected = null; state.creating = true; state.message = ''; render(); }); await load(); }
-export function unmount() { moduleContext.setPrimaryAction?.(null); moduleContext = {}; style?.remove(); style = null; app = null; }
+export const canLeave = guardLeave;
+export async function mount(container, context = {}) { app = container || document.querySelector('#app-content'); moduleContext = context; dirty = false; window.addEventListener('beforeunload', onBeforeUnload); ensureStyle(); context.setPrimaryAction?.('Novo motorista', () => { if (!guardLeave()) return; state.selected = null; state.creating = true; state.message = ''; render(); }); await load(); }
+export function unmount() { window.removeEventListener('beforeunload', onBeforeUnload); dirty = false; moduleContext.setPrimaryAction?.(null); moduleContext = {}; style?.remove(); style = null; app = null; }

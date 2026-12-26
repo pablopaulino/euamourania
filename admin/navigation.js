@@ -4,21 +4,21 @@ import { getAdminModule } from "./admin-modules.js";
 export const sections = [
   ["Visão geral", ["dashboard"]],
   ["Audiência & Métricas", ["audiencia", "saude_seo"]],
-  ["Notícias", ["noticias", "noticia_editor", "aprovacoes", "automacao_editorial"]],
+  ["Notícias", ["noticias", "noticia_editor", "aprovacoes"]],
   ["Agenda & Eventos", ["eventos", "eventos_principais", "eventos_edicoes"]],
   ["Categorias", ["categorias"]],
   ["Guia Comercial", ["guia_comercial", "catalogos", "guia_verificacao", "parceiros_log"]],
   ["Turismo", ["turismo", "turismo_verificacao"]],
   ["Serviços Urbanos", ["telefones_uteis", "motoristas", "achados_perdidos", "vantagens", "sugestoes_momento", "iniciativas", "natal_premiado"]],
   ["Vitrine de Links", ["links"]],
-  ["Publicidade", ["publicidade", "banners"]],
+  ["Publicidade", ["publicidade"]],
   ["Assinaturas Viva", ["viva_assinaturas"]],
   ["Melhores de Urânia", ["melhores"]],
   ["Central de Comunicação", ["comunicacao", "newsletters", "assinantes", "notificacoes", "submissoes", "colaboradores_voluntarios"]],
   ["Mídia", ["midia"]],
   ["Configurações Globais", ["configuracoes_site"]],
   ["Usuários & Permissões", ["usuarios"]],
-  ["Migração / Importação JSON", ["importacao"]]
+  ["Importar Guia JSON", ["importacao"]]
 ];
 
 const labels = {

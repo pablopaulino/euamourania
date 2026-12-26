@@ -1,24 +1,9 @@
 import { getSupabase, supabaseConfigurado } from "../assets/js/services/supabaseClient.js";
+import { permissoesPorFuncao, rotulosFuncoes, temPermissao } from "./rbac-rules.js";
 
-const permissoesPorFuncao={
-  super_admin:["*:*"] ,
-  administrador:["dashboard:acessar","insights:acessar","insights:ler","noticias:*","colaboradores:*","categorias:*","guia_comercial:*","turismo:*","eventos:*","submissoes:*","publicidade:*","comunicacao:*","notificacoes:*","melhores:*","links:*"],
-  editor:["dashboard:acessar","noticias:acessar","noticias:ler","noticias:criar","noticias:editar","noticias:publicar","categorias:acessar","categorias:ler","categorias:criar","categorias:editar","melhores:acessar","melhores:ler"],
-  redator:["dashboard:acessar","noticias:acessar","noticias:ler","noticias:criar","noticias:editar"],
-  comercial:["dashboard:acessar","guia_comercial:acessar","guia_comercial:ler","guia_comercial:criar","guia_comercial:editar","submissoes:*","publicidade:acessar","publicidade:ler","publicidade:criar","publicidade:editar","melhores:acessar","melhores:ler"],
-  comunicacao:["dashboard:acessar","comunicacao:acessar","comunicacao:ler","comunicacao:criar","comunicacao:editar","comunicacao:excluir","comunicacao:enviar","notificacoes:*","links:acessar","links:ler","links:criar","links:editar","links:excluir"],
-  visualizador:["dashboard:acessar","insights:acessar","insights:ler","noticias:ler","categorias:ler","guia_comercial:ler","turismo:ler","eventos:ler","publicidade:ler","comunicacao:ler","notificacoes:ler","melhores:acessar","melhores:ler","links:ler"]
-};
+export { permissoesPorFuncao, rotulosFuncoes, temPermissao };
+
 let acessoAtual=null;
-
-export const rotulosFuncoes={super_admin:"Super Admin",administrador:"Administrador",editor:"Editor",redator:"Redator",comercial:"Comercial",comunicacao:"Comunicação",visualizador:"Visualizador"};
-export function temPermissao(admin,modulo,acao="acessar"){
-  if(!admin?.ativo)return false;
-  const base=permissoesPorFuncao[admin.funcao]||[];
-  if(base.includes("*:*")||base.includes(`${modulo}:*`)||base.includes(`${modulo}:${acao}`))return true;
-  const extras=admin.permissoes_extra?.[modulo];
-  return Array.isArray(extras)&&extras.includes(acao);
-}
 export const obterAcessoAtual=()=>acessoAtual;
 
 export async function entrar(email,password){

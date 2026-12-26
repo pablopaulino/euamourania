@@ -18,6 +18,7 @@ const [
   adminScript,
   adminAccessControl,
   adminAuth,
+  adminRbacRules,
   sitemap,
   searchService
 ] = await Promise.all([
@@ -32,6 +33,7 @@ const [
   read("admin/admin.js"),
   read("admin/admin-modules.js"),
   read("admin/auth.js"),
+  read("admin/rbac-rules.js"),
   read("api/sitemaps.js"),
   read("assets/js/services/searchService.js")
 ]);
@@ -56,7 +58,7 @@ must(adminIndex.includes('"colaboradores_voluntarios"'), "Menu administrativo de
 must(adminScript.includes("colaboradores_voluntarios"), "Recurso administrativo de colaboradores ausente.");
 must(adminScript.includes("colaboradoresNovos") && adminScript.includes("recentCollaborators"), "Dashboard nao integra colaboradores voluntarios.");
 must(adminAccessControl.includes("colaboradores_voluntarios") && adminAccessControl.includes("colaboradores"), "Menu dinamico nao conhece colaboradores.");
-must(adminAuth.includes("colaboradores:*"), "Permissoes administrativas de colaboradores ausentes.");
+must((adminAuth + adminRbacRules).includes("colaboradores:*") || ((adminAuth + adminRbacRules).includes("colaboradores:acessar") && (adminAuth + adminRbacRules).includes("colaboradores:editar")), "Permissoes administrativas de colaboradores ausentes.");
 must(adminScript.includes('type==="tags"'), "Campo de interesses como tags ausente.");
 must(adminScript.includes('type==="volunteer-status"'), "Status dos colaboradores ausente.");
 must(adminScript.includes('split(",")'), "Conversao de interesses para lista ausente.");

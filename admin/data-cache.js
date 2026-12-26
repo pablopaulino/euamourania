@@ -19,7 +19,9 @@ export function cachedSummary(key, load) {
 }
 const readOnlyRpcs = new Set([
   "admin_listar_achados_pendentes", "listar_midias_cms", "obter_audiencia_app", "obter_audiencia_avancada",
-  "obter_audiencia_melhores", "exportar_catalogo", "melhores_obter_apuracao", "melhores_consultar_agendamento"
+  "obter_audiencia_melhores", "obter_resumo_dashboard_audiencia", "obter_progresso_metas_audiencia",
+  "exportar_catalogo", "melhores_obter_apuracao", "melhores_consultar_agendamento",
+  "natal_listar_bilhetes_admin", "natal_consultar_bilhete"
 ]);
 export let revision = 0;
 

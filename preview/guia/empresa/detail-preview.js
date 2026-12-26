@@ -2,7 +2,8 @@ import { DAYS, parseHours, openingState } from "/assets/js/guideHours.mjs";
 import { watchGuideRecognitions } from "/assets/js/pages/guide-recognition.js";
 import { cardImage } from "/assets/card-images/card-image.mjs";
 import { verifiedName } from "/assets/js/viva-verified.js";
-import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
+import { callPublicRpc, fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
+import { isCatalogShowcaseEnabled, renderCatalogShowcase, bindCatalogShowcase } from "/assets/js/catalog-showcase.mjs";
 import { definirMeta, gerarSlug, textoPuro } from "/assets/js/utils.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 import "../banners-preview.js";
@@ -152,6 +153,7 @@ function hydrateServerBusiness(item) {
     } catch { location.href=`https://wa.me/?text=${encodeURIComponent(`${item.nome} no Guia Eu Amo Urânia: ${canonical}`)}`; }
   });
   window.dispatchEvent(new CustomEvent("guia:renderizado",{detail:{id:item.id}}));
+  scheduleCatalogShowcase(item);
   relatedData(item).then(related=>{
     const target=root.querySelector("#guide-related-ssr"); if(!target)return;
     target.innerHTML=`${related.companies.length ? `<section class="detail-related detail-container">${sectionHeading("Mais no Guia",`Outras opções em ${item.categoria_nome || "Urânia"}`,"Empresas e serviços que também podem ajudar você.",guideListUrl)}<div class="company-related-grid">${related.companies.map(companyCard).join("")}</div></section>` : ""}${related.tourism.length ? `<section class="tourism-related"><div class="detail-container">${sectionHeading("Descubra Urânia","Tem sempre algo para conhecer.","Lugares, sabores e experiências perto de você.","/turismo.html")}<div class="tourism-related-grid">${related.tourism.map(tourismCard).join("")}</div></div></section>` : ""}${related.news.length ? `<section class="detail-related detail-container">${sectionHeading("Agora em Urânia","O que está acontecendo na cidade.","Informação local, direta e feita para quem vive aqui.","/news/")}<div class="news-related-grid">${related.news.map(newsCard).join("")}</div></section>` : ""}`;
@@ -250,6 +252,7 @@ async function render() {
       } catch { location.href = `https://wa.me/?text=${encodeURIComponent(`${item.nome} no Guia Eu Amo Urânia: ${canonical}`)}`; }
     });
     window.dispatchEvent(new CustomEvent("guia:renderizado", { detail:{ id:item.id } }));
+    scheduleCatalogShowcase(item);
   } catch (error) {
     console.error(error);
     if (!hasServerContent) root.innerHTML = '<p class="detail-error">Não foi possível carregar esta empresa.</p>';
@@ -269,6 +272,40 @@ header?.querySelector(".header-search-close")?.addEventListener("click", closeSe
 document.addEventListener("keydown", event => { if (event.key === "Escape") closeSearch(); });
 document.querySelectorAll("#year").forEach(element => { element.textContent = new Date().getFullYear(); });
 getAppDownloadConfig().then(app => document.querySelectorAll("[data-app-download]:not(.app-shortcut)").forEach(link => { link.href = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app.html"; })).catch(() => {});
+
+function scheduleCatalogShowcase(item) {
+  if (!item?.id || !publicSupabaseConfigured()) return;
+  const tryMount = async cfg => {
+    if (!isCatalogShowcaseEnabled(cfg) || root.querySelector("[data-guide-catalog-showcase]")) return;
+    try {
+      const catalogs = await callPublicRpc("obter_vitrine_catalogos_empresa", { p_empresa_id: item.id });
+      if (!Array.isArray(catalogs) || !catalogs.length || root.querySelector("[data-guide-catalog-showcase]")) return;
+      if (!document.querySelector("link[data-catalog-showcase-css]")) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "/assets/css/catalog-showcase.css";
+        link.dataset.catalogShowcaseCss = "true";
+        document.head.append(link);
+      }
+      const section = document.createElement("section");
+      section.className = "detail-container";
+      section.dataset.guideCatalogShowcase = "true";
+      section.innerHTML = catalogs.map(doc => `<div class="guide-catalog-showcase-wrap">${renderCatalogShowcase(doc, {
+        companyName: item.nome || "",
+        whatsapp: item.whatsapp || ""
+      })}</div>`).join("");
+      const anchor = root.querySelector(".guide-owner-cta") || root.querySelector(".detail-related");
+      if (anchor) anchor.before(section);
+      else root.querySelector(".business-page")?.append(section);
+      section.querySelectorAll(".guide-catalog-showcase-wrap").forEach(wrap => bindCatalogShowcase(wrap));
+    } catch {}
+  };
+  if (window.__siteConfig) {
+    tryMount(window.__siteConfig);
+  } else {
+    window.addEventListener("siteconfig:ready", event => tryMount(event.detail), { once: true });
+  }
+}
 
 function configureNewsletter() {
   const signup = document.querySelector(".newsletter-signup");

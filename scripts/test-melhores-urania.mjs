@@ -18,7 +18,7 @@ const service = read("assets/js/services/melhoresService.js");
 const index = read("admin/navigation.js");
 const admin = read("admin/admin.js");
 const modules = read("admin/admin-modules.js");
-const auth = read("admin/auth.js");
+const auth = read("admin/auth.js") + "\n" + read("admin/rbac-rules.js");
 const access = read("admin/access-control.js");
 const docs = read("DOCS/MELHORES-DE-URANIA.md");
 const guide = read("DOCS/GUIA-OPERACIONAL-MELHORES-DE-URANIA.md");
@@ -77,7 +77,7 @@ for (const tab of ["dashboard", "editions", "categories", "nominees"]) {
   must(adminHtml.includes(`data-tab="${tab}"`) || adminHtml.includes(`${tab}-view`), `Aba ausente: ${tab}`);
 }
 must(index.includes('["melhores"]') && admin.includes('melhores: {') && admin.includes('import("./melhores.js")') && modules.includes('route: "/admin/melhores"'), "Menu principal não aponta para o módulo Melhores de Urânia");
-must(modules.includes('permission: "melhores"') && auth.includes("melhores:*"), "Permissões locais do módulo não foram registradas");
+must(modules.includes('permission: "melhores"') && (auth.includes("melhores:*") || (auth.includes("melhores:acessar") && auth.includes("melhores:publicar_app"))), "Permissões locais do módulo não foram registradas");
 must(read("admin/melhores.html").includes('location.replace("/admin/melhores"'), "Controle visual de acesso não reconhece melhores.html");
 must(docs.includes("Retenção de votos") && docs.includes("RLS e permissões"), "Documentação técnica incompleta");
 must(guide.includes("Criar uma edição") && guide.includes("Criar indicados"), "Guia operacional incompleto");

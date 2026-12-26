@@ -20,6 +20,13 @@ let app = null;
 let moduleStyle = null;
 let cleanupHandlers = [];
 let moduleContext = {};
+let dirty = false;
+
+export function canLeave() {
+  if (dirty && !confirm("Existem alterações não salvas nesta iniciativa. Deseja sair mesmo assim?")) return false;
+  dirty = false;
+  return true;
+}
 
 const state = {
   items: [],
@@ -414,6 +421,7 @@ function render() {
 
 function bind(root) {
   root.querySelectorAll("[data-new-initiative]").forEach(button => button.addEventListener("click", () => {
+    if (!canLeave()) return;
     state.selected = null;
     state.creating = true;
     state.help = [];
@@ -422,6 +430,7 @@ function bind(root) {
   }));
 
   root.querySelector("[data-dashboard]")?.addEventListener("click", () => {
+    if (!canLeave()) return;
     state.selected = null;
     state.creating = false;
     state.help = [];
@@ -430,13 +439,18 @@ function bind(root) {
   });
 
   root.querySelectorAll("[data-select]").forEach(button => button.addEventListener("click", async () => {
-    if (!button.dataset.select) return;
+    if (!button.dataset.select || !canLeave()) return;
     state.selected = state.items.find(item => item.id === button.dataset.select) || null;
     state.creating = false;
     state.help = state.selected ? await listarFormasAjuda(state.selected.id) : [];
     state.message = "";
     render();
   }));
+
+  root.querySelectorAll("#initiative-form,#help-form").forEach(formEl => {
+    formEl.addEventListener("input", () => { dirty = true; });
+    formEl.addEventListener("change", () => { dirty = true; });
+  });
 
   root.querySelector("#initiative-form select[name='tipo']")?.addEventListener("change", event => {
     const isProject = event.currentTarget.value === "projeto";
@@ -483,6 +497,7 @@ function bind(root) {
         state.creating = false;
         state.help = [];
       }
+      dirty = false;
       state.message = "Iniciativa salva.";
       await load();
     } catch (error) {
@@ -506,6 +521,7 @@ function bind(root) {
       ordem: Number(formData.get("ordem") || 100),
       ativo: true
     });
+    dirty = false;
     state.message = "Forma de ajuda salva.";
     await load();
   });
@@ -520,7 +536,12 @@ function bind(root) {
 export async function mount(container, context = {}) {
   app = container || document.querySelector("#app-content");
   moduleContext = context;
+  dirty = false;
+  const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+  window.addEventListener("beforeunload", onBeforeUnload);
+  addCleanup(() => window.removeEventListener("beforeunload", onBeforeUnload));
   context.setPrimaryAction?.("Nova iniciativa", () => {
+    if (!canLeave()) return;
     state.selected = null;
     state.creating = true;
     state.help = [];
@@ -532,6 +553,7 @@ export async function mount(container, context = {}) {
 }
 
 export function unmount() {
+  dirty = false;
   moduleContext.setPrimaryAction?.(null);
   moduleContext = {};
   cleanupHandlers.forEach(handler => handler());

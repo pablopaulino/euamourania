@@ -10,7 +10,13 @@ let moduleContext = {};
 let cleanupHandlers = [];
 let mounted = false;
 let runId = 0;
+let campaignDirty = false;
 let lastList = { tab:"dashboard", page:1, search:"", status:"", type:"" };
+export function canLeave() {
+  if (campaignDirty && !confirm("Existem alterações não salvas nesta campanha. Deseja sair mesmo assim?")) return false;
+  campaignDirty = false;
+  return true;
+}
 const $ = s => root.querySelector(s);
 const $$ = s => Array.from(root.querySelectorAll(s));
 const state = { page: 1, perPage: 10, total: 0, timer: null, toastTimers: [], summaries: new Map(), currentConfig: {}, subscriptions: [], requests: [] };
@@ -188,55 +194,24 @@ function renderShell(container) {
 
 function enhanceCommercialArea() {
   const heading = $(".ads-heading");
-  if (heading && !$("#add-subscriber")) {
-    heading.insertAdjacentHTML("beforeend", '<button class="admin-button secondary" id="add-subscriber">+ Assinante</button>');
+  if (heading && !$("#open-viva-subscriptions")) {
+    heading.insertAdjacentHTML("beforeend", '<a class="admin-button secondary" id="open-viva-subscriptions" href="/admin/viva-assinaturas">Assinaturas Viva →</a>');
   }
   const tabs = $(".ads-tabs");
-  if (tabs && !tabs.querySelector('[data-tab="subscriptions"]')) {
-    tabs.querySelector('[data-tab="form"]')?.insertAdjacentHTML("beforebegin", '<button class="ads-tab" data-tab="subscriptions">Assinantes</button><button class="ads-tab" data-tab="requests">Solicitações</button><button class="ads-tab" data-tab="subscription-form" hidden>Editar assinante</button>');
+  if (tabs && !tabs.querySelector('[data-tab="requests"]')) {
+    tabs.querySelector('[data-tab="form"]')?.insertAdjacentHTML("beforebegin", '<button class="ads-tab" data-tab="requests">Solicitações (/divulgue)</button>');
   }
   const campaigns = $("#campaigns-view");
-  if (campaigns && !$("#subscriptions-view")) {
+  if (campaigns && !$("#requests-view")) {
     campaigns.insertAdjacentHTML("afterend", `
-      <section id="subscriptions-view" class="hidden">
-        <article class="admin-card">
-          <div class="commercial-section-head">
-            <div><h3>Assinantes ativos</h3><p>Planos mensais, próximas cobranças e entregas do mês.</p></div>
-            <button class="admin-button" id="add-subscriber-inline">Adicionar assinante</button>
-          </div>
-          <div id="subscriptions-list" class="subscription-list"><div class="skeleton"></div></div>
-        </article>
-      </section>
       <section id="requests-view" class="hidden">
         <article class="admin-card">
           <div class="commercial-section-head">
-            <div><h3>Solicitações de /divulgue</h3><p>Aprove uma solicitação para transformá-la em assinatura permanente.</p></div>
+            <div><h3>Solicitações recebidas em /divulgue</h3><p>Leads enviados pelo formulário comercial do site. Para gerenciar planos ativos de parceiros do Guia e App, use o módulo oficial <strong>Assinaturas Viva</strong>.</p></div>
+            <a class="admin-button secondary" href="/admin/viva-assinaturas">Abrir Assinaturas Viva</a>
           </div>
           <div id="requests-list" class="request-list"><div class="skeleton"></div></div>
         </article>
-      </section>
-      <section id="subscription-form-view" class="ads-form">
-        <form id="subscription-form">
-          <input type="hidden" name="id">
-          <article class="admin-card">
-            <h3>Assinatura comercial</h3>
-            <div class="ads-form-grid">
-              <div class="ads-field"><label for="sub_empresa_nome">Empresa *</label><input id="sub_empresa_nome" name="empresa_nome" required maxlength="140"></div>
-              <div class="ads-field"><label for="sub_responsavel_nome">Responsável</label><input id="sub_responsavel_nome" name="responsavel_nome" maxlength="140"></div>
-              <div class="ads-field"><label for="sub_plano">Plano</label><select id="sub_plano" name="plano">${planOptions()}</select></div>
-              <div class="ads-field"><label for="sub_valor_mensal">Valor mensal</label><input id="sub_valor_mensal" name="valor_mensal" type="number" min="0" step="0.01" value="89"></div>
-              <div class="ads-field"><label for="sub_status">Status</label><select id="sub_status" name="status"><option value="ativa">Ativa</option><option value="pendente">Pendente</option><option value="pausada">Pausada</option><option value="cancelada">Cancelada</option></select></div>
-              <div class="ads-field"><label for="sub_data_inicio">Data de início</label><input id="sub_data_inicio" name="data_inicio" type="date"></div>
-              <div class="ads-field"><label for="sub_proxima_cobranca">Próxima cobrança</label><input id="sub_proxima_cobranca" name="proxima_cobranca" type="date"></div>
-              <div class="ads-field"><label for="sub_whatsapp">WhatsApp</label><input id="sub_whatsapp" name="whatsapp" inputmode="tel"></div>
-              <div class="ads-field"><label for="sub_email">E-mail</label><input id="sub_email" name="email" type="email"></div>
-              <div class="ads-field"><label for="sub_instagram">Instagram</label><input id="sub_instagram" name="instagram"></div>
-              <div class="ads-field"><label for="sub_categoria">Categoria</label><input id="sub_categoria" name="categoria"></div>
-              <div class="ads-field full"><label for="sub_observacoes">Observações</label><textarea id="sub_observacoes" name="observacoes" rows="3"></textarea></div>
-            </div>
-          </article>
-          <div class="form-actions"><button type="button" class="admin-button secondary" id="cancel-subscription-form">Cancelar</button><button type="submit" class="admin-button" id="save-subscription">Salvar assinatura</button></div>
-        </form>
       </section>`);
   }
 }
@@ -385,7 +360,7 @@ async function loadDashboard() {
     const impressions=summary.reduce((a,x)=>a+Number(x.impressoes||0),0);
     const clicks=summary.reduce((a,x)=>a+Number(x.cliques||0),0);
     const ctr=impressions ?clicks*100/impressions : 0;
-    const commercialCards=[["Assinantes ativos",commercialSummary?.assinantes_ativos??0],["MRR",fmtCurrency(commercialSummary?.mrr||0)],["Novas solicitações",requests.length],["Pagamentos pendentes",commercialSummary?.pagamentos_pendentes??0],["Campanhas ativas",active],["CTR geral",ctr.toFixed(2)+"%"]];
+    const commercialCards=[["Campanhas cadastradas",summary.length],["Campanhas ativas",active],["Programadas",scheduled],["Impressões totais",fmtNumber(impressions)],["Cliques totais",fmtNumber(clicks)],["CTR geral",ctr.toFixed(2)+"%"]];
     $("#metrics").innerHTML=commercialCards.map(([label,value])=>`<div class="metric-card"><span>${label}</span><strong>${value}</strong></div>`).join("");
     $("#campaign-summary").innerHTML=summary.length ?`<p><strong>${summary.length}</strong> campanhas cadastradas</p><p><strong>${active}</strong> entregando anúncios agora</p><p><strong>${scheduled}</strong> programadas para começar</p>` : '<div class="empty-state"><strong>Nenhuma campanha ainda</strong>Crie a primeira campanha para começar.</div>';
     renderChart(daily);
@@ -418,6 +393,7 @@ async function loadCampaigns() {
 }
 
 function openForm(campaign=null) {
+  campaignDirty = false;
   const form=$("#campaign-form"); form.reset(); form.elements.id.value=""; form.elements.prioridade.value=0; form.elements.popup_atraso_seg.value=3; form.elements.abrir_nova_aba.checked=true; form.elements.popup_uma_vez.checked=true; form.elements.popup_botao_fechar.checked=true;
   state.currentConfig={};form.elements.formato.value="automatico";form.elements.rotacao_segundos.value=8;
   $$('[name="posicoes"]').forEach(x=>x.checked=false);
@@ -575,7 +551,7 @@ async function handleSave(event) {
     if(campaign.status!=="rascunho"&&!campaign.imagem_url&&!campaign.video_url&&!nativeContent) throw new Error("Adicione uma imagem, vídeo ou conteúdo nativo antes de ativar a campanha.");
     if(campaign.data_inicio&&campaign.data_fim&&campaign.data_fim<campaign.data_inicio) throw new Error("A data final deve ser posterior à data inicial.");
     const selected=[...form.querySelectorAll('[name="posicoes"]:checked')].map(x=>x.value); if(!selected.length&&campaign.tipo!=="popup") throw new Error("Escolha ao menos um local de exibição.");
-    await salvarCampanha(campaign,selected); state.summaries.clear(); toast("Campanha salva com sucesso."); switchView("campaigns");
+    await salvarCampanha(campaign,selected); campaignDirty = false; state.summaries.clear(); toast("Campanha salva com sucesso."); switchView("campaigns");
   } catch(error) { toast(errorMessage(error),"error"); }
   finally { button.disabled=false; button.textContent="Salvar campanha"; }
 }
@@ -612,9 +588,11 @@ function bindEvents() {
   addListener($("#cancel-subscription-form"),"click",()=>switchView("subscriptions"));
   addListener($("#subscription-form"),"submit",handleSubscriptionSave);
   addListener($("#sub_plano"),"change",event=>{$("#sub_valor_mensal").value=planoComercial(event.target.value).valor});
-  addListener($("#cancel-form"),"click",()=>switchView("campaigns"));
-  addListener($("#tipo"),"change",()=>{togglePopup();updateCreativePreview()});
+  addListener($("#cancel-form"),"click",()=>{ if (!canLeave()) return; switchView("campaigns"); });
+  addListener($("#tipo"),"change",()=>{ campaignDirty = true; togglePopup();updateCreativePreview()});
   addListener($("#campaign-form"),"submit",handleSave);
+  addListener($("#campaign-form"),"input",()=>{ campaignDirty = true; });
+  addListener(window,"beforeunload",e=>{ if (campaignDirty) { e.preventDefault(); e.returnValue = ""; } });
   [["logo-upload","logo_empresa_url","logo-state"],["image-upload","imagem_url","image-state"],["mobile-image-upload","imagem_mobile_url","mobile-image-state"],["video-upload","video_url","video-state"]].forEach(([a,b,c])=>addListener($("#"+a),"change",e=>upload(e.target,$("#"+b),$("#"+c))));
   addListener($("#campaign-form"),"input",event=>{if(["formato","tipo","imagem_url","imagem_mobile_url","video_url","logo_empresa_url","titulo_publico","texto_publico","texto_botao","empresa_anunciante"].includes(event.target.name))updateCreativePreview()});
   addListener($("#positions"),"change",event=>{if(event.target.matches('[name="posicoes"]'))syncPositionCards()});
@@ -632,6 +610,7 @@ function bindEvents() {
 function resetState() {
   clearTimeout(state.timer);
   state.toastTimers.forEach(timer => clearTimeout(timer));
+  campaignDirty = false;
   state.page = 1;
   state.perPage = 10;
   state.total = 0;

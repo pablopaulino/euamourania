@@ -214,3 +214,140 @@ export function mountGuideSeoCopilot(form) {
   form.addEventListener("change", refreshChecks);
   refreshChecks();
 }
+
+export function mountTourismSeoCopilot(form) {
+  if (!form || form.dataset.tourismSeoMounted) return;
+  form.dataset.tourismSeoMounted = "1";
+
+  const footer = form.querySelector("footer.form-actions");
+  const section = document.createElement("section");
+  section.className = "panel admin-form-section seo-copilot-section";
+  section.innerHTML = `
+    <header class="admin-form-section-head">
+      <span>★</span>
+      <div>
+        <h3>SEO de Turismo &amp; Copiloto com IA (Padrão Google)</h3>
+        <p>Fortaleça a descoberta regional dos atrativos de Urânia - SP com descrição rica, localização e metadados sem corte.</p>
+      </div>
+    </header>
+    <div class="seo-copilot-body">
+      <div class="seo-copilot-bar">
+        <div class="seo-copilot-badges">
+          <strong data-tourism-seo-score>SEO Turismo: —</strong>
+          <small>Schema.org automático: TouristAttraction</small>
+        </div>
+        <button type="button" class="admin-button" data-tourism-seo-run>✨ Sugerir SEO de Turismo com IA</button>
+      </div>
+      <ul class="seo-copilot-checks" data-tourism-seo-checks></ul>
+      <p class="seo-copilot-status" role="status" aria-live="polite" data-tourism-seo-status></p>
+      <div class="seo-copilot-result" data-tourism-seo-result hidden></div>
+    </div>
+  `;
+  if (footer) footer.before(section);
+  else form.append(section);
+
+  const scoreEl = section.querySelector("[data-tourism-seo-score]");
+  const checksEl = section.querySelector("[data-tourism-seo-checks]");
+  const statusEl = section.querySelector("[data-tourism-seo-status]");
+  const resultEl = section.querySelector("[data-tourism-seo-result]");
+  const runBtn = section.querySelector("[data-tourism-seo-run]");
+
+  const readState = () => {
+    const catSelect = form.elements?.cms_categoria_id || form.elements?.categoria_id;
+    const categoriaNome = form.elements?.categoria_nome?.value?.trim()
+      || catSelect?.selectedOptions?.[0]?.textContent?.trim()
+      || "";
+    const editorHtml = document.querySelector("#editor .ql-editor")?.innerHTML || form.elements?.conteudo_html?.value || "";
+    return {
+      nomeRaw: form.elements?.nome?.value || "",
+      nome: (form.elements?.nome?.value || "").trim(),
+      categoria_nome: categoriaNome === "Selecione uma categoria" ? "" : categoriaNome,
+      descricao: form.elements?.descricao?.value?.trim() || "",
+      conteudo_html: editorHtml,
+      endereco: form.elements?.endereco?.value?.trim() || "",
+      horario: form.elements?.horario?.value?.trim() || "",
+      mapa_url: form.elements?.mapa_url?.value?.trim() || "",
+      latitude: form.elements?.latitude?.value?.trim() || "",
+      longitude: form.elements?.longitude?.value?.trim() || "",
+      imagem_url: form.elements?.imagem_url?.value?.trim() || "",
+      seo_titulo: form.elements?.seo_titulo?.value?.trim() || "",
+      seo_descricao: form.elements?.seo_descricao?.value?.trim() || ""
+    };
+  };
+
+  const refreshChecks = () => {
+    const s = readState();
+    const hasLoc = Boolean(s.endereco || s.mapa_url || (s.latitude && s.longitude));
+    const items = [
+      ["Nome do atrativo limpo", Boolean(s.nome) && s.nome === s.nomeRaw, s.nome !== s.nomeRaw ? "Remova espaços extras." : ""],
+      ["Descrição rica (≥ 140 chars)", s.descricao.length >= 140, `${s.descricao.length} chars (ideal ≥ 140 para SEO regional)`],
+      ["Título SEO (35–60 chars)", s.seo_titulo.length >= 35 && s.seo_titulo.length <= 62, `${s.seo_titulo.length} chars${s.seo_titulo && !norm(s.seo_titulo).includes("urania") ? " · inclua Urânia - SP" : ""}`],
+      ["Descrição SEO (115–160 chars)", s.seo_descricao.length >= 115 && s.seo_descricao.length <= 160, `${s.seo_descricao.length}/160 chars`],
+      ["Localização / rota definida", hasLoc, hasLoc ? "OK" : "Preencha endereço, mapa ou latitude/longitude"],
+      ["Horário de visitação", Boolean(s.horario), s.horario ? "OK" : "Informe dias/horários de visitação"],
+      ["Foto principal preenchida", Boolean(s.imagem_url), s.imagem_url ? "OK" : "Essencial para Google Imagens e Discover"]
+    ];
+    const okCount = items.filter(([, ok]) => ok).length;
+    const pct = Math.round((okCount / items.length) * 100);
+    scoreEl.textContent = `SEO Turismo: ${pct}% (${okCount}/${items.length})`;
+    scoreEl.dataset.level = pct >= 85 ? "ok" : pct >= 55 ? "mid" : "low";
+    checksEl.innerHTML = items.map(([label, ok, detail]) =>
+      `<li class="${ok ? "ok" : "warn"}"><span>${ok ? "✓" : "!"}</span><strong>${esc(label)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}</li>`
+    ).join("");
+  };
+
+  let lastSuggestion = null;
+  runBtn.addEventListener("click", async () => {
+    const s = readState();
+    runBtn.disabled = true;
+    runBtn.textContent = "Analisando atrativo…";
+    statusEl.textContent = "";
+    try {
+      const data = await requestSeoAssist({ tipo: "turismo", ...s });
+      lastSuggestion = data;
+      resultEl.hidden = false;
+      resultEl.innerHTML = `
+        <div class="seo-copilot-preview">
+          <p class="seo-copilot-origin">Origem: <strong>${data.origem === "gemini" ? `IA Gemini (${esc(data.modelo || "padrão")})` : "Análise editorial automática"}</strong> · Schema: <strong>TouristAttraction</strong></p>
+          <dl>
+            <div><dt>Título SEO sugerido (${(data.seo_titulo || "").length} chars)</dt><dd>${esc(data.seo_titulo || "")}</dd></div>
+            <div><dt>Descrição SEO sugerida (${(data.seo_descricao || "").length} chars)</dt><dd>${esc(data.seo_descricao || "")}</dd></div>
+            <div><dt>Descrição completa sugerida (${(data.descricao_sugerida || "").length} chars)</dt><dd>${esc(data.descricao_sugerida || "")}</dd></div>
+          </dl>
+          ${Array.isArray(data.alertas) && data.alertas.length ? `<ul class="seo-copilot-alerts">${data.alertas.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+          <div class="seo-copilot-actions">
+            <button type="button" class="admin-button" data-apply-tourism-seo="meta">Aplicar Título + Descrição SEO</button>
+            <button type="button" class="admin-button secondary" data-apply-tourism-seo="all">Aplicar também na Descrição</button>
+          </div>
+          <small>Revise sempre antes de clicar em Salvar.</small>
+        </div>
+      `;
+      statusEl.textContent = "Sugestões prontas para revisão humana.";
+    } catch (error) {
+      statusEl.textContent = error.message || "Falha ao consultar o assistente.";
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "✨ Sugerir SEO de Turismo com IA";
+    }
+  });
+
+  resultEl.addEventListener("click", event => {
+    const btn = event.target.closest("[data-apply-tourism-seo]");
+    if (!btn || !lastSuggestion) return;
+    const mode = btn.dataset.applyTourismSeo;
+    if (form.elements?.nome) setFormFieldValue(form, "nome", form.elements.nome.value.trim());
+    if (lastSuggestion.seo_titulo) setFormFieldValue(form, "seo_titulo", lastSuggestion.seo_titulo);
+    if (lastSuggestion.seo_descricao) setFormFieldValue(form, "seo_descricao", lastSuggestion.seo_descricao);
+    if (mode === "all" && lastSuggestion.descricao_sugerida) {
+      setFormFieldValue(form, "descricao", lastSuggestion.descricao_sugerida);
+    }
+    statusEl.textContent = mode === "all"
+      ? "Campos de SEO e descrição do atrativo preenchidos. Revise e clique em Salvar."
+      : "Título SEO e Descrição SEO aplicados. Revise e clique em Salvar.";
+    refreshChecks();
+  });
+
+  form.addEventListener("input", refreshChecks);
+  form.addEventListener("change", refreshChecks);
+  refreshChecks();
+}

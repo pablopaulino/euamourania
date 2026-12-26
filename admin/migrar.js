@@ -2,21 +2,16 @@ import { exigirAdministrador } from "./auth.js";
 import { getSupabase } from "../assets/js/services/supabaseClient.js";
 import { gerarSlug } from "../assets/js/utils.js";
 
-const linksIniciais = [["Nosso site","https://euamourania.com.br/","🌐"],["Canal WhatsApp","https://whatsapp.com/channel/0029VapPdlLGpLHTXQELk210","💬"],["WhatsApp","https://wa.me/5517976005583","📱"],["YouTube","https://www.youtube.com/@EuAmoUr%C3%A2nia","▶️"],["Instagram","https://instagram.com/euamourania","📷"],["Facebook","https://facebook.com/euamourania","👥"],["X (Twitter)","https://x.com/euamourania","X"],["TikTok","https://tiktok.com/@euamourania","♪"]].map(([titulo,url,icone],ordem)=>({titulo,url,icone,ordem,status:"ativo"}));
-const allowedStatus = new Set(["rascunho","publicado","arquivado"]);
-const esc = value => String(value ?? "").replace(/[&<>'"]/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[char]));
-const textoPuro = (html = "") => { const el = document.createElement("div"); el.innerHTML = html; return (el.textContent || "").replace(/\s+/g, " ").trim(); };
+const allowedStatus = new Set(["rascunho", "publicado", "arquivado"]);
+const esc = value => String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
 
 let root = document;
 let shellContainer = null;
 let moduleContext = {};
 let acesso = null;
-let statusEl = null;
-let migrationButton = null;
 let importState = { itens: [], arquivo: null };
 let cleanupHandlers = [];
 let mounted = false;
-let runId = 0;
 
 const $ = selector => root.querySelector(selector);
 
@@ -42,61 +37,10 @@ function ensureImportStyles() {
   addCleanup(() => style.remove());
 }
 
-function renderShell(container) {
-  container.classList.add("importacao-module");
-  container.innerHTML = `<section class="panel"><div class="panel-header"><div><h2>Importação segura</h2><p>Transfere notícias, guia, turismo, categorias e links para o Supabase. Nenhuma Secret Key é utilizada.</p></div></div><div class="resource-form"><div class="full-row"><p>Você pode repetir a operação: notícias, guia, turismo e categorias são atualizados pelo slug; links existentes não são duplicados.</p><button id="run-migration" class="admin-button" type="button">Migrar dados agora</button><p id="migration-status" class="form-message" role="status">Verificando acesso...</p></div></div></section>`;
-}
-
-async function lerJson(caminho) {
-  const response = await fetch(caminho, { cache: "no-store" });
-  if (!response.ok) throw new Error(`Não foi possível ler ${caminho}.`);
-  const texto = await response.text();
-  try { return JSON.parse(texto); }
-  catch { return JSON.parse(texto.replace(/,\s*]/g, "]")); }
-}
-
-async function migrar() {
-  if (!migrationButton || !statusEl) return;
-  migrationButton.disabled = true;
-  statusEl.textContent = "Lendo os dados e preparando a importação...";
-  const localRun = runId;
-  const supabase = getDb();
-  try {
-    const [noticiasAntigas, guiaAntigo] = await Promise.all([lerJson("../news-data.json"), lerJson("../guia-data.json")]);
-    const noticias = noticiasAntigas.map(item => {
-      const resumo = textoPuro(item.content).slice(0, 240);
-      return { titulo:item.title, slug:gerarSlug(item.title), resumo, conteudo_html:item.content || "", imagem_url:item.image || null, categoria_nome:"Notícias", autor:(item.author || "Equipe Eu Amo Urânia").replace(/^\s*Por\s+/i, ""), status:"publicado", destaque:item.id === 1, publicado_em:item.date ? `${item.date}T12:00:00-03:00` : new Date().toISOString(), seo_titulo:item.title, seo_descricao:resumo.slice(0,160) };
-    });
-    const guia = guiaAntigo.map(item => ({ nome:item.nome, slug:gerarSlug(item.nome), categoria_nome:item.categoria || "outros", descricao:item.descricao || "", imagem_url:item.imagem || null, whatsapp:item.whatsapp || null, instagram:item.instagram || null, endereco:item.endereco || null, recomendado:Boolean(item.destaque), status:"publicado", seo_titulo:item.nome, seo_descricao:textoPuro(item.descricao || "").slice(0,160) }));
-    const turismo = guiaAntigo.filter(item => item.categoria === "turismo").map(item => ({ nome:item.nome, slug:gerarSlug(item.nome), descricao:item.descricao || "", conteudo_html:item.descricao ? `<p>${item.descricao}</p>` : "", imagem_url:item.imagem || null, endereco:item.endereco || null, whatsapp:item.whatsapp || null, status:"publicado", destaque:Boolean(item.destaque), seo_titulo:`${item.nome} | Turismo em Urânia`, seo_descricao:textoPuro(item.descricao || "").slice(0,160) }));
-    const categorias = [{nome:"Notícias",slug:"noticias",tipo:"noticias",ordem:0,status:"ativo"}, ...[...new Set(guiaAntigo.map(item => item.categoria).filter(Boolean))].map((nome, ordem) => ({nome, slug:gerarSlug(nome), tipo:"guia", ordem, status:"ativo"})), {nome:"Pontos turísticos",slug:"pontos-turisticos",tipo:"turismo",ordem:0,status:"ativo"}];
-    for (const [tabela, dados] of [["noticias",noticias],["guia_comercial",guia],["turismo",turismo],["categorias",categorias]]) {
-      const { error } = await supabase.from(tabela).upsert(dados, { onConflict:"slug" });
-      if (error) throw new Error(`${tabela}: ${error.message}`);
-    }
-    const { data:linksAtuais, error:linksError } = await supabase.from("links").select("url");
-    if (linksError) throw linksError;
-    const urlsAtuais = new Set((linksAtuais || []).map(item => item.url));
-    const linksNovos = linksIniciais.filter(item => !urlsAtuais.has(item.url));
-    if (linksNovos.length) {
-      const { error } = await supabase.from("links").insert(linksNovos);
-      if (error) throw error;
-    }
-    if (!mounted || localRun !== runId) return;
-    statusEl.innerHTML = `<strong>Migração concluída.</strong><br>${noticias.length} notícias, ${guia.length} itens do guia, ${turismo.length} ponto turístico e ${linksIniciais.length} links conferidos.`;
-    migrationButton.textContent = "Executar novamente";
-  } catch (error) {
-    console.error(error);
-    if (mounted && localRun === runId) statusEl.textContent = `Falha na migração: ${error.message}`;
-  } finally {
-    if (mounted && localRun === runId) migrationButton.disabled = false;
-  }
-}
-
 const onlyUrl = value => {
   const text = String(value || "").trim();
   if (!text) return null;
-  try { const url = new URL(text); return ["http:","https:"].includes(url.protocol) ? url.href : null; }
+  try { const url = new URL(text); return ["http:", "https:"].includes(url.protocol) ? url.href : null; }
   catch { return null; }
 };
 const siteReference = value => {
@@ -117,12 +61,12 @@ function normalizeItem(item, index) {
   if (!slug) errors.push(`Item ${index + 1}: não foi possível gerar o slug.`);
   const statusItem = String(item?.status || "publicado").toLowerCase();
   if (!allowedStatus.has(statusItem)) errors.push(`Item ${index + 1}: status inválido.`);
-  const urlFields = ["instagram","facebook","site","mapa_url"];
+  const urlFields = ["instagram", "facebook", "site", "mapa_url"];
   for (const field of urlFields) if (item?.[field] && !onlyUrl(item[field])) errors.push(`Item ${index + 1}: ${field} precisa ser uma URL válida.`);
   if ((item?.imagem_url || item?.imagem) && !siteReference(item?.imagem_url || item?.imagem)) errors.push(`Item ${index + 1}: imagem_url precisa ser um link ou caminho interno válido.`);
   const galeria = Array.isArray(item?.galeria_urls) ? item.galeria_urls.filter(Boolean) : [];
   if (galeria.some(url => !siteReference(url))) errors.push(`Item ${index + 1}: galeria_urls contém link ou caminho inválido.`);
-  return { errors, data:{ nome, slug, categoria_nome:categoria, descricao:optional(item?.descricao), imagem_url:siteReference(item?.imagem_url || item?.imagem), galeria_urls:galeria.map(siteReference), whatsapp:optional(item?.whatsapp), telefone:optional(item?.telefone), instagram:onlyUrl(item?.instagram), facebook:onlyUrl(item?.facebook), site:onlyUrl(item?.site), endereco:optional(item?.endereco), horario:optional(item?.horario), mapa_url:onlyUrl(item?.mapa_url), recomendado:Boolean(item?.recomendado ?? item?.destaque), status:statusItem, seo_titulo:optional(item?.seo_titulo) || nome, seo_descricao:(optional(item?.seo_descricao) || optional(item?.descricao) || "").slice(0,160) || null } };
+  return { errors, data: { nome, slug, categoria_nome: categoria, descricao: optional(item?.descricao), imagem_url: siteReference(item?.imagem_url || item?.imagem), galeria_urls: galeria.map(siteReference), whatsapp: optional(item?.whatsapp), telefone: optional(item?.telefone), instagram: onlyUrl(item?.instagram), facebook: onlyUrl(item?.facebook), site: onlyUrl(item?.site), endereco: optional(item?.endereco), horario: optional(item?.horario), mapa_url: onlyUrl(item?.mapa_url), recomendado: Boolean(item?.recomendado ?? item?.destaque), status: statusItem, seo_titulo: optional(item?.seo_titulo) || nome, seo_descricao: (optional(item?.seo_descricao) || optional(item?.descricao) || "").slice(0, 160) || null } };
 }
 
 function renderGuidePreview(errors = []) {
@@ -158,7 +102,7 @@ async function readGuideFile(file) {
 
 async function ensureGuideCategories(items) {
   const db = getDb();
-  const { data:all, error } = await db.from("categorias").select("id,nome,slug,tipo,ordem");
+  const { data: all, error } = await db.from("categorias").select("id,nome,slug,tipo,ordem");
   if (error) throw error;
   const guide = (all || []).filter(item => item.tipo === "guia"), byName = new Map(guide.map(item => [item.nome.trim().toLowerCase(), item]));
   const usedSlugs = new Set((all || []).map(item => item.slug)), missing = [...new Set(items.map(item => item.categoria_nome))].filter(name => !byName.has(name.trim().toLowerCase()));
@@ -167,13 +111,13 @@ async function ensureGuideCategories(items) {
     let slug = gerarSlug(nome), candidate = slug, count = 2;
     if (usedSlugs.has(candidate)) { candidate = `guia-${slug}`; while (usedSlugs.has(candidate)) candidate = `guia-${slug}-${count++}`; }
     usedSlugs.add(candidate); order += 10;
-    return { nome, slug:candidate, tipo:"guia", ordem:order, status:"ativo" };
+    return { nome, slug: candidate, tipo: "guia", ordem: order, status: "ativo" };
   });
   if (rows.length) {
-    const { error:insertError } = await db.from("categorias").insert(rows);
+    const { error: insertError } = await db.from("categorias").insert(rows);
     if (insertError) throw insertError;
   }
-  const { data:updated, error:updatedError } = await db.from("categorias").select("id,nome").eq("tipo", "guia");
+  const { data: updated, error: updatedError } = await db.from("categorias").select("id,nome").eq("tipo", "guia");
   if (updatedError) throw updatedError;
   return new Map((updated || []).map(item => [item.nome.trim().toLowerCase(), item]));
 }
@@ -187,7 +131,7 @@ async function importGuideJson() {
   message.className = "guide-import-note";
   message.textContent = "Validando categorias e empresas...";
   try {
-    const categories = await ensureGuideCategories(importState.itens), payload = importState.itens.map(item => ({ ...item, categoria_id:categories.get(item.categoria_nome.trim().toLowerCase())?.id || null }));
+    const categories = await ensureGuideCategories(importState.itens), payload = importState.itens.map(item => ({ ...item, categoria_id: categories.get(item.categoria_nome.trim().toLowerCase())?.id || null }));
     for (let index = 0; index < payload.length; index += 100) {
       run.textContent = `Importando ${Math.min(index + 100, payload.length)} de ${payload.length}...`;
       const { error } = await getDb().from("guia_comercial").upsert(payload.slice(index, index + 100), { onConflict:"slug" });
@@ -204,13 +148,21 @@ async function importGuideJson() {
   }
 }
 
-function setupGuideJsonImport() {
+function renderShell(container) {
   ensureImportStyles();
-  const oldPanel = $(".panel"), section = document.createElement("section");
-  section.className = "panel guide-import-panel";
-  section.innerHTML = `<div class="panel-header"><div><h2>Importar Guia Comercial por arquivo</h2><p>Cadastre ou atualize várias empresas de uma vez, com validação e prévia.</p></div></div><div class="guide-import-grid"><div class="guide-file-box"><strong>1. Preencha o modelo JSON</strong><p>Nome e categoria são obrigatórios. Os outros campos podem ficar vazios.</p><input id="guide-json-file" type="file" accept=".json,application/json"></div><div class="guide-import-actions"><a class="admin-button secondary" href="../modelos/guia-comercial-modelo.json" download>Baixar modelo JSON</a><button id="import-guide-json" class="admin-button" type="button" disabled>Importar empresas</button></div></div><div id="guide-json-preview"></div><p id="guide-json-message" class="guide-import-note">Selecione o arquivo preenchido para conferir os dados antes de importar.</p>`;
-  oldPanel?.before(section);
-  addCleanup(() => section.remove());
+  container.classList.add("importacao-module");
+  container.innerHTML = `<section class="panel guide-import-panel"><div class="panel-header"><div><h2>Importar Guia Comercial por arquivo JSON</h2><p>Cadastre ou atualize várias empresas de uma vez com validação prévia, criação automática de categorias e deduplicação por slug.</p></div></div><div class="guide-import-grid"><div class="guide-file-box"><strong>1. Preencha o modelo JSON oficial</strong><p>Nome e categoria são obrigatórios (máx. 1.000 empresas / 2 MB por lote). Os demais campos são opcionais (ex.: WhatsApp com DDI+DDD, como 5517976005583).</p><input id="guide-json-file" type="file" accept=".json,application/json"></div><div class="guide-import-actions"><a class="admin-button secondary" href="/modelos/guia-comercial-modelo.json" download>Baixar modelo JSON</a><button id="import-guide-json" class="admin-button" type="button" disabled>Importar empresas</button></div></div><div id="guide-json-preview"></div><p id="guide-json-message" class="guide-import-note">Selecione o arquivo preenchido para conferir os dados antes de importar.</p></section>`;
+}
+
+async function initModule(context = {}) {
+  moduleContext = context;
+  acesso = context.access || await exigirAdministrador();
+  if (!acesso?.configurado) return;
+  mounted = true;
+  moduleContext.setTitle?.("Importar Guia JSON", "Importação em lote com validação e atualização segura por slug.");
+  document.title = "Importar Guia JSON | Eu Amo Urânia";
+  const adminName = document.getElementById("admin-name") || document.getElementById("admin-user");
+  if (adminName) adminName.textContent = acesso.admin?.nome || acesso.user?.email || "";
   addListener($("#guide-json-file"), "change", async event => {
     const message = $("#guide-json-message");
     try {
@@ -228,23 +180,6 @@ function setupGuideJsonImport() {
   addListener($("#import-guide-json"), "click", importGuideJson);
 }
 
-async function initModule(context = {}) {
-  moduleContext = context;
-  acesso = context.access || await exigirAdministrador();
-  if (!acesso?.configurado) return;
-  mounted = true;
-  runId += 1;
-  moduleContext.setTitle?.("Migrar conteúdo antigo", "Importação segura de arquivos legados e lotes do Guia Comercial.");
-  document.title = "Migrar conteúdo | Eu Amo Urânia";
-  const adminName = document.getElementById("admin-name") || document.getElementById("admin-user");
-  if (adminName) adminName.textContent = acesso.admin?.nome || acesso.user?.email || "";
-  statusEl = $("#migration-status");
-  migrationButton = $("#run-migration");
-  addListener(migrationButton, "click", migrar);
-  if (statusEl) statusEl.textContent = "Pronto para importar os arquivos antigos. A operação é segura para repetir.";
-  setupGuideJsonImport();
-}
-
 export async function mount(container, context = {}) {
   unmount();
   shellContainer = container;
@@ -259,8 +194,6 @@ export function unmount() {
     try { handler(); } catch (error) { console.warn("Falha ao desmontar Importação:", error); }
   });
   importState = { itens: [], arquivo: null };
-  statusEl = null;
-  migrationButton = null;
   acesso = null;
   moduleContext = {};
   if (shellContainer) {

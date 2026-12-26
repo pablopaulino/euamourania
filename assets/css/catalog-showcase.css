@@ -1,0 +1,315 @@
+/* Vitrine de Catálogos — Eu Amo Urânia / Viva Urânia */
+.viva-catalog-showcase {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  color: #171816;
+}
+.viva-showcase-preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border: 1px solid #fed7aa;
+  border-radius: 14px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: .83rem;
+}
+.viva-showcase-preview-banner strong {
+  display: block;
+  font-size: .86rem;
+}
+.viva-showcase-preview-banner small {
+  font-weight: 700;
+  color: #9a3412;
+}
+.viva-showcase-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.viva-showcase-kicker {
+  margin: 0 0 6px;
+  color: #b34700;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.viva-showcase-header h3 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  line-height: 1.12;
+  letter-spacing: -.03em;
+}
+.viva-showcase-subtitle {
+  max-width: 640px;
+  margin: 6px 0 0;
+  color: #5f625e;
+  font-size: .92rem;
+  line-height: 1.5;
+}
+.viva-showcase-search {
+  min-width: min(260px, 100%);
+}
+.viva-showcase-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #dcd9d0;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: .86rem;
+}
+.viva-showcase-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.viva-showcase-tabs button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid #e2dfd7;
+  border-radius: 999px;
+  background: #fff;
+  color: #2b2e2a;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.viva-showcase-tabs button.is-active {
+  border-color: #171816;
+  background: #171816;
+  color: #fff;
+}
+.viva-showcase-sections {
+  display: grid;
+  gap: 28px;
+}
+.viva-showcase-cat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e7e5df;
+}
+.viva-showcase-cat-head h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -.02em;
+}
+.viva-showcase-cat-head span {
+  color: #666a65;
+  font-size: .78rem;
+  font-weight: 600;
+}
+.viva-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.viva-showcase-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e7e5df;
+  border-radius: 18px;
+  background: #fff;
+}
+.viva-showcase-card.is-unavailable {
+  opacity: .68;
+}
+.viva-showcase-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #f4f1ea;
+  overflow: hidden;
+}
+.viva-showcase-media img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.viva-showcase-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f6f2eb, #ece6db);
+  color: #8a5a36;
+  font-size: 2rem;
+  font-weight: 800;
+}
+.viva-showcase-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.viva-showcase-badge.is-promo {
+  background: #16834c;
+  color: #fff;
+}
+.viva-showcase-badge.is-muted {
+  background: rgba(23, 24, 22, .82);
+  color: #fff;
+}
+.viva-showcase-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.viva-showcase-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.viva-showcase-head h4 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.viva-showcase-price {
+  text-align: right;
+  white-space: nowrap;
+}
+.viva-showcase-price small {
+  display: block;
+  color: #666a65;
+  font-size: .68rem;
+}
+.viva-showcase-price s {
+  display: block;
+  color: #94a3b8;
+  font-size: .75rem;
+}
+.viva-showcase-price strong {
+  color: #166534;
+  font-size: .98rem;
+  font-weight: 800;
+}
+.viva-showcase-desc {
+  margin: 0;
+  color: #5f625e;
+  font-size: .83rem;
+  line-height: 1.48;
+}
+.viva-showcase-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.viva-showcase-chip {
+  padding: 3px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #f8fafc;
+  font-size: .72rem;
+  font-weight: 600;
+}
+.viva-showcase-chip.is-off {
+  text-decoration: line-through;
+  opacity: .55;
+}
+.viva-showcase-groups {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid #f0eee9;
+  font-size: .79rem;
+}
+.viva-showcase-groups summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #334155;
+  padding: 2px 0;
+}
+.viva-showcase-groups-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.viva-showcase-group strong {
+  display: block;
+  font-size: .78rem;
+}
+.viva-showcase-group small {
+  display: block;
+  color: #64748b;
+  font-size: .7rem;
+  margin-bottom: 4px;
+}
+.viva-showcase-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.viva-showcase-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .75rem;
+  color: #475569;
+}
+.viva-showcase-cta {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.viva-showcase-cta a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #16834c;
+  color: #fff;
+  text-decoration: none;
+  font-size: .8rem;
+  font-weight: 800;
+}
+.viva-showcase-empty,
+.viva-showcase-no-match {
+  padding: 28px 18px;
+  border: 1px dashed #dcd9d0;
+  border-radius: 16px;
+  background: #faf9f6;
+  text-align: center;
+  color: #666a65;
+}
+.guide-catalog-showcase-wrap {
+  margin-bottom: 72px;
+  padding: 34px;
+  border: 1px solid #e7e5df;
+  border-radius: 28px;
+  background: #fff;
+}
+@media (max-width: 600px) {
+  .viva-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+  .guide-catalog-showcase-wrap {
+    padding: 20px 16px;
+    border-radius: 20px;
+  }
+}

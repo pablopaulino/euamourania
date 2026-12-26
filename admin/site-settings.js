@@ -305,10 +305,22 @@ async function enhance(form) {
 
 }
 
+let dirty = false;
+const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+export function canLeave() {
+  if (dirty && !confirm("Existem alterações não salvas nas configurações. Deseja sair mesmo assim?")) return false;
+  dirty = false;
+  return true;
+}
+
 export async function mount(container) {
+  dirty = false;
+  window.addEventListener("beforeunload", onBeforeUnload);
   container.innerHTML = '<section class="admin-panel"><form id="settings-form" class="admin-form"></form></section>';
   const form = container.querySelector("form");
   await enhance(form);
+  form.addEventListener("input", () => { dirty = true; });
+  form.addEventListener("change", () => { dirty = true; });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const button = event.submitter;
@@ -332,10 +344,17 @@ export async function mount(container) {
 
     const { error } = await db.from("configuracoes_site").upsert(rows, { onConflict: "chave" });
     if (error) toast(error.message, "error");
-    else toast("Configurações publicadas. O site refletirá as mudanças ao recarregar.");
+    else {
+      dirty = false;
+      toast("Configurações publicadas. O site refletirá as mudanças ao recarregar.");
+    }
 
     button.disabled = false;
     button.textContent = "Salvar configurações";
   });
 }
-export function unmount(container) { container?.replaceChildren(); }
+export function unmount(container) {
+  window.removeEventListener("beforeunload", onBeforeUnload);
+  dirty = false;
+  container?.replaceChildren();
+}

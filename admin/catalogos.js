@@ -2,6 +2,7 @@ import { temPermissao } from './auth.js';
 import { attachUrlUpload } from './media-upload.js';
 import { createCatalogService } from '../assets/js/services/catalogosService.js';
 import { emptyCatalog, emptyProduct, newKey, statuses, sources, parseCatalog, validateCatalog, duplicateCatalog } from '../assets/js/catalog-schema.mjs';
+import { renderCatalogShowcase, bindCatalogShowcase } from '../assets/js/catalog-showcase.mjs';
 
 let root, ctx, service, state, controller;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,21 +44,21 @@ function render() {
   if(state.doc && writable()) root.querySelectorAll('[data-catalog-image]').forEach(input=>attachUrlUpload(input,'catalogos','square'));
 }
 function listing() {
-  return `<header class="admin-page-header"><div><h2>Catálogos</h2><p>Produtos e opções das empresas do Guia. Área administrativa, ainda sem exibição pública.</p></div><div class="catalog-actions">${can('criar')?button('new','Criar catálogo')+button('import','Importar JSON'):''}${modelDownload}</div></header>
+  return `<header class="admin-page-header"><div><h2>Catálogos</h2><p>Produtos e opções das empresas do Guia. Use “Prévia da vitrine” para revisar antes de qualquer ativação pública.</p></div><div class="catalog-actions">${can('criar')?button('new','Criar catálogo')+button('import','Importar JSON'):''}${modelDownload}</div></header>
   <div class="catalog-filters"><label>Buscar<input data-filter="search" placeholder="Empresa ou catálogo" value="${esc(state.search)}"></label><label>Empresa<select data-filter="company"><option value="">Todas</option>${companies(state.company)}</select></label><label>Status<select data-filter="status"><option value="">Todos</option>${statuses.map(v=>`<option value="${v}" ${state.status===v?'selected':''}>${labels[v]}</option>`).join('')}</select></label><label>Origem<select data-filter="source"><option value="">Todas</option>${sources.map(v=>`<option value="${v}" ${state.source===v?'selected':''}>${labels[v]}</option>`).join('')}</select></label></div>
   <div data-catalog-rows>${rows()}</div>`;
 }
 function rows() {
   const items=state.items.filter(x=>(!state.company||x.empresa_id===state.company)&&(!state.status||x.status===state.status)&&(!state.source||x.source===state.source)&&(`${x.name} ${companyName(x.empresa_id)}`.toLocaleLowerCase('pt-BR').includes(state.search.toLocaleLowerCase('pt-BR'))));
   if(!items.length)return '<div class="catalog-empty">Nenhum catálogo encontrado. Crie um catálogo ou ajuste os filtros.</div>';
-  return `<div class="table-wrap"><table class="admin-table"><thead><tr><th>Empresa / catálogo</th><th>Status / origem</th><th>Conteúdo</th><th>Atualização / sincronização</th><th>Ações</th></tr></thead><tbody>${items.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(companyName(x.empresa_id))}</small></td><td>${labels[x.status]}<small>${labels[x.source]}</small></td><td>${x.catalogo_categorias?.[0]?.count||0} categorias<small>${x.catalogo_produtos?.[0]?.count||0} produtos</small></td><td>${date(x.updated_at)}<small>Sincronização: ${date(x.last_synced_at)}</small></td><td><div class="catalog-actions">${button('view','Visualizar',`data-id="${x.id}"`)}${can('editar')?button('edit','Editar',`data-id="${x.id}"`)+button('deactivate','Desativar',`data-id="${x.id}"`):''}${can('criar')?button('duplicate','Duplicar',`data-id="${x.id}"`):''}${can('excluir')?button('delete','Excluir',`data-id="${x.id}"`):''}</div></td></tr>`).join('')}</tbody></table></div><p>${items.length} catálogo(s).</p>`;
+  return `<div class="table-wrap"><table class="admin-table"><thead><tr><th>Empresa / catálogo</th><th>Status / origem</th><th>Conteúdo</th><th>Atualização / sincronização</th><th>Ações</th></tr></thead><tbody>${items.map(x=>`<tr><td><strong>${esc(x.name)}</strong><small>${esc(companyName(x.empresa_id))}</small></td><td>${labels[x.status]}<small>${labels[x.source]}</small></td><td>${x.catalogo_categorias?.[0]?.count||0} categorias<small>${x.catalogo_produtos?.[0]?.count||0} produtos</small></td><td>${date(x.updated_at)}<small>Sincronização: ${date(x.last_synced_at)}</small></td><td><div class="catalog-actions">${button('preview','Prévia da vitrine',`data-id="${x.id}"`)}${button('view','Visualizar',`data-id="${x.id}"`)}${can('editar')?button('edit','Editar',`data-id="${x.id}"`)+button('deactivate','Desativar',`data-id="${x.id}"`):''}${can('criar')?button('duplicate','Duplicar',`data-id="${x.id}"`):''}${can('excluir')?button('delete','Excluir',`data-id="${x.id}"`):''}</div></td></tr>`).join('')}</tbody></table></div><p>${items.length} catálogo(s).</p>`;
 }
 function editor() {
   const c=state.doc.catalog;
   const cats=c.categories;
   const cat=cats[state.category];
   const editable=writable();
-  return `<header class="admin-page-header"><div><h2>${state.id?esc(c.name):'Novo catálogo'}</h2><p>${state.readonly?'Somente leitura.':'Alterações ficam no editor até clicar em Salvar catálogo.'} ${state.revision?`Revisão ${state.revision}.`:''}</p></div><div class="catalog-actions">${button('back','Voltar')}${button('export','Exportar JSON')}${editable?button('import','Importar JSON'):''}${modelDownload}</div></header>
+  return `<header class="admin-page-header"><div><h2>${state.id?esc(c.name):'Novo catálogo'}</h2><p>${state.readonly?'Somente leitura.':'Alterações ficam no editor até clicar em Salvar catálogo.'} ${state.revision?`Revisão ${state.revision}.`:''}</p></div><div class="catalog-actions">${button('back','Voltar')}${button('preview','Prévia da vitrine')}${button('export','Exportar JSON')}${editable?button('import','Importar JSON'):''}${modelDownload}</div></header>
   <form data-catalog-form><fieldset><section class="catalog-section"><h3>Dados gerais</h3><div class="catalog-grid"><label>Empresa<select data-company required ${state.id?'disabled':''}><option value="">Selecione uma empresa</option>${companies(state.empresa)}</select></label>${field('catalog.name','Nome','text','required maxlength="180"')}${select('catalog.status','Status',statuses)}${select('catalog.source','Origem',sources)}${field('catalog.order','Ordem','number','min="0" max="1000000" required')}<label>Descrição<textarea data-path="catalog.description" maxlength="5000">${esc(c.description)}</textarea></label></div><details><summary>Identificação e revisão</summary><div class="catalog-grid"><label>Identificador estável<input readonly value="${esc(c.key)}"></label>${field('catalog.external_id','Identificador externo','text','maxlength="200"')}<label>Última revisão<input readonly value="${date(c.last_reviewed_at)}"></label><label>Última sincronização<input readonly value="${date(c.last_synced_at)}"></label></div>${button('reviewed','Marcar como revisado hoje')}</details></section>
   <section class="catalog-section"><div class="catalog-section-head"><h3>Categorias</h3>${editable?button('add-category','Adicionar categoria'):''}</div>${cats.map((x,i)=>`<div class="catalog-category">${field(`catalog.categories.${i}.name`,'Nome','text','required maxlength="180"')}${field(`catalog.categories.${i}.order`,'Ordem','number','required min="0" max="1000000"')}${check(`catalog.categories.${i}.active`,'Ativa')}${editable?button('remove-category','Excluir',`data-index="${i}"`):''}</div>`).join('')||'<p>Adicione a primeira categoria para cadastrar produtos.</p>'}</section>
   <section class="catalog-section"><div class="catalog-section-head"><h3>Produtos</h3>${cat&&editable?button('add-product','Adicionar produto'):''}</div><label>Categoria em edição<select data-category ${!cats.length?'disabled':''}>${cats.map((x,i)=>`<option value="${i}" ${i===state.category?'selected':''}>${esc(x.name||'Nova categoria')}</option>`).join('')}</select></label>${cat?`<div class="table-wrap"><table class="admin-table"><thead><tr><th>Produto</th><th>Preço</th><th>Disponibilidade</th><th>Ordem</th><th>Ações</th></tr></thead><tbody>${cat.products.map((p,i)=>`<tr><td>${esc(p.name||'Novo produto')}</td><td>${p.price_mode==='variacoes'?'Por variação':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format((p.promo_price_cents??p.price_cents??0)/100)}</td><td>${labels[p.status]} · ${labels[p.availability]}</td><td>${p.order}</td><td>${button('product','Abrir',`data-index="${i}"`)} ${editable?button('remove-product','Excluir',`data-index="${i}"`):''}</td></tr>`).join('')||'<tr><td colspan="5">Nenhum produto nesta categoria.</td></tr>'}</tbody></table></div>`:''}</section>
@@ -98,6 +99,7 @@ async function action(event) {
   if(act==='new'&&can('criar')){start();return;}
   if(act==='delete'&&can('excluir'))return busy(async()=>{const x=state.items.find(x=>x.id===id);if(confirm(`Excluir “${x.name}” e todos os seus produtos? Esta ação não pode ser desfeita.`)){await service.remove(id,x.revision);await loadList();ctx.toast?.('Catálogo excluído.');}});
   if(act==='deactivate'&&can('editar'))return busy(async()=>{if(!confirm('Desativar este catálogo?'))return;const r=await service.load(id);r.document.catalog.status='inativo';await service.save(r.empresa_id,r.document,r.id,r.revision);await loadList();ctx.toast?.('Catálogo desativado.');});
+  if(act==='preview'){if(id)return busy(async()=>{const r=await service.load(id);if(!root)return;openPreview(r.document,r.empresa_id);});if(state.doc)openPreview(state.doc,state.empresa);return;}
   if(act==='export'){try{const checked=validateCatalog(state.doc);if(!checked.valid)throw new Error(checked.errors.slice(0,20).join('\n'));const url=URL.createObjectURL(new Blob([JSON.stringify(state.doc,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`catalogo-${state.doc.catalog.key}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){notice(e);}return;}
   if(act==='import'&&(state.doc?writable():can('criar'))){openImport();return;}
   if(act==='product'&&state.doc){state.product=index;render();const editor=root.querySelector('[data-product-editor]');if(editor)window.scrollTo({top:window.scrollY+editor.getBoundingClientRect().top-96,behavior:'smooth'});return;}
@@ -132,6 +134,26 @@ function openImport() {
   dialog.querySelector('[data-validate]').onclick=()=>{try{parsed=parseCatalog(json.value);if(state.id&&parsed.doc.catalog.key!==state.doc.catalog.key)throw new Error('A key do catálogo importado deve ser a mesma do catálogo em edição.');const n=parsed.counts;summary.textContent=`${n.categories} categorias · ${n.products} produtos · ${n.variants} variações · ${n.groups} grupos · ${n.options} opções.\nValidação concluída. Nada foi gravado ainda.`;apply.disabled=false;}catch(e){parsed=null;apply.disabled=true;summary.textContent=e.message;}};
   dialog.querySelector('form').onsubmit=e=>{e.preventDefault();if(!parsed)return;const empresa=state.id?state.empresa:dialog.querySelector('[name=company]').value;if(!empresa)return;if(state.doc&&!confirm('Substituir o conteúdo em edição pelo JSON validado?'))return;const record={id:state.id,revision:state.revision,empresa_id:empresa};dialog.close();dialog.remove();start(parsed.doc,record);state.dirty=true;};
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+}
+function openPreview(doc, empresaId) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'catalog-import catalog-preview-dialog';
+  const renderBody = includeInactive => {
+    const mountTarget = dialog.querySelector('[data-preview-body]');
+    mountTarget.innerHTML = renderCatalogShowcase(doc, {
+      previewMode: true,
+      includeInactive,
+      companyName: companyName(empresaId)
+    });
+    bindCatalogShowcase(mountTarget);
+  };
+  dialog.innerHTML = `<div class="catalog-preview-head"><div><h2 style="margin:0">Prévia da vitrine</h2><small>Simulação fiel da vitrine de produtos. Nenhuma publicação pública foi ativada.</small></div><div class="catalog-preview-controls"><label><input type="checkbox" data-include-inactive> Exibir itens inativos</label><button type="button" class="admin-button secondary" data-close-preview>Fechar</button></div></div><div data-preview-body></div>`;
+  root.append(dialog);
+  renderBody(false);
+  dialog.querySelector('[data-include-inactive]').onchange = e => renderBody(e.target.checked);
+  dialog.querySelector('[data-close-preview]').onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.showModal();
 }
 function guard(event) {
   if(!state?.dirty)return;

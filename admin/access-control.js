@@ -18,7 +18,37 @@ function mainAction(button){
 }
 function pageAction(button){
   const view=adminModuleFromLocation();
-  if(view==="natal_premiado" && button.dataset.new)return["configuracoes","criar"];
+  if(view==="natal_premiado"){
+    if(button.dataset.new)return["servicos_viva","criar"];
+    if(button.dataset.edit||button.dataset.draw||button.hasAttribute("data-lookup"))return["servicos_viva","editar"];
+    if(button.dataset.delete)return["servicos_viva","excluir"];
+  }
+  if(view==="telefones_uteis"){
+    if(button.dataset.editContact||button.dataset.verifyContact||button.dataset.toggleContact||button.dataset.reviewReport||button.dataset.editCategory)return["servicos_viva","editar"];
+    if(button.hasAttribute("data-new-category")||button.hasAttribute("data-new-contact"))return["servicos_viva","criar"];
+  }
+  if(view==="motoristas"){
+    if(button.hasAttribute("data-new"))return["servicos_viva","criar"];
+    if(button.hasAttribute("data-delete"))return["servicos_viva","excluir"];
+    if(button.type==="submit"&&button.closest("#driver-form"))return["servicos_viva","editar"];
+  }
+  if(view==="iniciativas"){
+    if(button.hasAttribute("data-new")||button.hasAttribute("data-add-help"))return["servicos_viva","criar"];
+    if(button.dataset.removeHelp)return["servicos_viva","excluir"];
+    if(button.type==="submit"&&button.closest("#initiative-form,#help-form"))return["servicos_viva","editar"];
+  }
+  if(view==="vantagens"){
+    if(button.hasAttribute("data-new"))return["guia_comercial","criar"];
+    if(button.hasAttribute("data-delete"))return["guia_comercial","excluir"];
+    if(button.type==="submit"&&button.closest("#advantage-form"))return["guia_comercial","editar"];
+  }
+  if(view==="notificacoes"){
+    if(button.dataset.send)return["notificacoes","enviar"];
+    if(button.dataset.delete||button.id==="clear-history")return["notificacoes","excluir"];
+  }
+  if(view==="submissoes"){
+    if(button.dataset.moderationAction)return["submissoes","editar"];
+  }
   if(view==="publicidade"){
     if(button.id==="new-campaign")return["publicidade","criar"];
     if(button.dataset.edit)return["publicidade","editar"];
@@ -48,7 +78,7 @@ export function aplicarControleAcesso(access, can) {
   const role = access.admin.funcao;
   document.documentElement.dataset.adminRole = role;
   const allowed = (module, action) => module === "assinantes" && action === "gerenciar"
-    ? ["super_admin", "administrador"].includes(role)
+    ? ["super_admin", "administrador"].includes(role) || can(access.admin, "assinantes", "gerenciar")
     : can(access.admin, module, action);
   function protect(button) {
     const action = pageAction(button);

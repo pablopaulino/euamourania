@@ -61,3 +61,225 @@
 .advantages-form-section > header > span {
   background: var(--admin-surface-secondary, #f2f3f5);
 }
+
+/* Modelos rápidos em rascunho + prévia ao vivo do cartão no aplicativo Viva Urânia */
+.advantages-templates-panel {
+  margin: 0 0 1rem;
+  padding: 1.1rem;
+  background: #fff !important;
+  border-color: var(--admin-border, var(--line));
+}
+.advantages-templates-head h3 {
+  margin: .15rem 0 .25rem;
+  color: var(--navy);
+  font-size: 1.05rem;
+}
+.advantages-templates-head p:not(.eyebrow) {
+  margin: 0 0 .9rem;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.advantages-templates-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .7rem;
+}
+.advantages-template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .35rem;
+  padding: .85rem .95rem;
+  border: 1px solid var(--admin-border, var(--line));
+  border-radius: 14px;
+  background: var(--admin-surface, #fff);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.advantages-template-card:hover {
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .06);
+}
+.advantages-template-badge {
+  display: inline-flex;
+  padding: .2rem .5rem;
+  border-radius: 999px;
+  background: var(--admin-surface-secondary, #f2f3f5);
+  color: var(--navy);
+  font-size: .68rem;
+  font-weight: 800;
+}
+.advantages-template-card strong {
+  color: var(--navy);
+  font-size: .88rem;
+  line-height: 1.25;
+}
+.advantages-template-card small {
+  color: var(--muted);
+  font-size: .77rem;
+  line-height: 1.4;
+}
+.advantages-template-cta {
+  margin-top: auto;
+  padding-top: .35rem;
+  color: var(--blue);
+  font-size: .76rem;
+  font-weight: 800;
+}
+.advantages-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, .85fr);
+  gap: 1rem;
+  align-items: start;
+}
+.advantages-preview-panel {
+  position: sticky;
+  top: 88px;
+  padding: 1.05rem;
+  background: #fff !important;
+  border-color: var(--admin-border, var(--line));
+}
+.advantages-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .85rem;
+}
+.advantages-preview-head h3 {
+  margin: .15rem 0 0;
+  color: var(--navy);
+  font-size: .98rem;
+}
+.advantages-app-card {
+  overflow: hidden;
+  border: 1px solid var(--admin-border, var(--line));
+  border-radius: 18px;
+  background: #fbfaf8;
+}
+.advantages-app-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  background: linear-gradient(125deg, #fff3e8, #fde7e4);
+  color: #9a3412;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.advantages-app-body {
+  display: grid;
+  gap: .45rem;
+  padding: 1rem;
+  text-align: left;
+}
+.advantages-app-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.advantages-app-exclusive,
+.advantages-app-discount {
+  display: inline-flex;
+  padding: .24rem .5rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 800;
+}
+.advantages-app-exclusive {
+  background: #fff2e8;
+  color: #9a3412;
+}
+.advantages-app-discount {
+  background: #e6f5ec;
+  color: #166534;
+}
+.advantages-app-company {
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.advantages-app-body h4 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.02rem;
+  line-height: 1.25;
+}
+.advantages-app-body p {
+  margin: 0;
+  color: #475569;
+  font-size: .83rem;
+  line-height: 1.45;
+}
+.advantages-app-body p.is-placeholder {
+  color: #94a3b8;
+  font-style: italic;
+}
+.advantages-app-prices {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  margin-top: .15rem;
+}
+.advantages-app-prices s {
+  color: #94a3b8;
+  font-size: .8rem;
+}
+.advantages-app-prices strong {
+  color: #166534;
+  font-size: 1.05rem;
+}
+.advantages-app-coupon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .5rem .7rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+}
+.advantages-app-coupon span {
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.advantages-app-coupon strong {
+  color: var(--navy);
+  font-size: .88rem;
+  letter-spacing: .06em;
+}
+.advantages-app-rules {
+  color: var(--muted);
+  font-size: .73rem;
+  line-height: 1.38;
+}
+.advantages-publish-hint {
+  margin: .55rem 0 0;
+  font-size: .79rem;
+  color: var(--muted);
+}
+@media (max-width: 1080px) {
+  .advantages-templates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .advantages-editor-layout {
+    grid-template-columns: 1fr;
+  }
+  .advantages-preview-panel {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .advantages-templates-grid {
+    grid-template-columns: 1fr;
+  }
+}

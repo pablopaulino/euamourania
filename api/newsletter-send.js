@@ -95,6 +95,14 @@ async function getBranding() {
   }
 }
 
+function sanitizeEmailHtml(html = "") {
+  return String(html ?? "")
+    .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[^>]*\/?>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s+(href|src)\s*=\s*(?:"\s*(?:javascript|data):[^"]*"|'\s*(?:javascript|data):[^']*'|(?:javascript|data):[^\s>]+)/gi, "");
+}
+
 function template(newsletter, subscriber, brand) {
   const token = subscriber.token_descadastro;
   const open = `${brand.domain}/api/newsletter-open?c=${newsletter.id}&t=${token}`;
@@ -106,8 +114,9 @@ function template(newsletter, subscriber, brand) {
   const button = click
     ? `<p style="margin:28px 0"><a href="${esc(click)}" style="display:inline-block;padding:13px 22px;background:#0b4f6c;color:#fff;text-decoration:none;border-radius:999px;font-weight:700">${esc(newsletter.texto_botao || "Saiba mais")}</a></p>`
     : "";
+  const safeBody = sanitizeEmailHtml(newsletter.conteudo_html);
 
-  return `<!doctype html><html><body style="margin:0;background:#f3f6f7;font-family:Arial,sans-serif;color:#073b4c"><div style="display:none;max-height:0;overflow:hidden">${esc(newsletter.preheader || "")}</div><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table width="620" style="width:100%;max-width:620px;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:22px 28px;text-align:center"><img src="${esc(brand.logo)}" width="190" alt="${esc(brand.name)}"></td></tr><tr><td>${image}</td></tr><tr><td style="padding:28px"><p style="margin:0 0 8px;color:#1385a5;font-size:12px;font-weight:700;letter-spacing:1.5px">${esc(brand.name.toUpperCase())}</p><h1 style="margin:0 0 18px;font-size:28px;line-height:1.2">${esc(newsletter.titulo)}</h1><div style="font-size:16px;line-height:1.65;color:#405b65">${newsletter.conteudo_html}</div>${button}</td></tr><tr><td style="padding:22px 28px;background:#073b4c;color:#d9e6ea;text-align:center;font-size:12px">${esc(brand.footer)}<br><a href="${brand.domain}/descadastrar.html?token=${token}" style="color:#fff">Cancelar inscrição</a></td></tr></table><img src="${open}" width="1" height="1" alt="" style="display:block"></td></tr></table></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#f3f6f7;font-family:Arial,sans-serif;color:#073b4c"><div style="display:none;max-height:0;overflow:hidden">${esc(newsletter.preheader || "")}</div><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table width="620" style="width:100%;max-width:620px;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:22px 28px;text-align:center"><img src="${esc(brand.logo)}" width="190" alt="${esc(brand.name)}"></td></tr><tr><td>${image}</td></tr><tr><td style="padding:28px"><p style="margin:0 0 8px;color:#1385a5;font-size:12px;font-weight:700;letter-spacing:1.5px">${esc(brand.name.toUpperCase())}</p><h1 style="margin:0 0 18px;font-size:28px;line-height:1.2">${esc(newsletter.titulo)}</h1><div style="font-size:16px;line-height:1.65;color:#405b65">${safeBody}</div>${button}</td></tr><tr><td style="padding:22px 28px;background:#073b4c;color:#d9e6ea;text-align:center;font-size:12px">${esc(brand.footer)}<br><a href="${brand.domain}/descadastrar.html?token=${token}" style="color:#fff">Cancelar inscrição</a></td></tr></table><img src="${open}" width="1" height="1" alt="" style="display:block"></td></tr></table></body></html>`;
 }
 
 function query(params) {

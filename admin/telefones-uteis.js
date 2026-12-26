@@ -8,6 +8,13 @@ let db = null;
 let context = {};
 let moduleStyle = null;
 let cleanupHandlers = [];
+let dirty = false;
+
+export function canLeave() {
+  if (dirty && !confirm("Existem alterações não salvas em Telefones úteis. Deseja sair mesmo assim?")) return false;
+  dirty = false;
+  return true;
+}
 
 const state = {
   categories: [],
@@ -359,6 +366,7 @@ async function saveContact(formData) {
     ? await db.from("useful_contacts").update(values).eq("id", id)
     : await db.from("useful_contacts").insert(values);
   if (result.error) throw result.error;
+  dirty = false;
   state.form = null;
   state.message = "Telefone salvo.";
   await loadData();
@@ -380,6 +388,7 @@ async function saveCategory(formData) {
     ? await db.from("useful_contact_categories").update(values).eq("id", id)
     : await db.from("useful_contact_categories").insert(values);
   if (result.error) throw result.error;
+  dirty = false;
   state.categoryForm = null;
   state.message = "Categoria salva.";
   await loadData();
@@ -402,12 +411,12 @@ function bindEvents() {
     const button = event.target.closest("button");
     if (!button) return;
     try {
-      if (button.dataset.newContact !== undefined) { state.form = "new"; render(); }
-      if (button.dataset.editContact) { state.form = button.dataset.editContact; render(); }
-      if (button.dataset.closeForm !== undefined) { state.form = null; render(); }
-      if (button.dataset.newCategory !== undefined) { state.categoryForm = "new"; render(); }
-      if (button.dataset.editCategory) { state.categoryForm = button.dataset.editCategory; render(); }
-      if (button.dataset.closeCategoryForm !== undefined) { state.categoryForm = null; render(); }
+      if (button.dataset.newContact !== undefined) { if (!canLeave()) return; state.form = "new"; render(); }
+      if (button.dataset.editContact) { if (!canLeave()) return; state.form = button.dataset.editContact; render(); }
+      if (button.dataset.closeForm !== undefined) { if (!canLeave()) return; state.form = null; render(); }
+      if (button.dataset.newCategory !== undefined) { if (!canLeave()) return; state.categoryForm = "new"; render(); }
+      if (button.dataset.editCategory) { if (!canLeave()) return; state.categoryForm = button.dataset.editCategory; render(); }
+      if (button.dataset.closeCategoryForm !== undefined) { if (!canLeave()) return; state.categoryForm = null; render(); }
       if (button.dataset.verifyContact) await updateContact(button.dataset.verifyContact, { verification_status: "manually_verified", reviewed_at: todayIsoDate() });
       if (button.dataset.toggleContact) {
         const contact = state.contacts.find(item => item.id === button.dataset.toggleContact);
@@ -429,6 +438,9 @@ function bindEvents() {
         input.setSelectionRange(input.value.length, input.value.length);
       }
       return;
+    }
+    if (event.target.closest("[data-contact-form],[data-category-form]")) {
+      dirty = true;
     }
     if (event.target.matches("[data-category-icon-input]")) {
       const preview = app.querySelector("[data-category-icon-preview]");
@@ -474,14 +486,21 @@ export async function mount(container, options = {}) {
   options.setTitle?.("Telefones úteis", "Organize contatos importantes e urgências exibidos no app.");
   container.innerHTML = `<section id="useful-contacts-admin" class="useful-admin loading">Carregando telefones úteis…</section>`;
   app = container.querySelector("#useful-contacts-admin");
-  if (!temPermissao(options.access?.admin, "configuracoes", "ler")) {
+  dirty = false;
+  const onBeforeUnload = event => { if (dirty) { event.preventDefault(); event.returnValue = ""; } };
+  window.addEventListener("beforeunload", onBeforeUnload);
+  addCleanup(() => window.removeEventListener("beforeunload", onBeforeUnload));
+  if (!temPermissao(options.access?.admin, "servicos_viva", "ler") && !temPermissao(options.access?.admin, "configuracoes", "ler")) {
     app.innerHTML = `<section class="panel"><p class="form-message">Você não tem permissão para acessar Telefones úteis.</p></section>`;
     return;
   }
-  options.setPrimaryAction?.("Novo telefone", () => {
-    state.form = "new";
-    render();
-  });
+  if (temPermissao(options.access?.admin, "servicos_viva", "criar") || temPermissao(options.access?.admin, "configuracoes", "editar")) {
+    options.setPrimaryAction?.("Novo telefone", () => {
+      if (!canLeave()) return;
+      state.form = "new";
+      render();
+    });
+  }
   bindEvents();
   try {
     await loadData();

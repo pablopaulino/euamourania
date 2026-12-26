@@ -33,7 +33,12 @@ function mockClient() {
   }
   const db = {
     auth: {onAuthStateChange() {}, async getSession() { return {data:{session:{user:{id:"user"}}}}; }},
-    from: query, rpc: () => Promise.resolve({data:[], error:null})
+    from: query,
+    rpc(fn, args = {}) {
+      const url = new URL("/rest/v1/rpc/" + fn, location.origin);
+      return transport(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(args)})
+        .then(async response => ({data: await response.json(), error: null}));
+    }
   };
   return options => { transport ||= options?.global.fetch; return db; };
 }
@@ -48,6 +53,31 @@ const server = createServer(async (req,res) => {
     if (url.pathname.endsWith("/supabaseClient.js")) {
       res.setHeader("Content-Type","text/javascript");
       return res.end("export const supabaseConfigurado=()=>true;export const getSupabase=(" + mockClient.toString() + ")();");
+    }
+    if (url.pathname.startsWith("/rest/v1/rpc/")) {
+      let body = {};
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") : {};
+      }
+      queries.push([req.method, url.pathname, JSON.stringify(body)]);
+      res.setHeader("Content-Type", "application/json");
+      if (url.pathname.endsWith("/obter_resumo_dashboard_audiencia")) {
+        const start = body.p_inicio || "2026-12-19";
+        const end = body.p_fim || "2026-12-25";
+        const daily = [];
+        for (let d = new Date(start + "T12:00:00Z"), last = new Date(end + "T12:00:00Z"); d <= last; d.setUTCDate(d.getUTCDate() + 1)) {
+          const dia = d.toISOString().slice(0, 10);
+          daily.push({ dia, views: dia === end ? 1 : 0, clicks: dia === end ? 1 : 0, sessions: dia === end ? 1 : 0 });
+        }
+        return res.end(JSON.stringify({
+          current: { views: 1, site_views: 1, app_views: 0, clicks: 1, sessions: 1, pages: [{ path: "/noticias/local", total: 1 }], channels: [0, 1, 0, 0] },
+          previous: { views: 0, clicks: 0 },
+          daily
+        }));
+      }
+      return res.end(JSON.stringify([]));
     }
     if (url.pathname.startsWith("/rest/v1/")) {
       queries.push([req.method, url.pathname, url.search]);
@@ -99,7 +129,7 @@ try {
   assert.equal(navCount,17);
   let releaseAnalytics;
   const slowAnalytics = new Promise(resolve => { releaseAnalytics = resolve; });
-  await page.route("**/rest/v1/analytics_eventos*", async route => {
+  await page.route("**/rest/v1/rpc/obter_resumo_dashboard_audiencia*", async route => {
     await slowAnalytics;
     await route.continue();
   });
@@ -108,7 +138,7 @@ try {
     await page.locator(ready).first().waitFor();
     assert.equal(await nav.locator(".active").count(),1);
   }
-  const eventReads = () => queries.filter(([,path]) => path.endsWith("/analytics_eventos")).length;
+  const eventReads = () => queries.filter(([,path]) => path.endsWith("/obter_resumo_dashboard_audiencia")).length;
   await page.locator(".cock-pillar .cock-stat-val").first().waitFor();
   assert.match(await page.locator(".cock-plot").innerText(), /Carregando/);
   releaseAnalytics();
@@ -136,8 +166,9 @@ try {
   await page.locator("#refresh-data").click();
   await page.waitForFunction(() => document.querySelector("#news-search")?.value === "");
   assert.ok(reads() > afterDashboard && before > 0);
-  await page.locator('#section-tabs [data-view="automacao_editorial"]').click();
-  await page.waitForURL("**/admin/automacao-editorial");
+  assert.equal(await page.locator('#section-tabs [data-view="automacao_editorial"]').count(), 0);
+  await page.locator('#section-tabs [data-view="aprovacoes"]').click();
+  await page.waitForURL("**/admin/aprovacoes");
   await page.goBack();
   await news.waitFor();
   assert.equal(await nav.locator("button").count(),navCount);

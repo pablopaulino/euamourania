@@ -1,3 +1,4 @@
+@import "/assets/css/catalog-showcase.css";
 /* Layout only: typography, buttons, forms and tables inherit the admin design system. */
 .catalog-admin>form,.catalog-admin fieldset,.catalog-admin .catalog-section,.catalog-admin .table-wrap{min-width:0;max-width:100%}
 .catalog-admin .catalog-actions,.catalog-import .catalog-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -27,4 +28,9 @@
 .catalog-import::backdrop{background:#0f172a66}
 .catalog-import label{margin:14px 0}
 .catalog-import pre{white-space:pre-wrap;font:inherit}
+.catalog-preview-dialog{width:min(1080px,calc(100% - 28px))}
+.catalog-preview-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--admin-border,#e5e7eb)}
+.catalog-preview-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.catalog-preview-controls label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:.82rem;font-weight:600}
+.catalog-preview-controls input{width:auto}
 @media(max-width:700px){.catalog-admin .catalog-filters,.catalog-admin .catalog-grid{grid-template-columns:1fr}.catalog-admin .catalog-category{grid-template-columns:1fr 80px}.catalog-admin .catalog-section{padding:16px}.catalog-admin .catalog-section-head{align-items:flex-start;flex-wrap:wrap}.catalog-admin .catalog-actions .admin-button{padding:8px 12px}.catalog-admin .admin-table,.catalog-admin .admin-table tbody,.catalog-admin .admin-table tr,.catalog-admin .admin-table td{display:block;min-width:0;width:100%}.catalog-admin .admin-table thead{display:none}.catalog-admin .admin-table tr{padding:10px 0;border-bottom:1px solid var(--admin-border,#e5e7eb)}.catalog-admin .admin-table td{padding:4px 8px}.catalog-admin .admin-table td:last-child{padding-top:10px}.catalog-admin .table-wrap{overflow:visible}}
