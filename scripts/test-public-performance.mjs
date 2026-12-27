@@ -47,4 +47,14 @@ must(guiaTemplate.includes("omhcpbphvtihqwdkbsbf.supabase.co") && guiaTemplate.i
 must(guideHtml.includes('media="print" onload="this.media=\'all\'"'), "guia.html deve carregar Google Fonts e anúncios de forma não bloqueante.");
 must(detailSsr.includes("responsiveImageAttrs") && api.includes("imagePreloadTag"), "Notícias e Guia devem usar preload responsivo casado com o <img> LCP.");
 
+const [indexHtml, homeCss, homeJs] = await Promise.all([
+  read("index.html"),
+  read("preview/home/home-preview.css"),
+  read("preview/home/home-preview.js")
+]);
+must(!indexHtml.includes('href="/assets/css/viva-verified.css"'), "index.html não deve fazer requisição bloqueante extra para viva-verified.css.");
+must(homeCss.includes(".viva-verified") && homeCss.includes("min-width: 24px; height: 24px"), "home-preview.css deve embutir viva-verified e garantir área de toque >= 24x24px nos indicadores.");
+must(homeJs.includes("requestIdleCallback") && homeJs.includes("scheduleSecondaryWork"), "home-preview.js deve adiar módulos secundários para não competir com o LCP.");
+must(vercelRaw.includes("max-age=31536000") && vercelRaw.includes("X-Frame-Options"), "vercel.json deve aplicar cache longo em ativos estáticos e proteção contra clickjacking.");
+
 console.log("Performance pública e Core Web Vitals validados: consultas leves, cache CDN/browser, fontes/anúncios não bloqueantes e LCP responsivo.");

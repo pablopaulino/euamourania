@@ -41,22 +41,58 @@ async function fetchPublicRows(table, params, timeout = 6000) {
   return rows;
 }
 
-function homeImage(value, width) {
+function homeImage(value, width, options = {}) {
   const original = safeImage(value);
   if (!original) return "";
   const url = new URL(original, "https://euamourania.com.br");
   if (url.origin !== new URL(SUPABASE_URL).origin || !url.pathname.includes("/storage/v1/object/public/")) return original;
   url.pathname = url.pathname.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/");
   url.searchParams.set("width", String(width));
-  url.searchParams.set("quality", "78");
-  url.searchParams.set("resize", "contain");
+  url.searchParams.set("quality", String(options.quality || 78));
+  if (options.height) url.searchParams.set("height", String(options.height));
+  url.searchParams.set("resize", options.resize || "contain");
   return url.href;
 }
 
-function newsImageAttributes(value) {
-  const source = homeImage(value, 760);
-  if (source === safeImage(value)) return `src="${esc(source)}"`;
-  return `src="${esc(source)}" srcset="${[480, 760, 1200].map(width => `${esc(homeImage(value, width))} ${width}w`).join(", ")}" sizes="(max-width: 760px) calc(100vw - 48px), (max-width: 1000px) 60vw, 760px"`;
+const FEATURED_NEWS_SIZES = "(max-width: 760px) calc(100vw - 32px), (max-width: 1020px) 58vw, 680px";
+const SECONDARY_NEWS_SIZES = "(max-width: 360px) calc(100vw - 32px), (max-width: 760px) calc(50vw - 21px), (max-width: 1020px) 40vw, 480px";
+
+function newsImageDescriptor(value, isFeatured = true, smallVariant = "") {
+  const sizes = isFeatured ? FEATURED_NEWS_SIZES : SECONDARY_NEWS_SIZES;
+  const cleanOriginal = safeImage(value);
+  if (!cleanOriginal) return { src: "", srcset: "", sizes: "" };
+  if (smallVariant) {
+    return {
+      src: cleanOriginal,
+      srcset: `${smallVariant} 440w, ${cleanOriginal} 760w`,
+      sizes
+    };
+  }
+  const resizeOpts = width => ({ height: Math.round(width * 560 / 760), resize: "cover" });
+  const source = homeImage(cleanOriginal, 760, resizeOpts(760));
+  if (source === cleanOriginal) return { src: source, srcset: "", sizes: "" };
+  const widths = isFeatured ? [480, 760, 1200] : [360, 480, 760];
+  return {
+    src: source,
+    srcset: widths.map(width => `${homeImage(cleanOriginal, width, resizeOpts(width))} ${width}w`).join(", "),
+    sizes
+  };
+}
+
+function newsImageAttributes(value, isFeatured = true, smallVariant = "") {
+  const desc = newsImageDescriptor(value, isFeatured, smallVariant);
+  if (!desc.srcset) return `src="${esc(desc.src)}"`;
+  return `src="${esc(desc.src)}" srcset="${esc(desc.srcset)}" sizes="${esc(desc.sizes)}"`;
+}
+
+function mobileLcpPreloadTag(item) {
+  if (!item) return "";
+  const desc = newsImageDescriptor(item.imagem_url, true, item.small_url);
+  if (!desc.src) return "";
+  if (desc.srcset) {
+    return `<link rel="preload" as="image" href="${esc(desc.src)}" imagesrcset="${esc(desc.srcset)}" imagesizes="${esc(desc.sizes)}" media="(max-width: 760px)" fetchpriority="high">`;
+  }
+  return `<link rel="preload" as="image" href="${esc(desc.src)}" media="(max-width: 760px)" fetchpriority="high">`;
 }
 
 function replaceHomeSection(html, id, markup, state = "true") {
@@ -68,13 +104,13 @@ function replaceHomeSection(html, id, markup, state = "true") {
 function newsMarkup(rows) {
   const items = rows.filter(item => safeImage(item.imagem_url)).slice(0, 3);
   if (!items.length) return '<p class="loading">As notícias da cidade aparecerão aqui.</p>';
-  return items.map((item, index) => `<a class="news-card" href="/noticias/${route(item)}"><img ${newsImageAttributes(item.imagem_url)} alt="${esc(item.titulo || "Notícia de Urânia")}" width="760" height="560" decoding="async" ${index ? 'loading="lazy"' : 'fetchpriority="high"'}><div class="news-copy"><small>${esc(item.categoria_nome || "Notícia")}</small><h3>${esc(item.titulo)}</h3></div></a>`).join("");
+  return items.map((item, index) => `<a class="news-card" href="/noticias/${route(item)}"><img ${newsImageAttributes(item.imagem_url, index === 0, item.small_url)} alt="${esc(item.titulo || "Notícia de Urânia")}" width="760" height="560" decoding="async" ${index ? 'loading="lazy"' : 'fetchpriority="high"'}><div class="news-copy"><small>${esc(item.categoria_nome || "Notícia")}</small><h3>${esc(item.titulo)}</h3></div></a>`).join("");
 }
 
 function businessMarkup(rows) {
   if (!rows.length) return '<p class="loading">Os estabelecimentos do Guia aparecerão aqui.</p>';
-  rows = rows.map(item => ({ ...item, imagem_url: homeImage(item.imagem_url, 180) }));
-  return rows.map(item => `<a class="business-card${item.recomendado ? " is-featured" : ""}" href="${item.slug ? `/guia/${encodeURIComponent(item.slug)}` : `/guia-details.html?slug=${encodeURIComponent(item.id || "")}`}">${safeImage(item.imagem_url) ? `<img src="${esc(safeImage(item.imagem_url))}" alt="${esc(item.nome || "Empresa do Guia de Urânia")}" width="82" height="82" loading="lazy">` : '<span class="business-placeholder" aria-hidden="true"></span>'}${item.recomendado ? '<span class="recommended">Recomendado</span>' : ""}<small>${esc(item.categoria_nome || "Guia da cidade")}</small><h3>${verifiedName(esc(item.nome), item.verificado)}</h3><p>${esc(shorten(item.descricao, 92) || "Conheça este lugar no Guia de Urânia.")}</p></a>`).join("");
+  rows = rows.map(item => ({ ...item, imagem_url: homeImage(item.imagem_url, 180, { height: 180, resize: "cover" }) }));
+  return rows.map(item => `<a class="business-card${item.recomendado ? " is-featured" : ""}" href="${item.slug ? `/guia/${encodeURIComponent(item.slug)}` : `/guia-details.html?slug=${encodeURIComponent(item.id || "")}`}">${safeImage(item.imagem_url) ? `<img src="${esc(safeImage(item.imagem_url))}" alt="${esc(item.nome || "Empresa do Guia de Urânia")}" width="82" height="82" loading="lazy" decoding="async">` : '<span class="business-placeholder" aria-hidden="true"></span>'}${item.recomendado ? '<span class="recommended">Recomendado</span>' : ""}<small>${esc(item.categoria_nome || "Guia da cidade")}</small><h3>${verifiedName(esc(item.nome), item.verificado)}</h3><p>${esc(shorten(item.descricao, 92) || "Conheça este lugar no Guia de Urânia.")}</p></a>`).join("");
 }
 
 function tourismMarkup(rows) {
@@ -151,8 +187,12 @@ function agendaMarkup(simpleRows, recurringRows, editionRows) {
 }
 
 async function renderPrimaryContent(html) {
-  const { cardImage } = await import("../assets/card-images/card-image.mjs");
-  const withCardImages = rows => rows.map(item => ({ ...item, imagem_url: cardImage(item.imagem_url) }));
+  const { cardImage, cardImageSmall } = await import("../assets/card-images/card-image.mjs");
+  const withCardImages = rows => rows.map(item => ({
+    ...item,
+    small_url: cardImageSmall(item.imagem_url),
+    imagem_url: cardImage(item.imagem_url)
+  }));
   const now = new Date().toISOString();
   const requests = {
     news: fetchPublicRows("noticias", { select: "id,titulo,slug,imagem_url,categoria_nome", status: "eq.publicado", publicado_em: `lte.${now}`, order: "destaque.desc,publicado_em.desc", limit: "8" }),
@@ -173,13 +213,31 @@ async function renderPrimaryContent(html) {
   }));
   const data = Object.fromEntries(entries);
   let rendered = 0;
-  if (data.news) { html = replaceHomeSection(html, "home-news", newsMarkup(withCardImages(data.news))); rendered++; }
+  let mobileLcpPreload = "";
+  if (data.news) {
+    const mappedNews = withCardImages(data.news);
+    const firstValidNews = mappedNews.find(item => safeImage(item.imagem_url));
+    mobileLcpPreload = mobileLcpPreloadTag(firstValidNews);
+    html = replaceHomeSection(html, "home-news", newsMarkup(mappedNews));
+    rendered++;
+  }
   if (data.businesses) { html = replaceHomeSection(html, "home-businesses", businessMarkup(withCardImages(data.businesses))); rendered++; }
   if (data.tourism) {
     html = replaceHomeSection(html, "home-tourism", tourismMarkup(data.tourism));
     const visualSource = data.tourism.find(item => safeImage(item.imagem_url));
-    const visual = visualSource && { ...visualSource, imagem_url: homeImage(cardImage(visualSource.imagem_url), 900) };
-    if (visual) html = html.replace(/(<img id="tourism-image" src=")[^"]*(" alt=")[^"]*(")/, (_, open, middle, close) => `${open}${esc(safeImage(visual.imagem_url))}${middle}${esc(visual.nome || "Lugar para conhecer em Urânia")}${close}`);
+    if (visualSource) {
+      const mappedUrl = safeImage(cardImage(visualSource.imagem_url));
+      const smallTourism = cardImageSmall(visualSource.imagem_url);
+      const desktopTourism = homeImage(mappedUrl, 900);
+      const mobileTourism = smallTourism || homeImage(mappedUrl, 480, { height: 410, resize: "cover" });
+      const tourismResponsive = mobileTourism && mobileTourism !== desktopTourism
+        ? ` srcset="${esc(mobileTourism)} 440w, ${esc(desktopTourism)} 580w" sizes="(max-width: 760px) calc(100vw - 32px), 585px"`
+        : "";
+      html = html.replace(
+        /(<img id="tourism-image" src=")[^"]*(" alt=")[^"]*(")/,
+        (_, open, middle, close) => `${open}${esc(desktopTourism)}${middle}${esc(visualSource.nome || "Lugar para conhecer em Urânia")}${close}${tourismResponsive}`
+      );
+    }
     rendered++;
   }
   if (data.simpleEvents) {
@@ -187,7 +245,7 @@ async function renderPrimaryContent(html) {
     html = replaceHomeSection(html, "home-agenda", agendaMarkup(data.simpleEvents, data.recurringEvents || [], data.editions || []), agendaState);
     rendered++;
   }
-  return { html, complete: rendered === 4, cacheable: rendered === 4 && !!data.recurringEvents && !!data.editions, rendered };
+  return { html, mobileLcpPreload, complete: rendered === 4, cacheable: rendered === 4 && !!data.recurringEvents && !!data.editions, rendered };
 }
 
 function meta(html, key, value, property = false) {
@@ -350,9 +408,11 @@ module.exports = async (req, res) => {
       ? output.replace(existingCanonical, canonical)
       : output.replace("</head>", `${canonical}</head>`);
     output = replaceStructuredData(output, graph);
-    const preconnects = '<link rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co" crossorigin><link rel="preload" as="image" href="/assets/borboletario-entrada-urania.webp" type="image/webp" media="(min-width: 761px)" fetchpriority="high">';
+    const preconnects = `<link rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co" crossorigin>${content.mobileLcpPreload || ""}<link rel="preload" as="image" href="/assets/borboletario-entrada-urania.webp" type="image/webp" media="(min-width: 761px)" fetchpriority="high">`;
     if (!output.includes('rel="preconnect" href="https://omhcpbphvtihqwdkbsbf.supabase.co"')) {
       output = output.replace("</head>", `${preconnects}</head>`);
+    } else if (content.mobileLcpPreload) {
+      output = output.replace("</head>", `${content.mobileLcpPreload}</head>`);
     }
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");

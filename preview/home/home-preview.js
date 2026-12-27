@@ -1,5 +1,5 @@
 import { awardPath } from "/assets/js/melhoresRoutes.mjs";
-import { cardImage } from "/assets/card-images/card-image.mjs";
+import { cardImage, cardImageSmall } from "/assets/card-images/card-image.mjs";
 import { responsiveImage } from "/assets/js/image-tools.js";
 import { callPublicRpc, fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
@@ -62,7 +62,15 @@ async function renderNews() {
     }, { ttl: 120000 });
     const items = rows.filter(item => safeUrl(item.imagem_url)).slice(0, 3);
     if (!items.length) return fallbackMessage(root, "As notícias da cidade aparecerão aqui.");
-    root.innerHTML = items.map((item, index) => `<a class="news-card" href="${newsUrl(item)}"><img src="${esc(safeUrl(cardImage(item.imagem_url)))}" alt="${esc(item.titulo || "Notícia de Urânia")}" width="760" height="560" ${index ? 'loading="lazy"' : 'fetchpriority="high"'}><div class="news-copy"><small>${esc(item.categoria_nome || "Notícia")}</small><h3>${esc(item.titulo)}</h3></div></a>`).join("");
+    root.innerHTML = items.map((item, index) => {
+      const full = safeUrl(cardImage(item.imagem_url));
+      const small = safeUrl(cardImageSmall(item.imagem_url));
+      const sizes = index === 0
+        ? "(max-width: 760px) calc(100vw - 32px), (max-width: 1020px) 58vw, 680px"
+        : "(max-width: 360px) calc(100vw - 32px), (max-width: 760px) calc(50vw - 21px), (max-width: 1020px) 40vw, 480px";
+      const srcsetAttr = small ? ` srcset="${esc(small)} 440w, ${esc(full)} 760w" sizes="${sizes}"` : "";
+      return `<a class="news-card" href="${newsUrl(item)}"><img src="${esc(full)}"${srcsetAttr} alt="${esc(item.titulo || "Notícia de Urânia")}" width="760" height="560" decoding="async" ${index ? 'loading="lazy"' : 'fetchpriority="high"'}><div class="news-copy"><small>${esc(item.categoria_nome || "Notícia")}</small><h3>${esc(item.titulo)}</h3></div></a>`;
+    }).join("");
   } catch (error) { fallbackMessage(root, "Não foi possível carregar as notícias agora."); }
 }
 
@@ -168,8 +176,8 @@ function trackCampaign(item, type) { if (item?.id) callPublicRpc("registrar_even
 function renderAdMedia(root, item, variant = "small") {
   if (!root) return;
   const container = variant === "partner" ? root.closest(".partner-grid") : root.closest(".small-ad-inner");
-  const primary = safeUrl(item?.imagem_url);
-  const logo = safeUrl(item?.logo_empresa_url);
+  const primary = safeUrl(cardImage(item?.imagem_url));
+  const logo = safeUrl(cardImage(item?.logo_empresa_url));
   const sources = [
     ...(primary ? [{ url: primary, isLogo: false }] : []),
     ...(logo && logo !== primary ? [{ url: logo, isLogo: true }] : [])
@@ -310,36 +318,54 @@ async function renderAwards() {
   } catch {}
 }
 
+function scheduleSecondaryWork(callback) {
+  const run = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(() => callback(), { timeout: 1400 });
+    } else {
+      window.setTimeout(callback, 220);
+    }
+  };
+  if (document.readyState === "complete") run();
+  else window.addEventListener("load", run, { once: true });
+}
+
 async function init() {
-  Promise.allSettled([
-    import("/assets/js/pages/analytics-page.js"),
-    import("/assets/js/pages/google-analytics-page.js"),
-    import("/assets/js/pages/site-config-page.js"),
-    import("/assets/js/pages/error-monitor.js")
-  ]);
-  import("/assets/js/pages/newsletter-public.js").then(() => {
-    const signup = document.querySelector(".newsletter-signup");
-    if (signup) {
-      signup.querySelector("h2").textContent = "Urânia direto no seu e-mail.";
-      signup.querySelector(".newsletter-box > div > p:last-child").textContent = "Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
-      const name = signup.querySelector('input[name="nome"]');
-      if (name) { name.placeholder = "Seu nome (opcional)"; name.required = false; }
-    }
-  }).catch(() => {});
-  getAppDownloadConfig().then(app => {
-    const downloadLink = document.getElementById("app-download");
-    const storeHref = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app";
-    if (downloadLink) {
-      downloadLink.href = storeHref;
-      if (/^https?:\/\//i.test(storeHref) && !storeHref.startsWith(location.origin)) {
-        downloadLink.target = "_blank";
-        downloadLink.rel = "noopener noreferrer";
+  if (publicSupabaseConfigured()) {
+    await Promise.allSettled([renderNews(), renderBusinesses(), renderAgenda(), renderTourism()]);
+  }
+  scheduleSecondaryWork(() => {
+    Promise.allSettled([
+      import("/assets/js/pages/analytics-page.js"),
+      import("/assets/js/pages/google-analytics-page.js"),
+      import("/assets/js/pages/site-config-page.js"),
+      import("/assets/js/pages/error-monitor.js")
+    ]);
+    import("/assets/js/pages/newsletter-public.js").then(() => {
+      const signup = document.querySelector(".newsletter-signup");
+      if (signup) {
+        signup.querySelector("h2").textContent = "Urânia direto no seu e-mail.";
+        signup.querySelector(".newsletter-box > div > p:last-child").textContent = "Receba notícias importantes, novidades da cidade e conteúdos do Eu Amo Urânia.";
+        const name = signup.querySelector('input[name="nome"]');
+        if (name) { name.placeholder = "Seu nome (opcional)"; name.required = false; }
       }
+    }).catch(() => {});
+    getAppDownloadConfig().then(app => {
+      const downloadLink = document.getElementById("app-download");
+      const storeHref = app.googlePlayUrl || app.appStoreUrl || app.appPageUrl || "/app";
+      if (downloadLink) {
+        downloadLink.href = storeHref;
+        if (/^https?:\/\//i.test(storeHref) && !storeHref.startsWith(location.origin)) {
+          downloadLink.target = "_blank";
+          downloadLink.rel = "noopener noreferrer";
+        }
+      }
+      const headerApp = document.getElementById("header-app");
+      if (headerApp) headerApp.href = "/app";
+    }).catch(() => {});
+    if (publicSupabaseConfigured()) {
+      Promise.allSettled([renderAds(), renderAwards()]);
     }
-    const headerApp = document.getElementById("header-app");
-    if (headerApp) headerApp.href = "/app";
-  }).catch(() => {});
-  if (!publicSupabaseConfigured()) return;
-  await Promise.allSettled([renderNews(), renderBusinesses(), renderAgenda(), renderTourism(), renderAds(), renderAwards()]);
+  });
 }
 init();

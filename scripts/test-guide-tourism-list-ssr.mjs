@@ -55,12 +55,12 @@ try {
   await renderTourismList({}, tourism);
   assert.equal(guide.statusCode, 200);
   assert.equal(tourism.statusCode, 200);
-  assert.equal(guide.headers["Cache-Control"], "no-store");
-  assert.equal(tourism.headers["Cache-Control"], "public, s-maxage=60, stale-while-revalidate=60");
+  assert.equal(guide.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=3600");
+  assert.equal(tourism.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=3600");
   assert.match(guide.html, /Empresa 0/);
   assert.match(tourism.html, /Lugar 0/);
   for (const url of seen.filter(url => !url.pathname.endsWith("/categorias"))) {
-    assert.equal(url.searchParams.get("limit"), "7");
+    assert.equal(url.searchParams.get("limit"), "8");
     assert.equal(url.searchParams.get("status"), "eq.publicado");
     assert.ok(!url.searchParams.get("select").includes("*"));
   }

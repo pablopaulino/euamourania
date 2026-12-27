@@ -326,7 +326,7 @@ async function uploadToStorage(auth, bucket, objectPath, filePath, contentType) 
       apikey: auth.apiKey,
       Authorization: `Bearer ${auth.bearer}`,
       "Content-Type": contentType,
-      "cache-control": "31536000",
+      "cache-control": "max-age=31536000",
       "x-upsert": "true"
     },
     body: bytes
