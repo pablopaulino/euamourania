@@ -1,3 +1,5 @@
+import { responsiveImage } from "../image-tools.js";
+
 const DEFAULT_ALLOWED_TAGS = [
   "A",
   "B",
@@ -38,7 +40,7 @@ function isSafeUrl(value = "", { image = false } = {}) {
   if (!value) return false;
   const url = String(value).trim();
   if (/^javascript:/i.test(url) || /^data:/i.test(url)) return false;
-  if (image) return /^(https?:|\/?assets\/|\/uploads\/|\/storage\/)/i.test(url);
+  if (image) return /^(https?:|\/?(?:assets|media)\/|\/uploads\/|\/storage\/)/i.test(url);
   return /^(https?:|mailto:|tel:|\/|#)/i.test(url);
 }
 
@@ -82,6 +84,7 @@ export function sanitizeHtml(value = "", options = {}) {
       const src = node.getAttribute("src") || "";
       if (!isSafeUrl(src, { image: true })) node.remove();
       else {
+        node.setAttribute("src", responsiveImage(src));
         node.loading = node.loading || "lazy";
         node.decoding = "async";
       }

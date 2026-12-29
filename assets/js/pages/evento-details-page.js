@@ -1,4 +1,5 @@
 import { definirMeta } from "../utils.js";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 
 const container = document.getElementById("evento-details");
@@ -11,7 +12,7 @@ const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
 const strip = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-const safe = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? value : "";
+const safe = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? responsiveImage(value) : "";
 const whatsappNumber = value => String(value || "").replace(/\D/g, "");
 const fmtDate = value => value ? new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",

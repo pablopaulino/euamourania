@@ -1,4 +1,5 @@
 import { getSupabase } from "/assets/js/services/supabaseClient.js";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -115,7 +116,7 @@ async function init() {
     const fallback = "Conheça esta iniciativa e acompanhe o trabalho realizado em nossa comunidade.";
     const summary = leakedAdminText(item.resumo) ? fallback : clean(item.resumo) || fallback;
     const description = leakedAdminText(item.descricao) ? summary : clean(item.descricao) || summary;
-    const image = item.imagem_capa_url || "/assets/compartilhamento-logo.png";
+    const image = item.imagem_capa_url ? responsiveImage(item.imagem_capa_url) : "/assets/compartilhamento-logo.png";
     const type = item.tipo === "projeto" ? "Projeto permanente" : "Ação da comunidade";
     const shareUrl = `https://euamourania.com.br/iniciativas/${item.slug}`;
     const primaryHelp = help.find(entry => entry.tipo === "whatsapp" && helpLink(entry));

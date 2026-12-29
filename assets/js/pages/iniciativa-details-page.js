@@ -1,5 +1,6 @@
 import { getSupabase } from "../services/supabaseClient.js";
 import { definirMeta } from "../utils.js";
+import { responsiveImage } from "../image-tools.js";
 
 const params = new URLSearchParams(location.search);
 const pathSlug = location.pathname.split("/").filter(Boolean).pop()?.replace(/\.html$/, "");
@@ -60,14 +61,13 @@ async function init() {
       .eq("ativo", true)
       .order("ordem");
 
+    const image = item.imagem_capa_url ? responsiveImage(item.imagem_capa_url) : "/assets/compartilhamento-logo.png";
     definirMeta({
       titulo: `${item.titulo} | Eu Amo Urânia`,
       descricao: item.resumo || "Iniciativa da comunidade de Urânia.",
-      imagem: item.imagem_capa_url,
+      imagem: image,
       url: location.href
     });
-
-    const image = item.imagem_capa_url || "/assets/compartilhamento-logo.png";
     root.className = "";
     root.innerHTML = `
       <section class="initiative-detail-hero">

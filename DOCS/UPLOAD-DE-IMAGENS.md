@@ -71,3 +71,8 @@ Imagem em uso não deve ser removida sem aviso claro.
 - Eventos: cartaz ou banner.
 - Publicidade: seguir proporção indicada no painel.
 - Compartilhamento: imagem ampla, legível em redes sociais.
+
+## Entrega pública via CDN da Vercel (`/media/*`)
+
+- Os registros no banco continuam armazenando a URL canônica do Supabase Storage (`.../storage/v1/object/public/...`) para manter compatibilidade com o `/admin`, biblioteca de mídia, push notifications e aplicativo Viva Urânia.
+- Na entrega pública do portal (SSR em `api/` e `lib/`, feeds RSS/Sitemaps/Newsletter e hidratação client-side via `assets/js/image-tools.js` e `assets/card-images/card-image.mjs`), imagens públicas dos buckets `cms-media`, `publicidade` e `achados-perdidos` são servidas pela rota `/media/<bucket>/<caminho>` (com rewrite cacheado de 1 ano no CDN da Vercel e sem `/storage/v1/render/image/`, pois os arquivos já sobem otimizados em `.webp`).

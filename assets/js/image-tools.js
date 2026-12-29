@@ -1,26 +1,41 @@
-const STORAGE_OBJECT_PUBLIC = "/storage/v1/object/public/";
-const STORAGE_RENDER_PUBLIC = "/storage/v1/render/image/public/";
+const DEFAULT_SUPABASE_ORIGIN = "https://omhcpbphvtihqwdkbsbf.supabase.co";
+const PUBLIC_BUCKETS = new Set(["cms-media", "publicidade", "achados-perdidos"]);
+const STORAGE_PREFIX_RE = /^\/storage\/v1\/(?:object|render\/image)\/public\/([^/]+)\/(.+)$/;
+const MEDIA_PREFIX_RE = /^\/media\/([^/]+)\/(.+)$/;
 
-export function responsiveImage(value = "", options = {}) {
-  if (!value) return "";
-  let url;
+function currentOrigin() {
+  return typeof location !== "undefined" && /^https?:$/i.test(location.protocol)
+    ? location.origin
+    : "https://euamourania.com.br";
+}
+
+export function publicMediaPath(value = "") {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
   try {
-    url = new URL(value, location.origin);
+    const url = new URL(raw, currentOrigin());
+    const mediaMatch = url.pathname.match(MEDIA_PREFIX_RE);
+    if (mediaMatch && PUBLIC_BUCKETS.has(mediaMatch[1])) {
+      return `/media/${mediaMatch[1]}/${mediaMatch[2]}`;
+    }
+    if (url.origin !== DEFAULT_SUPABASE_ORIGIN) return "";
+    const match = url.pathname.match(STORAGE_PREFIX_RE);
+    if (!match || !PUBLIC_BUCKETS.has(match[1])) return "";
+    return `/media/${match[1]}/${match[2]}`;
+  } catch {
+    return "";
+  }
+}
+
+export function responsiveImage(value = "", _options = {}) {
+  if (!value) return "";
+  const mediaPath = publicMediaPath(value);
+  if (mediaPath) {
+    return new URL(mediaPath, currentOrigin()).href;
+  }
+  try {
+    return new URL(value, currentOrigin()).href;
   } catch {
     return value;
   }
-
-  if (!url.pathname.includes(STORAGE_OBJECT_PUBLIC)) {
-    return url.href;
-  }
-
-  url.pathname = url.pathname.replace(STORAGE_OBJECT_PUBLIC, STORAGE_RENDER_PUBLIC);
-  const width = Number(options.width || 0);
-  const height = Number(options.height || 0);
-  const quality = Number(options.quality || 0);
-  if (width > 0) url.searchParams.set("width", String(width));
-  if (height > 0) url.searchParams.set("height", String(height));
-  if (quality > 0) url.searchParams.set("quality", String(Math.max(45, Math.min(90, quality))));
-  url.searchParams.set("resize", options.resize || "cover");
-  return url.href;
 }

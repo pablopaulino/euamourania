@@ -1,4 +1,5 @@
 import { awardPath } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows } from "./publicDataService.js";
 import { EDITORIAL_POLICY_PAGES } from "../editorialPolicies.js";
 
@@ -17,7 +18,7 @@ const trimText = (value, length = 180) => {
   return text.length > length ? `${text.slice(0, length).trim()}…` : text;
 };
 
-const image = (value) => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? value : "";
+const image = (value) => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? responsiveImage(value) : "";
 
 function makeItem(type, row) {
   const types = {

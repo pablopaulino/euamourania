@@ -1,4 +1,5 @@
 import { awardPath, readAwardRoute, isAwardDemo } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import {
   obterEdicaoPorAno,
   listarCategoriasPublicas,
@@ -12,7 +13,7 @@ import { TURNSTILE_SITE_KEY } from "../supabase-config.js";
 
 const root = document.getElementById("awards-voting-root");
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-const image = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const image = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const voteStorageKey = editionId => `euamourania:melhores:votos:${editionId}`;
 const sessionVotes = new Map();
 const voteFeedback = new Map();

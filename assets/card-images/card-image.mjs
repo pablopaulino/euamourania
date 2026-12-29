@@ -37,11 +37,30 @@ const responsive440 = new Set([
   "/assets/card-images/escola-elide-novas-salas-2026.webp"
 ]);
 
+const STORAGE_PUBLIC_RE = /^https?:\/\/omhcpbphvtihqwdkbsbf\.supabase\.co\/storage\/v1\/(?:object|render\/image)\/public\/(cms-media|publicidade|achados-perdidos)\/([^?#]+)(?:[?#].*)?$/i;
+
+function resolveThumbnail(value) {
+  if (thumbnails.has(value)) return thumbnails.get(value);
+  const str = String(value || "");
+  if (str.startsWith("/media/cms-media/")) {
+    const key = media + str.slice("/media/cms-media/".length);
+    if (thumbnails.has(key)) return thumbnails.get(key);
+  } else if (str.startsWith("/media/publicidade/")) {
+    const key = pubMedia + str.slice("/media/publicidade/".length);
+    if (thumbnails.has(key)) return thumbnails.get(key);
+  }
+  return null;
+}
+
 export function cardImage(value) {
-  return thumbnails.get(value) ?? value;
+  const mapped = resolveThumbnail(value);
+  if (mapped) return mapped;
+  const match = String(value || "").trim().match(STORAGE_PUBLIC_RE);
+  if (match) return `/media/${match[1]}/${match[2]}`;
+  return value;
 }
 
 export function cardImageSmall(value) {
-  const mapped = thumbnails.get(value) ?? value;
+  const mapped = resolveThumbnail(value) ?? value;
   return responsive440.has(mapped) ? mapped.replace(/\.webp$/, "-440w.webp") : "";
 }

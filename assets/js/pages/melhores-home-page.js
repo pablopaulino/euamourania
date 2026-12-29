@@ -1,9 +1,10 @@
 import { awardPath } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import { listarEdicoesPublicas } from "../services/melhoresPublicService.js";
 import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-const image = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const image = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const statusLabel = value => String(value || "").replaceAll("_", " ");
 const url = edition => awardPath("edition", { year: edition.ano });
 

@@ -1,4 +1,5 @@
 import { getAppDownloadConfig } from "../services/appDownloadConfig.js";
+import { responsiveImage } from "../image-tools.js";
 import { registrarEventoSite } from "../services/analyticsService.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
@@ -13,8 +14,8 @@ const escapeHtml = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char 
 
 const safeImage = value => {
   const raw = String(value || "").trim();
-  if (/^https?:\/\//i.test(raw)) return escapeHtml(raw);
-  if (/^\/?assets\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
+  if (/^https?:\/\//i.test(raw)) return escapeHtml(responsiveImage(raw));
+  if (/^\/?(?:assets|media)\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
   return "/assets/viva-origem-colorido.svg";
 };
 

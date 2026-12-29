@@ -1,10 +1,11 @@
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
+import { responsiveImage } from "../image-tools.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
 
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? value : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? responsiveImage(value) : "";
 const strip = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const clamp = (value, length = 150) => {
   const text = strip(value);

@@ -1,3 +1,12 @@
+User-agent: AhrefsBot
+User-agent: Amazonbot
+User-agent: Bytespider
+User-agent: CCBot
+User-agent: DotBot
+User-agent: MJ12bot
+User-agent: SemrushBot
+Disallow: /
+
 User-agent: *
 Allow: /
 Disallow: /admin/

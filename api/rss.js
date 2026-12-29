@@ -1,4 +1,5 @@
 const { OFFICIAL_SHARE_IMAGE, guessImageMime, normalizeAuthorDisplay } = require("../lib/seo-helpers.js");
+const { toPublicMediaAbsolute, rewritePublicMediaHtml } = require("../lib/public-media.js");
 
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_m02B2sC8Ddh4fCtnvsGePg_TqwUanoM";
@@ -13,7 +14,7 @@ const cdata = value => String(value || "").replace(/\]\]>/g, "]]]]><![CDATA[>");
 const plain = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const absolute = value => {
   try {
-    return new URL(value || OFFICIAL_SHARE_IMAGE, `${DOMAIN}/`).href;
+    return toPublicMediaAbsolute(new URL(value || OFFICIAL_SHARE_IMAGE, `${DOMAIN}/`).href, DOMAIN);
   } catch {
     return `${DOMAIN}${OFFICIAL_SHARE_IMAGE}`;
   }
@@ -40,7 +41,7 @@ module.exports = async (req, res) => {
       const image = absolute(item.imagem_url);
       const mime = guessImageMime(image);
       const author = normalizeAuthorDisplay(item.autor);
-      const contentHtml = String(item.conteudo_html || "").trim();
+      const contentHtml = rewritePublicMediaHtml(String(item.conteudo_html || "").trim(), { absolute: true, domain: DOMAIN });
       return `<item><title>${xml(item.titulo)}</title><link>${xml(link)}</link><guid isPermaLink="true">${xml(link)}</guid><description>${xml(description)}</description>${contentHtml ? `<content:encoded><![CDATA[${cdata(contentHtml)}]]></content:encoded>` : ""}<pubDate>${new Date(item.publicado_em).toUTCString()}</pubDate><author>redacao@euamourania.com.br (${xml(author)})</author>${item.categoria_nome ? `<category>${xml(item.categoria_nome)}</category>` : ""}<enclosure url="${xml(image)}" type="${xml(mime)}" /><media:content url="${xml(image)}" medium="image" type="${xml(mime)}" />${item.legenda_imagem ? `<media:description type="plain">${xml(item.legenda_imagem)}</media:description>` : ""}</item>`;
     }).join("");
     res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");

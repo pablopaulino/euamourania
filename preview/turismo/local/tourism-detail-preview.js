@@ -1,4 +1,5 @@
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { definirMeta, textoPuro } from "/assets/js/utils.js";
 import { sanitizeArticleHtml } from "/assets/js/security/sanitize-html.js";
@@ -50,7 +51,7 @@ const guideDetailUrl = value => isPreview ? `/preview/guia/empresa/?slug=${encod
 const tourismDetailUrl = value => isPreview ? `/preview/turismo/local/?slug=${encodeURIComponent(value)}` : `/turismo/${encodeURIComponent(value)}`;
 const requestedSlug = params.get("slug") || location.pathname.match(/^\/turismo\/([^/]+)\/?$/)?.[1] || "";
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char]));
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//i.test(value || "") ? esc(String(value).startsWith("assets/") ? `/${value}` : value) : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(String(value).startsWith("assets/") ? `/${value}` : value)) : "";
 const safeHttp = value => /^https?:\/\//i.test(value || "") ? esc(value) : "";
 const fallbackImage = "/assets/AD3A1763-min (1).jpg";
 const nowIso = () => new Date().toISOString();

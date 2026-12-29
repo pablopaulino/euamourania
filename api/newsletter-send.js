@@ -1,3 +1,4 @@
+const { toPublicMediaAbsolute, rewritePublicMediaHtml } = require("../lib/public-media.js");
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_m02B2sC8Ddh4fCtnvsGePg_TqwUanoM";
 const DEFAULT_DOMAIN = "https://euamourania.com.br";
@@ -23,7 +24,7 @@ const validDomain = value => {
 
 const absolute = (value, domain, fallback = DEFAULT_LOGO) => {
   try {
-    return new URL(value || fallback, `${domain}/`).href;
+    return toPublicMediaAbsolute(new URL(value || fallback, `${domain}/`).href, domain);
   } catch {
     return new URL(fallback, `${domain}/`).href;
   }
@@ -109,12 +110,12 @@ function template(newsletter, subscriber, brand) {
   const target = /^https?:\/\//i.test(newsletter.link_botao || "") ? newsletter.link_botao : "";
   const click = target ? `${brand.domain}/api/newsletter-click?c=${newsletter.id}&t=${token}&url=${encodeURIComponent(target)}` : "";
   const image = /^https?:\/\//i.test(newsletter.imagem_url || "")
-    ? `<img src="${esc(newsletter.imagem_url)}" alt="" style="display:block;width:100%;max-height:360px;object-fit:cover">`
+    ? `<img src="${esc(toPublicMediaAbsolute(newsletter.imagem_url, brand.domain))}" alt="" style="display:block;width:100%;max-height:360px;object-fit:cover">`
     : "";
   const button = click
     ? `<p style="margin:28px 0"><a href="${esc(click)}" style="display:inline-block;padding:13px 22px;background:#0b4f6c;color:#fff;text-decoration:none;border-radius:999px;font-weight:700">${esc(newsletter.texto_botao || "Saiba mais")}</a></p>`
     : "";
-  const safeBody = sanitizeEmailHtml(newsletter.conteudo_html);
+  const safeBody = rewritePublicMediaHtml(sanitizeEmailHtml(newsletter.conteudo_html), { absolute: true, domain: brand.domain });
 
   return `<!doctype html><html><body style="margin:0;background:#f3f6f7;font-family:Arial,sans-serif;color:#073b4c"><div style="display:none;max-height:0;overflow:hidden">${esc(newsletter.preheader || "")}</div><table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px"><table width="620" style="width:100%;max-width:620px;background:#fff;border-radius:18px;overflow:hidden"><tr><td style="padding:22px 28px;text-align:center"><img src="${esc(brand.logo)}" width="190" alt="${esc(brand.name)}"></td></tr><tr><td>${image}</td></tr><tr><td style="padding:28px"><p style="margin:0 0 8px;color:#1385a5;font-size:12px;font-weight:700;letter-spacing:1.5px">${esc(brand.name.toUpperCase())}</p><h1 style="margin:0 0 18px;font-size:28px;line-height:1.2">${esc(newsletter.titulo)}</h1><div style="font-size:16px;line-height:1.65;color:#405b65">${safeBody}</div>${button}</td></tr><tr><td style="padding:22px 28px;background:#073b4c;color:#d9e6ea;text-align:center;font-size:12px">${esc(brand.footer)}<br><a href="${brand.domain}/descadastrar.html?token=${token}" style="color:#fff">Cancelar inscrição</a></td></tr></table><img src="${open}" width="1" height="1" alt="" style="display:block"></td></tr></table></body></html>`;
 }

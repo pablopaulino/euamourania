@@ -86,6 +86,15 @@ createServer(async (request, response) => {
   try {
     const url = new URL(request.url, `http://${host}:${port}`);
     const pathname = decodeURIComponent(url.pathname);
+    const mediaMatch = pathname.match(/^\/media\/((?:cms-media|publicidade|achados-perdidos)\/.+)$/);
+    if (mediaMatch) {
+      response.writeHead(302, {
+        Location: `https://omhcpbphvtihqwdkbsbf.supabase.co/storage/v1/object/public/${encodeURI(mediaMatch[1])}`,
+        "Cache-Control": "public, max-age=3600"
+      });
+      response.end();
+      return;
+    }
     const match = route(pathname);
     if (!match) return await serveFile(pathname, response);
 

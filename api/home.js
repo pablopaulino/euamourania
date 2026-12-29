@@ -1,4 +1,5 @@
 const { ROBOTS_LARGE_IMAGE, OFFICIAL_LOGO_WIDTH, OFFICIAL_LOGO_HEIGHT } = require("../lib/seo-helpers.js");
+const { toPublicMediaPath } = require("../lib/public-media.js");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const { verifiedName } = require("../lib/viva-verified.js");
@@ -17,8 +18,9 @@ const absolute = (v, domain) => {
 };
 const safeImage = value => {
   const raw = String(value || "").trim();
-  return /^https:\/\//i.test(raw) || /^\/?assets\//i.test(raw)
-    ? (raw.startsWith("assets/") ? `/${raw}` : raw) : "";
+  if (/^https:\/\//i.test(raw)) return toPublicMediaPath(raw);
+  if (/^\/?(?:assets|media)\//i.test(raw)) return raw.startsWith("/") ? raw : `/${raw}`;
+  return "";
 };
 const plain = value => String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const shorten = (value, length) => {
@@ -41,17 +43,8 @@ async function fetchPublicRows(table, params, timeout = 6000) {
   return rows;
 }
 
-function homeImage(value, width, options = {}) {
-  const original = safeImage(value);
-  if (!original) return "";
-  const url = new URL(original, "https://euamourania.com.br");
-  if (url.origin !== new URL(SUPABASE_URL).origin || !url.pathname.includes("/storage/v1/object/public/")) return original;
-  url.pathname = url.pathname.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/");
-  url.searchParams.set("width", String(width));
-  url.searchParams.set("quality", String(options.quality || 78));
-  if (options.height) url.searchParams.set("height", String(options.height));
-  url.searchParams.set("resize", options.resize || "contain");
-  return url.href;
+function homeImage(value) {
+  return safeImage(value);
 }
 
 const FEATURED_NEWS_SIZES = "(max-width: 760px) calc(100vw - 32px), (max-width: 1020px) 58vw, 680px";
@@ -68,15 +61,7 @@ function newsImageDescriptor(value, isFeatured = true, smallVariant = "") {
       sizes
     };
   }
-  const resizeOpts = width => ({ height: Math.round(width * 560 / 760), resize: "cover" });
-  const source = homeImage(cleanOriginal, 760, resizeOpts(760));
-  if (source === cleanOriginal) return { src: source, srcset: "", sizes: "" };
-  const widths = isFeatured ? [480, 760, 1200] : [360, 480, 760];
-  return {
-    src: source,
-    srcset: widths.map(width => `${homeImage(cleanOriginal, width, resizeOpts(width))} ${width}w`).join(", "),
-    sizes
-  };
+  return { src: homeImage(cleanOriginal), srcset: "", sizes: "" };
 }
 
 function newsImageAttributes(value, isFeatured = true, smallVariant = "") {

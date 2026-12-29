@@ -1,4 +1,5 @@
 import { awardPath, awardLocal, readAwardRoute, isAwardDemo } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import { mencaoPublica, winnerProfileUrl, obterEdicaoPorAno, listarResultadosPublicos, listarHistoricoVencedoresPublicos, listarComprovantesPublicos } from "../services/melhoresPublicService.js";
 import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { sharePage } from "../services/shareService.js";
@@ -6,7 +7,7 @@ import { montarCentralTransparencia } from "./melhores-transparencia.js";
 export { winnerProfileUrl, resultsPageUrl } from "../services/melhoresPublicService.js";
 
 export const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-const image = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const image = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 export const resultsArePublished = (edition, results) =>
   ((edition?.status === "resultado_publicado" || edition?.status === "arquivada") && results.some(row => row.vencedor))
   || (edition?.status === "apuracao" && results.some(row => row.vencedor && row.publicado === true));

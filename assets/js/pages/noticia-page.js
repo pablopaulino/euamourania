@@ -1,4 +1,5 @@
 import { definirMeta, formatarData, gerarSlug, textoPuro } from "../utils.js";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 import { sanitizeArticleHtml } from "../security/sanitize-html.js";
 
@@ -9,7 +10,7 @@ const slug = params.get("slug") || pathSlug;
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const resumo = item => (item.resumo || textoPuro(item.conteudo_html || "")).trim();
 const urlNoticia = value => `/noticias/${encodeURIComponent(value)}`;
 const urlCategoria = value => `/news/${encodeURIComponent(gerarSlug(value || "urania"))}/`;

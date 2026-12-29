@@ -93,10 +93,9 @@ try {
   const optimized = response();
   await handleHome({ method: "GET", query: {} }, optimized);
   assert.equal(optimized.code, 200);
-  assert.match(optimized.body, /render\/image\/public\/cms-media\/test.jpg\?width=180&amp;quality=78/);
-  assert.match(optimized.body, /srcset="[^"]+480w[^"]+760w[^"]+1200w/);
-  assert.match(optimized.body, /width=900&amp;quality=78/);
-  assert.match(optimized.body, /<link rel="preload" as="image"[^>]+media="\(max-width: 760px\)"[^>]+fetchpriority="high">/);
+  assert.match(optimized.body, /\/media\/cms-media\/test\.jpg/);
+  assert.doesNotMatch(optimized.body, /storage\/v1\/render\/image\/public/);
+  assert.match(optimized.body, /<link rel="preload" as="image"[^>]+href="\/media\/cms-media\/test\.jpg"[^>]+media="\(max-width: 760px\)"[^>]+fetchpriority="high">/);
 
   // Timeouts, network failures and 5xx must not trigger a second six-second wait.
   for (const failure of [new Error("network"), { status: 500 }, { status: 400, code: "42703", message: "column recorrencia_tipo does not exist" }]) {

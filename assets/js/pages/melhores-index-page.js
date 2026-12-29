@@ -1,10 +1,11 @@
 import { awardPath, awardLocal } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import { edicaoEmDestaque, listarEdicoesPublicas, consultarPeriodoVotacao, listarResultadosPublicos, mencaoPublica, winnerProfileUrl, resultsPageUrl as resultsUrl } from "../services/melhoresPublicService.js";
 import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { sharePage } from "../services/shareService.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-const img = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const img = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const statusLabel = value => ({
   indicacoes_encerradas: "Indicações encerradas",
   votacao_encerrada: "Votação encerrada",

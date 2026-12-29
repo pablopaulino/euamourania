@@ -1,4 +1,5 @@
 import { formatarData, gerarSlug, textoPuro } from "/assets/js/utils.js";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 
@@ -16,7 +17,7 @@ const allNewsUrl = () => isPreview ? "/preview/noticias/" : "/news/";
 let categoryNews = [], categoryName = "";
 
 function imageMarkup(item, className, priority = false) {
-  const image = /^https?:\/\//i.test(item.imagem_url || "") || /^\/?assets\//.test(item.imagem_url || "") ? item.imagem_url : "";
+  const image = /^https?:\/\//i.test(item.imagem_url || "") || /^\/?(?:assets|media)\//i.test(item.imagem_url || "") ? responsiveImage(item.imagem_url) : "";
   if (!image) return `<a class="${className} category-card-placeholder" href="${newsUrl(item.slug)}"><span>Eu Amo Urânia</span></a>`;
   return `<a class="${className}" href="${newsUrl(item.slug)}"><img src="${esc(image)}" alt="${esc(item.titulo)}" width="920" height="620" ${priority ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="this.onerror=null;this.src='/assets/compartilhamento-logo.png';this.classList.add('is-fallback')"></a>`;
 }

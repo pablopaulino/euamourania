@@ -1,4 +1,5 @@
 import { definirMeta, textoPuro } from "../utils.js";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 import { sanitizeArticleHtml } from "../security/sanitize-html.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
@@ -11,8 +12,8 @@ const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ 
 const safeUrl = value => /^https?:\/\//i.test(value || "") ? escapeHtml(value) : "";
 const safeImage = value => {
   const raw = String(value || "").trim();
-  if (/^https?:\/\//i.test(raw)) return escapeHtml(raw);
-  if (/^\/?assets\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
+  if (/^https?:\/\//i.test(raw)) return escapeHtml(responsiveImage(raw));
+  if (/^\/?assets\//i.test(raw) || /^\/?media\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
   return "";
 };
 

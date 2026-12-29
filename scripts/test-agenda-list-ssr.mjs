@@ -46,14 +46,15 @@ try {
   await renderAgendaList({}, res);
   assert.equal(res.statusCode, 200);
   assert.match(res.headers["content-type"], /text\/html/);
-  assert.match(res.headers["cache-control"], /s-maxage=60/);
+  assert.match(res.headers["cache-control"], /s-maxage=120/);
   assert.match(res.body, /data-server-rendered="true"/);
   assert.match(res.body, /Feira Livre Noturna/);
   assert.match(res.body, /Comércio, gastronomia e artesanato/);
   assert.match(res.body, /Festa do Peão de Urânia/);
   assert.match(res.body, /\/eventos\/agenda\/feira-livre-noturna/);
   assert.match(res.body, /\/eventos\/festa-do-peao-de-urania\/2026/);
-  assert.match(res.body, /storage\/v1\/render\/image\/public/);
+  assert.match(res.body, /\/media\/cms-media\/feira\.jpg/);
+  assert.doesNotMatch(res.body, /storage\/v1\/render\/image\/public/);
   assert(!res.body.includes("Organizando a programação…"));
   assert.equal((res.body.match(/id="agenda-structured-data"/g) || []).length, 1);
   assert.equal(queries.filter(query => query.table === "eventos").length, 2);

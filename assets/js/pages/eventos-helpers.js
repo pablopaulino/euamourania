@@ -1,10 +1,11 @@
 import { fetchPublicRows } from "../services/publicDataService.js";
+import { responsiveImage } from "../image-tools.js";
 
 export const DOMAIN = "https://euamourania.com.br";
 export const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
-export const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? value : "";
+export const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? responsiveImage(value) : "";
 export const strip = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 export const clamp = (value, length = 160) => {
   const text = strip(value);

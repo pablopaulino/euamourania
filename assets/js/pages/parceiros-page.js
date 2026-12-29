@@ -1,4 +1,5 @@
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
+import { responsiveImage } from "../image-tools.js";
 import { registrarEventoSite } from "../services/analyticsService.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
 
@@ -21,8 +22,8 @@ const escapeHtml = (value = "") => String(value ?? "").replace(/[&<>'"]/g, char 
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const safeImage = value => {
   const raw = String(value || "").trim();
-  if (/^https?:\/\//i.test(raw)) return escapeHtml(raw);
-  if (/^\/?assets\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
+  if (/^https?:\/\//i.test(raw)) return escapeHtml(responsiveImage(raw));
+  if (/^\/?(?:assets|media)\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
   return FALLBACK_IMAGE;
 };
 let rows = [];

@@ -1,6 +1,7 @@
 import { DAYS, parseHours, openingState } from "/assets/js/guideHours.mjs";
 import { watchGuideRecognitions } from "/assets/js/pages/guide-recognition.js";
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
 import { callPublicRpc, fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { isCatalogShowcaseEnabled, renderCatalogShowcase, bindCatalogShowcase } from "/assets/js/catalog-showcase.mjs";
@@ -10,7 +11,7 @@ import "../banners-preview.js";
 
 const root = document.getElementById("guia-details");
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char]));
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const safeHttp = value => /^https?:\/\//i.test(value || "") ? esc(value) : "";
 const fallbackImage = "/assets/1505 - Urania - Logo Horizontal - 1.png";
 const params = new URLSearchParams(location.search);

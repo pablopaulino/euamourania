@@ -79,13 +79,15 @@ try {
   for (const [mode, slug, ano, title, body] of cases) {
     const result = await render(mode, slug, ano);
     assert.equal(result.statusCode, 200, `${mode} deve retornar 200`);
-    assert.equal(result.headers["cache-control"], "public, s-maxage=60, stale-while-revalidate=60");
+    assert.equal(result.headers["cache-control"], "public, s-maxage=120, stale-while-revalidate=3600");
     assert.match(result.headers["content-type"], /text\/html/);
     assert.match(result.body, /<main id="conteudo">/);
     assert.match(result.body, /data-server-rendered="true"/);
     assert.match(result.body, new RegExp(`<h1>${title}<\\/h1>`));
     assert(result.body.includes(body), `${mode} deve ter texto real no HTML inicial`);
-    assert(result.body.includes("/storage/v1/render/image/public/"), `${mode} deve ter imagem pública`);
+    assert(result.body.includes("/media/cms-media/eventos/teste.jpg"), `${mode} deve servir imagem pública via /media`);
+    assert(result.body.includes("https://euamourania.com.br/media/cms-media/eventos/teste.jpg"), `${mode} deve usar URL absoluta /media em metadados`);
+    assert(!result.body.includes("/storage/v1/render/image/public/"), `${mode} não deve usar transformação direta do Supabase`);
     assert.equal((result.body.match(/<h1>/g) || []).length, 1, `${mode} não deve duplicar o título`);
     assert(!result.body.includes("Carregando evento…"), `${mode} não deve manter placeholder`);
     assert.equal((result.body.match(/property="og:image"/g) || []).length, 1);

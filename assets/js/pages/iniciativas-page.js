@@ -1,4 +1,5 @@
 import { listarIniciativas } from "../services/iniciativasService.js";
+import { responsiveImage } from "../image-tools.js";
 
 const root = document.querySelector("#iniciativas-lista");
 const filters = document.querySelectorAll("[data-filter]");
@@ -11,7 +12,7 @@ const esc = (value = "") => String(value ?? "").replace(/[&<>"']/g, char => ({
 }[char]));
 
 const typeLabel = item => item.tipo === "projeto" ? "Projeto permanente" : "Ação da comunidade";
-const image = item => item.imagem_capa_url || "/assets/compartilhamento-logo.png";
+const image = item => item.imagem_capa_url ? responsiveImage(item.imagem_capa_url) : "/assets/compartilhamento-logo.png";
 
 let initiatives = [];
 let activeFilter = "all";

@@ -23,6 +23,15 @@ const shellPaths = new Set(config.rewrites.filter(rule => rule.destination === "
 createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    const mediaMatch = pathname.match(/^\/media\/((?:cms-media|publicidade|achados-perdidos)\/.+)$/);
+    if (mediaMatch) {
+      response.writeHead(302, {
+        Location: `https://omhcpbphvtihqwdkbsbf.supabase.co/storage/v1/object/public/${encodeURI(mediaMatch[1])}`,
+        "Cache-Control": "public, max-age=3600"
+      });
+      response.end();
+      return;
+    }
     const relative = shellPaths.has(pathname) ? "admin/index.html" : pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
     let file = normalize(join(root, relative));
     if (!file.startsWith(normalize(root))) throw new Error("invalid path");

@@ -1,6 +1,7 @@
 import { guideAwardMeta } from "/assets/js/guideAwardMeta.mjs";
 import { watchGuideRecognitions } from "/assets/js/pages/guide-recognition.js";
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import "./banners-preview.js";
@@ -19,7 +20,7 @@ const esc = (v = "") => String(v).replace(/[&<>'"]/g, c => ({
   "'": "&#39;",
   '"': "&quot;"
 }[c]));
-const safeImage = v => /^https?:\/\//i.test(v || "") || /^\/?assets\//.test(v || "") ? esc(v) : "";
+const safeImage = v => /^https?:\/\//i.test(v || "") || /^\/?(?:assets|media)\//i.test(v || "") ? esc(responsiveImage(v)) : "";
 const placeholder = '<div class="media-placeholder"><img src="/assets/logo-eu-amo-urania-horizontal.webp" alt="Eu Amo Urânia" width="190" height="56" loading="lazy" decoding="async"></div>';
 const normalize = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const slugify = v => normalize(v).trim().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-");

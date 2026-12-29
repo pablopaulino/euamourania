@@ -1,4 +1,5 @@
 import { verifiedName } from "/assets/js/viva-verified.js";
+import { responsiveImage } from "../image-tools.js";
 import { definirMeta, textoPuro } from "../utils.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 
@@ -8,7 +9,7 @@ const pathSlug = location.pathname.match(/^\/guia\/([^/]+)/)?.[1];
 const slug = params.get("slug") || (pathSlug ? decodeURIComponent(pathSlug) : "");
 const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char]));
 const safeUrl = value => /^https?:\/\//i.test(value || "") ? escapeHtml(value) : "";
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? escapeHtml(value) : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? escapeHtml(responsiveImage(value)) : "";
 const fallbackImage = "/assets/1505 - Urania - Logo Horizontal - 1.png";
 const today = () => new Date().toISOString();
 const slugify = value => String(value || "")

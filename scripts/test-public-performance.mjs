@@ -56,5 +56,13 @@ must(!indexHtml.includes('href="/assets/css/viva-verified.css"'), "index.html n�
 must(homeCss.includes(".viva-verified") && homeCss.includes("min-width: 24px; height: 24px"), "home-preview.css deve embutir viva-verified e garantir área de toque >= 24x24px nos indicadores.");
 must(homeJs.includes("requestIdleCallback") && homeJs.includes("scheduleSecondaryWork"), "home-preview.js deve adiar módulos secundários para não competir com o LCP.");
 must(vercelRaw.includes("max-age=31536000") && vercelRaw.includes("X-Frame-Options"), "vercel.json deve aplicar cache longo em ativos estáticos e proteção contra clickjacking.");
+must(
+  vercelRaw.includes("/media/:bucket(cms-media|publicidade|achados-perdidos)/:path*")
+    && vercelRaw.includes("x-vercel-enable-rewrite-caching")
+    && vercelRaw.includes("CDN-Cache-Control"),
+  "vercel.json deve expor proxy CDN imutável em /media/* para economizar egress do Supabase."
+);
+const imageToolsRaw = await read("assets/js/image-tools.js");
+must(!imageToolsRaw.includes("/storage/v1/render/image/") && !api.includes("/storage/v1/render/image/"), "Portal público não deve chamar /storage/v1/render/image/ direto no Supabase.");
 
 console.log("Performance pública e Core Web Vitals validados: consultas leves, cache CDN/browser, fontes/anúncios não bloqueantes e LCP responsivo.");

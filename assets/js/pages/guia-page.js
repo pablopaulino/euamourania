@@ -1,4 +1,5 @@
 import { verifiedName } from "/assets/js/viva-verified.js";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 
 const container = document.getElementById("guia-container");
@@ -13,7 +14,7 @@ const esc = (v = "") => String(v).replace(/[&<>'"]/g, c => ({
   "'": "&#39;",
   '"': "&quot;"
 }[c]));
-const safeImage = v => /^https?:\/\//i.test(v || "") || /^\/?assets\//.test(v || "") ? esc(v) : "";
+const safeImage = v => /^https?:\/\//i.test(v || "") || /^\/?(?:assets|media)\//i.test(v || "") ? esc(responsiveImage(v)) : "";
 const placeholder = '<div class="media-placeholder"><img src="/assets/logo-eu-amo-urania-horizontal.webp" alt="Eu Amo Urânia" width="190" height="56" loading="lazy" decoding="async"></div>';
 const normalize = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PAGE_SIZE = 6;

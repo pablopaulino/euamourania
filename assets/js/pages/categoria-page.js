@@ -1,4 +1,5 @@
 import { definirMeta, formatarData, gerarSlug, textoPuro } from "../utils.js";
+import { responsiveImage } from "../image-tools.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
 
 const DOMAIN = "https://euamourania.com.br";
@@ -21,7 +22,7 @@ const search = document.getElementById("category-search");
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
 }[char]));
-const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const safeImage = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 const newsUrl = slug => `/noticias/${encodeURIComponent(slug)}`;
 const categoryUrl = category => `/news/${encodeURIComponent(gerarSlug(category || "urania"))}/`;
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

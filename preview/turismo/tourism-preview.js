@@ -1,4 +1,5 @@
 import { cardImage } from "/assets/card-images/card-image.mjs";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { watchTourismRecognitions } from "/assets/js/pages/guide-recognition.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
@@ -32,8 +33,8 @@ const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&a
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const safeImage = value => {
   const raw = String(value || "").trim();
-  if (/^https?:\/\//i.test(raw)) return esc(raw);
-  if (/^\/?assets\//i.test(raw)) return esc(raw.startsWith("/") ? raw : `/${raw}`);
+  if (/^https?:\/\//i.test(raw)) return esc(responsiveImage(raw));
+  if (/^\/?(?:assets|media)\//i.test(raw)) return esc(raw.startsWith("/") ? raw : `/${raw}`);
   return "/assets/compartilhamento-logo.png";
 };
 const safeHttp = value => /^https?:\/\//i.test(value || "") ? esc(value) : "";

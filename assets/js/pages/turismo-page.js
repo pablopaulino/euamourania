@@ -1,4 +1,5 @@
 import { fetchPublicRows, publicSupabaseConfigured } from "../services/publicDataService.js";
+import { responsiveImage } from "../image-tools.js";
 
 const container = document.getElementById("turismo-container");
 const status = document.getElementById("turismo-status");
@@ -12,8 +13,8 @@ const loadMore = document.createElement("button");
 const escapeHtml = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char]));
 const safeImage = value => {
   const raw = String(value || "").trim();
-  if (/^https?:\/\//i.test(raw)) return escapeHtml(raw);
-  if (/^\/?assets\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
+  if (/^https?:\/\//i.test(raw)) return escapeHtml(responsiveImage(raw));
+  if (/^\/?assets\//i.test(raw) || /^\/?media\//i.test(raw)) return escapeHtml(raw.startsWith("/") ? raw : `/${raw}`);
   return "/assets/compartilhamento-logo.png";
 };
 const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

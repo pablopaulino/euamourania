@@ -1,11 +1,12 @@
 import { listarIniciativas } from "/assets/js/services/iniciativasService.js";
+import { responsiveImage } from "/assets/js/image-tools.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
 
 const esc=(value="")=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const clean=value=>String(value||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 const isPreview=location.pathname.startsWith("/preview/");
 const detailUrl=slug=>isPreview?`/preview/iniciativas/detalhe/?slug=${encodeURIComponent(slug)}`:`/iniciativas/${encodeURIComponent(slug)}`;
-const image=item=>item.imagem_capa_url||"/assets/compartilhamento-logo.png";
+const image=item=>item.imagem_capa_url?responsiveImage(item.imagem_capa_url):"/assets/compartilhamento-logo.png";
 const typeLabel=item=>item.tipo==="projeto"?"Projeto permanente":"Ação da comunidade";
 let items=[],filter="all",term="";const root=document.getElementById("initiatives-grid"),status=document.getElementById("initiatives-status");
 function summary(item){const text=clean(item.resumo);return /Exibir na listagem|Salvar iniciativa|Formas de ajuda/i.test(text)?"Conheça a história, o propósito e as formas de participar desta iniciativa.":text||"Conheça esta iniciativa divulgada pelo Eu Amo Urânia."}

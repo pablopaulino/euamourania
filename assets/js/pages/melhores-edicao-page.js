@@ -1,4 +1,5 @@
 import { awardPath, awardLocal, readAwardRoute } from "../melhoresRoutes.mjs";
+import { responsiveImage } from "../image-tools.js";
 import { obterEdicaoPorAno, listarCategoriasPublicas, listarIndicadosPublicos, enviarVotoMelhores, enviarIndicacaoMelhores, consultarPeriodoVotacao } from "../services/melhoresPublicService.js";
 import { registrarEventoMelhores } from "../services/melhoresAnalyticsService.js";
 import { getAppDownloadConfig } from "../services/appDownloadConfig.js";
@@ -6,7 +7,7 @@ import { TURNSTILE_SITE_KEY } from "../supabase-config.js";
 import { sharePage } from "../services/shareService.js";
 
 const esc = (value = "") => String(value ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
-const image = value => /^https?:\/\//i.test(value || "") || /^\/?assets\//.test(value || "") ? esc(value) : "";
+const image = value => /^https?:\/\//i.test(value || "") || /^\/?(?:assets|media)\//i.test(value || "") ? esc(responsiveImage(value)) : "";
 let voteClock = null;
 let appDownload = null;
 const serverNow = () => voteClock ? voteClock.agora + (performance.now() - voteClock.recebido) : Date.now();

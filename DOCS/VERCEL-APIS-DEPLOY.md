@@ -40,6 +40,7 @@ Responsável por:
 - links limpos;
 - sitemaps;
 - RSS;
+- proxy público de mídia (`/media/:bucket/:path*`) com cache imutável no CDN da Vercel (`x-vercel-enable-rewrite-caching: 1` e `CDN-Cache-Control: public, max-age=31536000, immutable`) para proteger a franquia de egress do Supabase Storage;
 - headers de segurança.
 
 As rotas públicas de conteúdo principal usam renderização no servidor: o HTML inicial já contém os registros publicados, sem depender de JavaScript. O navegador mantém as interações e complementa o conteúdo sem repetir a consulta principal quando a resposta SSR está completa. Respostas completas usam cache de 60 segundos com revalidação por mais 60; falhas e respostas parciais não são armazenadas.

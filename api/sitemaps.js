@@ -1,4 +1,5 @@
 const { formatIsoLastmod } = require("../lib/seo-helpers.js");
+const { toPublicMediaAbsolute } = require("../lib/public-media.js");
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://omhcpbphvtihqwdkbsbf.supabase.co";
 const EXCLUDED_TEST_SLUGS = new Set(["eu-amo-urania-teste"]);
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_m02B2sC8Ddh4fCtnvsGePg_TqwUanoM";
@@ -175,10 +176,8 @@ module.exports = async (req, res) => {
       .filter(item => item.categoria_nome && slugify(item.categoria_nome))
       .map(item => [slugify(item.categoria_nome), item])
     ).values()];
-    const imageTag = item => {
-      const image = item.seo_imagem || item.imagem_url;
-      return image ? `<image:image><image:loc>${xml(new URL(image, `${DOMAIN}/`).href)}</image:loc></image:image>` : "";
-    };
+    const mediaLoc = value => value ? `<image:image><image:loc>${xml(toPublicMediaAbsolute(new URL(value, `${DOMAIN}/`).href, DOMAIN))}</image:loc></image:image>` : "";
+    const imageTag = item => mediaLoc(item.seo_imagem || item.imagem_url);
     const guiaCategoriasPublicas = [
       ...guiaCategorias
         .filter(item => item.slug && guia.some(empresa => empresa.categoria_id === item.id || slugify(empresa.categoria_nome) === item.slug))
@@ -196,7 +195,7 @@ module.exports = async (req, res) => {
       const base = [{
         loc: `${awardOrigin}${awardPath("edition", { year: item.ano })}`,
         lastmod: item.atualizado_em,
-        image: item.imagem_capa_url ? `<image:image><image:loc>${xml(new URL(item.imagem_capa_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+        image: mediaLoc(item.imagem_capa_url)
       }, {
         loc: `${awardOrigin}${awardPath("rules", { year: item.ano })}`,
         lastmod: item.atualizado_em
@@ -211,7 +210,7 @@ module.exports = async (req, res) => {
         base.push({
           loc: `${awardOrigin}${awardPath("results", { year: item.ano })}`,
           lastmod: item.atualizado_em,
-          image: item.imagem_capa_url ? `<image:image><image:loc>${xml(new URL(item.imagem_capa_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+          image: mediaLoc(item.imagem_capa_url)
         });
       }
       return base;
@@ -221,7 +220,7 @@ module.exports = async (req, res) => {
       .map(item => ({
         loc: `${awardOrigin}${awardPath("winner", { year: item.melhores_edicoes.ano, id: winnerSlug(item) })}`,
         lastmod: item.publicado_em,
-        image: item.melhores_indicados?.imagem_url ? `<image:image><image:loc>${xml(new URL(item.melhores_indicados.imagem_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+        image: mediaLoc(item.melhores_indicados?.imagem_url)
       }));
     const melhoresCategoriasPermanentes = [...new Map(melhoresCategorias
       .filter(item => item.slug)
@@ -263,7 +262,7 @@ module.exports = async (req, res) => {
       ...iniciativas.filter(item => item.slug).map(item => ({
         loc: `${DOMAIN}/iniciativas/${encodeURIComponent(item.slug)}`,
         lastmod: item.atualizado_em,
-        image: item.imagem_capa_url ? `<image:image><image:loc>${xml(new URL(item.imagem_capa_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+        image: mediaLoc(item.imagem_capa_url)
       })),
       ...eventos.map(item => ({
         loc: `${DOMAIN}/eventos/agenda/${item.slug}`,
@@ -272,12 +271,12 @@ module.exports = async (req, res) => {
       ...eventPrincipals.map(item => ({
         loc: `${DOMAIN}/eventos/${item.slug}`,
         lastmod: item.atualizado_em,
-        image: item.imagem_capa_url ? `<image:image><image:loc>${xml(new URL(item.imagem_capa_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+        image: mediaLoc(item.imagem_capa_url)
       })),
       ...eventEditions.map(item => ({
         loc: `${DOMAIN}/eventos/${item.eventos_principais?.slug}/${item.ano}`,
         lastmod: item.atualizado_em,
-        image: (item.banner_url || item.cartaz_url) ? `<image:image><image:loc>${xml(new URL(item.banner_url || item.cartaz_url, `${DOMAIN}/`).href)}</image:loc></image:image>` : ""
+        image: mediaLoc(item.banner_url || item.cartaz_url)
       })),
       ...melhoresCategorias.map(item => ({
         loc: `${awardOrigin}${awardPath("category", { year: item.melhores_edicoes?.ano, slug: item.slug })}`,
