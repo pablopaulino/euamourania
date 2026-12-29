@@ -85,4 +85,53 @@ const initHtml = renderInitiative({
 });
 assert(initHtml.includes('src="/media/cms-media/noticias/principais/2026/12/exemplo-123.webp"'));
 
+// Testa o handler do proxy /api/rss?media=1 removendo Set-Cookie do upstream e aplicando cache imutável
+const rssHandler = require("../api/rss.js");
+const origFetch = globalThis.fetch;
+try {
+  let upstreamCalls = 0;
+  globalThis.fetch = async url => {
+    upstreamCalls++;
+    assert.equal(String(url), sampleObj);
+    return new Response(new Uint8Array([82, 73, 70, 70]), {
+      status: 200,
+      headers: {
+        "content-type": "image/webp",
+        "content-length": "4",
+        "etag": '"abc123"',
+        "set-cookie": "__cf_bm=should_not_leak; Domain=supabase.co"
+      }
+    });
+  };
+  const mockRes = {
+    code: 200,
+    headers: {},
+    body: null,
+    setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+    status(c) { this.code = c; return this; },
+    send(b) { this.body = b; return this; },
+    end() { return this; }
+  };
+  await rssHandler({
+    method: "GET",
+    query: { media: "1", bucket: "cms-media", path: "noticias/principais/2026/12/exemplo-123.webp" }
+  }, mockRes);
+  assert.equal(upstreamCalls, 1);
+  assert.equal(mockRes.code, 200);
+  assert.equal(mockRes.headers["content-type"], "image/webp");
+  assert.equal(mockRes.headers["set-cookie"], undefined, "Não pode vazar Set-Cookie (__cf_bm), senão a Vercel não cacheia");
+  assert.match(mockRes.headers["cache-control"], /s-maxage=31536000/);
+  assert.match(mockRes.headers["cdn-cache-control"], /s-maxage=31536000/);
+
+  // Bloqueia path traversal e buckets fora da whitelist
+  const badRes = { ...mockRes, headers: {} };
+  await rssHandler({ method: "GET", query: { media: "1", bucket: "profile-avatars", path: "u1/avatar" } }, badRes);
+  assert.equal(badRes.code, 400);
+  const travRes = { ...mockRes, headers: {} };
+  await rssHandler({ method: "GET", query: { media: "1", bucket: "cms-media", path: "../secret" } }, travRes);
+  assert.equal(travRes.code, 400);
+} finally {
+  globalThis.fetch = origFetch;
+}
+
 console.log("✓ Proxy CDN /media/* validado em SSR, cliente, feeds e HTML rico sem chamadas a /render/image/");

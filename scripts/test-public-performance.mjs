@@ -58,9 +58,9 @@ must(homeJs.includes("requestIdleCallback") && homeJs.includes("scheduleSecondar
 must(vercelRaw.includes("max-age=31536000") && vercelRaw.includes("X-Frame-Options"), "vercel.json deve aplicar cache longo em ativos estáticos e proteção contra clickjacking.");
 must(
   vercelRaw.includes("/media/:bucket(cms-media|publicidade|achados-perdidos)/:path*")
-    && vercelRaw.includes("x-vercel-enable-rewrite-caching")
+    && vercelRaw.includes("/api/rss?media=1&bucket=:bucket&path=:path*")
     && vercelRaw.includes("CDN-Cache-Control"),
-  "vercel.json deve expor proxy CDN imutável em /media/* para economizar egress do Supabase."
+  "vercel.json deve expor proxy CDN imutável em /media/* sem repassar Set-Cookie do Supabase."
 );
 const imageToolsRaw = await read("assets/js/image-tools.js");
 must(!imageToolsRaw.includes("/storage/v1/render/image/") && !api.includes("/storage/v1/render/image/"), "Portal público não deve chamar /storage/v1/render/image/ direto no Supabase.");
