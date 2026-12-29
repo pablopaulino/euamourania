@@ -401,7 +401,7 @@ module.exports = async (req, res) => {
     }
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Cache-Control", content.cacheable ? "public, s-maxage=120, stale-while-revalidate=3600" : "no-store");
+    res.setHeader("Cache-Control", content.cacheable ? "public, s-maxage=120, stale-while-revalidate=86400" : "no-store");
     return res.status(content.complete ? 200 : 503).send(output);
   } catch (error) {
     console.error("home:", error);

@@ -1,6 +1,20 @@
-import { watchGuideRecognitions } from "./guide-recognition.js";
+const runIdle = callback => {
+  const trigger = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(() => callback(), { timeout: 1400 });
+    } else {
+      setTimeout(callback, 200);
+    }
+  };
+  if (document.readyState === "complete") trigger();
+  else addEventListener("load", trigger, { once: true });
+};
 
-watchGuideRecognitions(document.getElementById("guide-category-grid"));
+runIdle(() => {
+  import("./guide-recognition.js")
+    .then(({ watchGuideRecognitions }) => watchGuideRecognitions(document.getElementById("guide-category-grid")))
+    .catch(() => {});
+});
 
 const normalize = value => String(value || "")
   .normalize("NFD")

@@ -1503,6 +1503,36 @@
       "permanent": true
     },
     {
+      "source": "/guia/categoria/:slug/",
+      "destination": "/guia/categoria/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/turismo/:slug/",
+      "destination": "/turismo/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/iniciativas/:slug/",
+      "destination": "/iniciativas/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/eventos/agenda/:slug/",
+      "destination": "/eventos/agenda/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/eventos/:slug/:ano/",
+      "destination": "/eventos/:slug/:ano",
+      "permanent": true
+    },
+    {
+      "source": "/eventos/:slug/",
+      "destination": "/eventos/:slug",
+      "permanent": true
+    },
+    {
       "source": "/preview/:path((?!.*\\.css$|.*\\.js$|.*\\.mjs$|.*\\.png$|.*\\.jpg$|.*\\.jpeg$|.*\\.webp$|.*\\.svg$|.*\\.woff$|.*\\.woff2$|.*\\.ico$|.*\\.json$).*)",
       "destination": "/",
       "permanent": true
@@ -2305,6 +2335,42 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/app/verificar-evento.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/eventos/(detalhes|edicao|evento).html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/iniciativas/detalhes.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/melhores-de-urania/(edicao|categoria|categoria-permanente|vencedor|resultados|votacao|regulamento|metodologia).html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
         }
       ]
     },

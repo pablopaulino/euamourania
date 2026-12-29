@@ -65,4 +65,16 @@ must(
 const imageToolsRaw = await read("assets/js/image-tools.js");
 must(!imageToolsRaw.includes("/storage/v1/render/image/") && !api.includes("/storage/v1/render/image/"), "Portal público não deve chamar /storage/v1/render/image/ direto no Supabase.");
 
+const [guidePreviewCss, guidePreviewJs, detailPreviewJs, guideCategoryCss] = await Promise.all([
+  read("preview/guia/guide-preview.css"),
+  read("preview/guia/guide-preview.js"),
+  read("preview/guia/empresa/detail-preview.js"),
+  read("assets/css/guide-category-2026.css")
+]);
+must(!guidePreviewCss.includes('@import url("/assets/css/guide-recognition.css")'), "guide-preview.css não deve criar cascata bloqueante com @import.");
+must(!guideHtml.includes('href="/assets/css/viva-verified.css"') && !guiaTemplate.includes('href="/assets/css/viva-verified.css"'), "Guia não deve duplicar requisição bloqueante de viva-verified.css.");
+must(api.includes("fetchGuideByCategoryId") && api.includes("stale-while-revalidate=86400"), "Categoria do Guia deve consultar somente a categoria ativa e usar SWR de 24h na CDN.");
+must(guideCategoryCss.includes("content-visibility: auto"), "Categoria do Guia deve usar content-visibility: auto nos cards abaixo da dobra.");
+must(guidePreviewJs.includes("scheduleSecondaryWork") && detailPreviewJs.includes("scheduleSecondaryWork"), "Guia e detalhe de empresa devem adiar módulos secundários para não competir com o LCP.");
+
 console.log("Performance pública e Core Web Vitals validados: consultas leves, cache CDN/browser, fontes/anúncios não bloqueantes e LCP responsivo.");

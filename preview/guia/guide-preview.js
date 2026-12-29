@@ -4,7 +4,6 @@ import { cardImage } from "/assets/card-images/card-image.mjs";
 import { responsiveImage } from "/assets/js/image-tools.js";
 import { verifiedName } from "/assets/js/viva-verified.js";
 import { fetchPublicRows, publicSupabaseConfigured } from "/assets/js/services/publicDataService.js";
-import "./banners-preview.js";
 
 const container = document.getElementById("guia-container");
 const status = document.getElementById("guia-status");
@@ -280,11 +279,26 @@ async function carregar() {
   }
 }
 
-watchGuideRecognitions(container);
+function scheduleSecondaryWork(callback) {
+  const run = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(() => callback(), { timeout: 1400 });
+    } else {
+      window.setTimeout(callback, 220);
+    }
+  };
+  if (document.readyState === "complete") run();
+  else window.addEventListener("load", run, { once: true });
+}
+
 carregar();
-[1200, 3200, 6500].forEach(delay => window.setTimeout(() => {
-  document.dispatchEvent(new CustomEvent("guia:renderizado"));
-}, delay));
+scheduleSecondaryWork(() => {
+  watchGuideRecognitions(container);
+  import("./banners-preview.js").catch(() => {});
+  [1200, 3200].forEach(delay => window.setTimeout(() => {
+    document.dispatchEvent(new CustomEvent("guia:renderizado"));
+  }, delay));
+});
 
 
 
@@ -355,20 +369,21 @@ function configureNewsletter() {
   return true;
 }
 
-configureAppLinks();
-if (!configureNewsletter()) {
-  const observer = new MutationObserver(() => {
-    if (configureNewsletter()) observer.disconnect();
+scheduleSecondaryWork(() => {
+  configureAppLinks();
+  Promise.allSettled([
+    import("/assets/js/pages/site-config-page.js"),
+    import("/assets/js/pages/analytics-page.js"),
+    import("/assets/js/pages/newsletter-public.js"),
+    import("/assets/js/pages/google-analytics-page.js"),
+    import("/assets/js/pages/smart-app-banner.js"),
+    import("/assets/js/pages/error-monitor.js")
+  ]).then(() => {
+    if (configureNewsletter()) return;
+    const observer = new MutationObserver(() => {
+      if (configureNewsletter()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.setTimeout(() => observer.disconnect(), 10000);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
-  window.setTimeout(() => observer.disconnect(), 10000);
-}
-
-Promise.allSettled([
-  import("/assets/js/pages/site-config-page.js"),
-  import("/assets/js/pages/analytics-page.js"),
-  import("/assets/js/pages/newsletter-public.js"),
-  import("/assets/js/pages/google-analytics-page.js"),
-  import("/assets/js/pages/smart-app-banner.js"),
-  import("/assets/js/pages/error-monitor.js")
-]);
+});

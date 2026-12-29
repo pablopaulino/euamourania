@@ -7,7 +7,6 @@ import { callPublicRpc, fetchPublicRows, publicSupabaseConfigured } from "/asset
 import { isCatalogShowcaseEnabled, renderCatalogShowcase, bindCatalogShowcase } from "/assets/js/catalog-showcase.mjs";
 import { definirMeta, gerarSlug, textoPuro } from "/assets/js/utils.js";
 import { getAppDownloadConfig } from "/assets/js/services/appDownloadConfig.js";
-import "../banners-preview.js";
 
 const root = document.getElementById("guia-details");
 const esc = (value = "") => String(value).replace(/[&<>'"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char]));
@@ -155,10 +154,12 @@ function hydrateServerBusiness(item) {
   });
   window.dispatchEvent(new CustomEvent("guia:renderizado",{detail:{id:item.id}}));
   scheduleCatalogShowcase(item);
-  relatedData(item).then(related=>{
-    const target=root.querySelector("#guide-related-ssr"); if(!target)return;
-    target.innerHTML=`${related.companies.length ? `<section class="detail-related detail-container">${sectionHeading("Mais no Guia",`Outras opções em ${item.categoria_nome || "Urânia"}`,"Empresas e serviços que também podem ajudar você.",guideListUrl)}<div class="company-related-grid">${related.companies.map(companyCard).join("")}</div></section>` : ""}${related.tourism.length ? `<section class="tourism-related"><div class="detail-container">${sectionHeading("Descubra Urânia","Tem sempre algo para conhecer.","Lugares, sabores e experiências perto de você.","/turismo.html")}<div class="tourism-related-grid">${related.tourism.map(tourismCard).join("")}</div></div></section>` : ""}${related.news.length ? `<section class="detail-related detail-container">${sectionHeading("Agora em Urânia","O que está acontecendo na cidade.","Informação local, direta e feita para quem vive aqui.","/news/")}<div class="news-related-grid">${related.news.map(newsCard).join("")}</div></section>` : ""}`;
-  }).catch(error=>console.warn("Conteúdos relacionados indisponíveis",error));
+  scheduleSecondaryWork(() => {
+    relatedData(item).then(related=>{
+      const target=root.querySelector("#guide-related-ssr"); if(!target)return;
+      target.innerHTML=`${related.companies.length ? `<section class="detail-related detail-container">${sectionHeading("Mais no Guia",`Outras opções em ${item.categoria_nome || "Urânia"}`,"Empresas e serviços que também podem ajudar você.",guideListUrl)}<div class="company-related-grid">${related.companies.map(companyCard).join("")}</div></section>` : ""}${related.tourism.length ? `<section class="tourism-related"><div class="detail-container">${sectionHeading("Descubra Urânia","Tem sempre algo para conhecer.","Lugares, sabores e experiências perto de você.","/turismo.html")}<div class="tourism-related-grid">${related.tourism.map(tourismCard).join("")}</div></div></section>` : ""}${related.news.length ? `<section class="detail-related detail-container">${sectionHeading("Agora em Urânia","O que está acontecendo na cidade.","Informação local, direta e feita para quem vive aqui.","/news/")}<div class="news-related-grid">${related.news.map(newsCard).join("")}</div></section>` : ""}`;
+    }).catch(error=>console.warn("Conteúdos relacionados indisponíveis",error));
+  });
 }
 
 async function render() {
@@ -321,17 +322,34 @@ function configureNewsletter() {
   return true;
 }
 
-const analyticsReady = Promise.allSettled([
-  import("/assets/js/pages/analytics-page.js"),
-  import("/assets/js/pages/google-analytics-page.js")
-]);
-render().then(() => watchGuideRecognitions(root)).then(() => Promise.allSettled([
-  analyticsReady, import("/assets/js/pages/site-config-page.js"),
-  import("/assets/js/pages/newsletter-public.js"),
-  import("/assets/js/pages/smart-app-banner.js"), import("/assets/js/pages/error-monitor.js")
-])).then(() => {
-  if (configureNewsletter()) return;
-  const observer = new MutationObserver(() => { if (configureNewsletter()) observer.disconnect(); });
-  observer.observe(document.body, { childList:true, subtree:true });
-  setTimeout(() => observer.disconnect(), 10000);
+function scheduleSecondaryWork(callback) {
+  const run = () => {
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(() => callback(), { timeout: 1400 });
+    } else {
+      window.setTimeout(callback, 220);
+    }
+  };
+  if (document.readyState === "complete") run();
+  else window.addEventListener("load", run, { once: true });
+}
+
+render().then(() => {
+  scheduleSecondaryWork(() => {
+    watchGuideRecognitions(root);
+    Promise.allSettled([
+      import("../banners-preview.js"),
+      import("/assets/js/pages/analytics-page.js"),
+      import("/assets/js/pages/google-analytics-page.js"),
+      import("/assets/js/pages/site-config-page.js"),
+      import("/assets/js/pages/newsletter-public.js"),
+      import("/assets/js/pages/smart-app-banner.js"),
+      import("/assets/js/pages/error-monitor.js")
+    ]).then(() => {
+      if (configureNewsletter()) return;
+      const observer = new MutationObserver(() => { if (configureNewsletter()) observer.disconnect(); });
+      observer.observe(document.body, { childList:true, subtree:true });
+      setTimeout(() => observer.disconnect(), 10000);
+    });
+  });
 });

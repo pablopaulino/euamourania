@@ -55,8 +55,8 @@ try {
   await renderTourismList({}, tourism);
   assert.equal(guide.statusCode, 200);
   assert.equal(tourism.statusCode, 200);
-  assert.equal(guide.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=3600");
-  assert.equal(tourism.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=3600");
+  assert.equal(guide.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=86400");
+  assert.equal(tourism.headers["Cache-Control"], "public, s-maxage=120, stale-while-revalidate=86400");
   assert.match(guide.html, /Empresa 0/);
   assert.match(tourism.html, /Lugar 0/);
   for (const url of seen.filter(url => !url.pathname.endsWith("/categorias"))) {
