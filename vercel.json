@@ -369,12 +369,12 @@
     },
     {
       "source": "/categorias/:categoria",
-      "destination": "/news/:categoria",
+      "destination": "/news/:categoria/",
       "permanent": true
     },
     {
       "source": "/categorias/:categoria/",
-      "destination": "/news/:categoria",
+      "destination": "/news/:categoria/",
       "permanent": true
     },
     {
@@ -1503,6 +1503,11 @@
       "permanent": true
     },
     {
+      "source": "/news/:categoria((?!sobre-publicacoes$|politica-editorial$|correcoes-transparencia-contato$|feed\\.xml$)[a-z0-9-]+)",
+      "destination": "/news/:categoria/",
+      "permanent": true
+    },
+    {
       "source": "/guia/categoria/:slug/",
       "destination": "/guia/categoria/:slug",
       "permanent": true
@@ -2286,6 +2291,11 @@
     {
       "source": "/guia/categoria/:slug",
       "destination": "/api/noticia?tipo=guia-categoria&slug=:slug"
+    },
+    {
+      "source": "/news/:categoria((?!sobre-publicacoes$|politica-editorial$|correcoes-transparencia-contato$|feed\\.xml$)[a-z0-9-]+)",
+      "destination": "/news/:categoria/",
+      "permanent": true
     },
     {
       "source": "/guia/categoria/:slug/",

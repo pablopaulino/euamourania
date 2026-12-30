@@ -79,7 +79,7 @@ try {
   for (const [mode, slug, ano, title, body] of cases) {
     const result = await render(mode, slug, ano);
     assert.equal(result.statusCode, 200, `${mode} deve retornar 200`);
-    assert.equal(result.headers["cache-control"], "public, s-maxage=120, stale-while-revalidate=3600");
+    assert.equal(result.headers["cache-control"], "public, s-maxage=120, stale-while-revalidate=86400");
     assert.match(result.headers["content-type"], /text\/html/);
     assert.match(result.body, /<main id="conteudo">/);
     assert.match(result.body, /data-server-rendered="true"/);
